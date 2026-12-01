@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
 import { PushToggle } from "@/components/PushToggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -430,18 +430,60 @@ function ApplyForm({ userId, onApplied }: { userId: string; onApplied: () => voi
   };
 
   const titles = [
-    { h: "Sell on Kivora", s: "Choose the country of your shop" },
-    { h: "Setup your account", s: "Provide your shop name and email" },
-    { h: "Personal Information", s: "Add your contact details" },
-    { h: "Review & submit", s: "Confirm your details to finish" },
+    { h: "Where do you sell from?", s: "Pick the country your shop operates in" },
+    { h: "Your shop identity", s: "This name appears on your shop page and receipts" },
+    { h: "How buyers reach you", s: "Add your WhatsApp line and a short shop story" },
+    { h: "Review & submit", s: "Most shops are reviewed within 24 hours" },
   ];
 
   const field =
     "w-full border-2 border-border focus:border-primary rounded-xl px-4 py-3 outline-none bg-card transition";
 
+  const perks = [
+    { icon: ShieldCheck, t: "Verified MoMo payments", d: "Buyers approve on their phone. No fake alerts." },
+    { icon: Truck, t: "Delivery across Ghana", d: "Clear fees for every region, set for you." },
+    { icon: Calculator, t: "Free in-store POS", d: "Walk-in sales update your online stock." },
+    { icon: MessageCircle, t: "Chat & order cards", d: "Turn \u201chow much?\u201d into a confirmed order." },
+    { icon: Sparkles, t: "AI captions", d: "Ready-to-post WhatsApp and Instagram text." },
+    { icon: BellRing, t: "SMS order alerts", d: "Know the moment a buyer orders." },
+  ];
+
   return (
-    <div className="p-4 max-w-md mx-auto">
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm">
+    <div className="mx-auto grid max-w-6xl gap-5 px-3 pb-10 pt-4 sm:px-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-8 lg:px-8 lg:pt-8">
+      <section className="relative overflow-hidden rounded-[28px] bg-linear-to-br from-primary via-primary to-primary/80 p-5 text-primary-foreground shadow-xl shadow-primary/10 md:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary-foreground/10" />
+        <p className="relative inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"><BadgeCheck className="h-3.5 w-3.5" /> Sell on Kivora</p>
+        <h1 className="relative mt-3 font-display text-2xl font-extrabold leading-tight tracking-tight md:text-4xl">Sell to shoppers across Ghana from one dashboard</h1>
+        <p className="relative mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85">Turn your shop into a 24/7 online store with verified Mobile Money, nationwide delivery and a free point of sale for walk-in customers.</p>
+        <ul className="relative mt-5 grid gap-2.5 sm:grid-cols-2">
+          {perks.map((p) => {
+            const Icon = p.icon;
+            return (
+              <li key={p.t} className="flex gap-3 rounded-2xl bg-primary-foreground/10 p-3 backdrop-blur-sm">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-foreground text-primary"><Icon className="h-4.5 w-4.5" /></span>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">{p.t}</p>
+                  <p className="text-xs leading-snug text-primary-foreground/80">{p.d}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="relative mt-5 hidden overflow-hidden rounded-2xl bg-card text-foreground md:block">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-muted/60 text-muted-foreground"><tr><th className="px-3 py-2 font-semibold"></th><th className="px-3 py-2 font-semibold">WhatsApp only</th><th className="px-3 py-2 font-bold text-primary">Kivora</th></tr></thead>
+            <tbody>
+              {[["Payments", "Fake alert risk", "Verified to the pesewa"], ["Reach", "Your contacts", "Buyers in every region"], ["Stock", "Manual counting", "Auto-synced with POS"], ["Selling", "Endless \u201chow much?\u201d", "1-tap order cards"]].map(([a, b, c]) => (
+                <tr key={a} className="border-t border-border"><td className="px-3 py-2 font-semibold">{a}</td><td className="px-3 py-2 text-muted-foreground">{b}</td><td className="px-3 py-2 font-semibold">{c}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div className="lg:sticky lg:top-24 lg:self-start">
+      <div className="bg-card border border-border rounded-3xl p-5 shadow-sm md:p-6">
+        <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Step {step + 1} of {STEPS.length}</p>
         <Stepper step={step} />
         <h2 className="text-2xl font-extrabold text-foreground">{titles[step].h}</h2>
         <p className="text-muted-foreground text-sm mt-1">{titles[step].s}</p>
@@ -567,6 +609,8 @@ function ApplyForm({ userId, onApplied }: { userId: string; onApplied: () => voi
             </button>
           )}
         </div>
+        <p className="mt-4 text-center text-xs text-muted-foreground">Questions? WhatsApp Kivora seller support on 0257573471.</p>
+      </div>
       </div>
     </div>
   );
