@@ -14,6 +14,7 @@ export const Route = createFileRoute("/admin")({
     { property: "og:description", content: "Kivora marketplace operations workspace." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex, nofollow" },
   ] }),
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
@@ -34,7 +35,7 @@ function AdminLayout() {
     queryKey: ["admin-nav-counts"],
     refetchInterval: 60000,
     queryFn: async () => {
-      const n = async (q: any) => (await q).count ?? 0;
+      const n = async (q: any) => { const result = await q; return result.error ? undefined : result.count ?? undefined; };
       const [products, sellers, payouts, issues, reports] = await Promise.all([
         n(supabase.from("products").select("id", { count: "exact", head: true }).eq("approval_status", "pending")),
         n(supabase.from("seller_profiles").select("user_id", { count: "exact", head: true }).eq("status", "pending")),
@@ -46,20 +47,20 @@ function AdminLayout() {
     },
   });
   const tabs: WorkspaceItem[] = [
-    { to: "/admin" as const, label: "Overview", icon: Gauge, exact: true, group: "Dashboard" },
+    { to: "/admin" as const, label: "Overview", icon: Gauge, exact: true, group: "Dashboard", quick: true },
     { to: "/admin/users" as const, label: "Users & Roles", icon: Users, group: "Dashboard" },
     { to: "/admin/content" as const, label: "Site Content", icon: FileText, group: "Dashboard" },
-    { to: "/admin/orders" as const, label: "Orders", icon: ShoppingBag, group: "Dashboard" },
+    { to: "/admin/orders" as const, label: "Orders", icon: ShoppingBag, group: "Dashboard", quick: true },
     { to: "/admin/issues" as const, label: "Issues", icon: LifeBuoy, group: "Dashboard", badge: c?.issues },
     { to: "/admin/reports" as const, label: "Chat Reports", icon: Flag, group: "Dashboard", badge: c?.reports },
-    { to: "/admin/products" as const, label: "Products", icon: Package, group: "Catalogue", badge: c?.products },
+    { to: "/admin/products" as const, label: "Products", icon: Package, group: "Catalogue", badge: c?.products, quick: true },
     { to: "/admin/categories" as const, label: "Categories", icon: LayoutGrid, group: "Catalogue" },
     { to: "/admin/banners" as const, label: "Banners", icon: ImageIcon, group: "Catalogue" },
-    { to: "/admin/sellers" as const, label: "Sellers", icon: Store, group: "Sellers", badge: c?.sellers },
+    { to: "/admin/sellers" as const, label: "Sellers", icon: Store, group: "Sellers", badge: c?.sellers, quick: true },
     { to: "/admin/subscriptions" as const, label: "Subscriptions", icon: Crown, group: "Sellers" },
     { to: "/admin/messages" as const, label: "Messages", icon: Mail, group: "Sellers" },
     { to: "/admin/finance" as const, label: "Finance", icon: Wallet, group: "Money" },
-    { to: "/admin/withdrawals" as const, label: "Payouts", icon: ArrowDownToLine, group: "Money", badge: c?.payouts },
+    { to: "/admin/withdrawals" as const, label: "Payouts", icon: ArrowDownToLine, group: "Money", badge: c?.payouts, quick: true },
     { to: "/admin/delivery" as const, label: "Delivery Fees", icon: Truck, group: "Money" },
     { to: "/admin/coupons" as const, label: "Coupons", icon: TicketPercent, group: "Marketing" },
     { to: "/admin/flash-sales" as const, label: "Flash Sales", icon: Zap, group: "Marketing" },
