@@ -60,7 +60,9 @@ async function drawLogo(ctx: CanvasRenderingContext2D, shop: CardShop, x: number
   ctx.clip();
   const img = shop.logo_url ? await loadImage(shop.logo_url) : null;
   if (img) {
-    ctx.drawImage(img, x, y, size, size);
+    const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+    ctx.drawImage(img, x + (size - w) / 2, y + (size - h) / 2, w, h);
   } else {
     ctx.fillStyle = t.accent === "#18181B" ? "#F97316" : t.accent;
     ctx.font = `800 ${size * 0.5}px Outfit, sans-serif`;
@@ -72,7 +74,7 @@ async function drawLogo(ctx: CanvasRenderingContext2D, shop: CardShop, x: number
 }
 
 async function drawQr(ctx: CanvasRenderingContext2D, url: string, x: number, y: number, size: number, t: (typeof CARD_THEMES)[CardTheme]) {
-  const qr = await QRCode.toDataURL(url, { margin: 1, width: size * 2, errorCorrectionLevel: "H", color: { dark: t.qrDark, light: t.qrLight } });
+  const qr = await QRCode.toDataURL(url, { margin: 4, width: size * 2, errorCorrectionLevel: "H", color: { dark: t.qrDark, light: t.qrLight } });
   const img = await loadImage(qr);
   ctx.save();
   roundRect(ctx, x - 12, y - 12, size + 24, size + 24, 24);
@@ -105,9 +107,11 @@ export async function renderShopCard(shop: CardShop, format: CardFormat, theme: 
   const canvas = document.createElement("canvas");
   const W = format === "card" ? 1050 : 1080;
   const H = format === "card" ? 600 : 1920;
-  canvas.width = W;
-  canvas.height = H;
+  const scale = format === "card" ? 2 : 1;
+  canvas.width = W * scale;
+  canvas.height = H * scale;
   const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
 
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, t.bg);
@@ -126,57 +130,93 @@ export async function renderShopCard(shop: CardShop, format: CardFormat, theme: 
   ctx.textAlign = "left";
 
   if (format === "card") {
-    // Premium layout: solid panel left, QR panel right, accent rule, no emoji.
-    const panelX = 700;
-    ctx.fillStyle = theme === "white" ? "#18181B" : "#FFFFFF";
-    ctx.globalAlpha = theme === "white" ? 1 : 0.96;
-    ctx.fillRect(panelX, 0, W - panelX, H);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = t.accent === "#18181B" ? "#18181B" : t.accent;
-    ctx.fillRect(60, 214, 70, 6);
-    await drawLogo(ctx, shop, 60, 60, 120, t);
-    const nameSize = fitText(ctx, shop.shop_name, 580, 54);
-    ctx.fillStyle = t.fg;
-    ctx.fillText(shop.shop_name, 60, 290 + (54 - nameSize) / 3);
-    let y = 330;
-    if (shop.business_category) {
-      ctx.font = "700 22px Figtree, sans-serif";
-      ctx.fillStyle = t.sub;
-      ctx.fillText(shop.business_category.toUpperCase().split("").join(String.fromCharCode(8202)), 60, y);
-      y += 22;
-    }
-    if (shop.verified) { verified(ctx, 60, y, 0.9); y += 46; }
-    y += 34;
-    const row = (label: string, value: string) => {
-      ctx.font = "700 17px Figtree, sans-serif";
-      ctx.fillStyle = t.sub;
-      ctx.fillText(label, 60, y);
-      ctx.font = "700 27px Figtree, sans-serif";
-      ctx.fillStyle = t.fg;
-      ctx.fillText(value, 60, y + 32);
-      y += 74;
+    // 3.5 x 2 inch finished size. 2100 x 1200 px export, with 36px design safe margins.
+    // Phone strip stays white with near-black text in every theme for print legibility.
+    const accent = theme === "orange" ? "#C2410C" : theme === "slate" ? "#27272A" : "#18181B";
+    const ink = "#18181B";
+    const pale = theme === "orange" ? "#FFF7ED" : theme === "slate" ? "#E4E4E7" : "#FAFAFA";
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, W, 14);
+    ctx.fillStyle = pale;
+    ctx.fillRect(716, 14, 334, 372);
+    ctx.strokeStyle = "#E4E4E7";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(716, 36); ctx.lineTo(716, 368); ctx.stroke();
+
+    const text = (value: string, x: number, y: number, maxW: number, size: number, weight = 700, color = ink) => {
+      fitText(ctx, value, maxW, size, weight);
+      ctx.fillStyle = color;
+      ctx.fillText(value, x, y, maxW);
     };
-    if (contact) row("CALL / WHATSAPP", contact);
-    if (shop.location && y < H - 120) row("LOCATION", shop.location);
-    const panelFg = theme === "white" ? "#FFFFFF" : "#18181B";
-    await drawQr(ctx, url, panelX + 75, 110, 200, { ...t, qrDark: "#18181B" });
+
+    await drawLogo(ctx, shop, 44, 42, 110, t);
+    text("SHOP ON KIVORA", 174, 78, 506, 28, 800, accent);
+    text("Ghana's marketplace", 174, 112, 506, 23, 600, "#52525B");
+
+    // Two lines keep long business names prominent without colliding with contact details.
+    const name = shop.shop_name.trim() || "Kivora shop";
+    const words = name.split(/\s+/);
+    let line1 = name, line2 = "";
+    ctx.font = "800 55px Outfit, Figtree, sans-serif";
+    if (ctx.measureText(name).width > 628 && words.length > 1) {
+      let best = 1, score = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const left = words.slice(0, i).join(" ");
+        const right = words.slice(i).join(" ");
+        const width = Math.max(ctx.measureText(left).width, ctx.measureText(right).width);
+        if (width < score) { best = i; score = width; }
+      }
+      line1 = words.slice(0, best).join(" ");
+      line2 = words.slice(best).join(" ");
+    }
+    const nameWidth = 628;
+    const fontSize = Math.min(fitText(ctx, line1, nameWidth, 55), line2 ? fitText(ctx, line2, nameWidth, 55) : 55);
+    ctx.font = `800 ${fontSize}px Outfit, Figtree, sans-serif`;
+    ctx.fillStyle = ink;
+    ctx.fillText(line1, 44, 214, nameWidth);
+    if (line2) ctx.fillText(line2, 44, 271, nameWidth);
+    const detailY = line2 ? 307 : 269;
+    if (shop.business_category) text(shop.business_category, 44, detailY, 628, 28, 700, "#3F3F46");
+    if (shop.location) text(shop.location, 44, detailY + 34, 628, 25, 600, "#52525B");
+    if (shop.verified) text("✓ Kivora Verified", 44, 370, 628, 22, 700, "#166534");
+
+    // Draw QR modules directly at integer dimensions; preserve four-module white quiet zone.
+    const qr = QRCode.create(url, { errorCorrectionLevel: "H" });
+    const modules = qr.modules.size;
+    const cell = Math.floor(260 / (modules + 8));
+    const side = (modules + 8) * cell;
+    const qx = Math.floor(883 - side / 2), qy = 38;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(qx, qy, side, side);
+    ctx.fillStyle = "#18181B";
+    for (let row = 0; row < modules; row++) {
+      for (let col = 0; col < modules; col++) {
+        if (qr.modules.get(row, col)) ctx.fillRect(qx + (col + 4) * cell, qy + (row + 4) * cell, cell, cell);
+      }
+    }
     ctx.textAlign = "center";
-    ctx.font = "800 24px Outfit, sans-serif";
-    ctx.fillStyle = panelFg;
-    ctx.fillText("Scan to shop", panelX + 175, 380);
-    ctx.font = "600 17px Figtree, sans-serif";
-    ctx.globalAlpha = 0.7;
-    ctx.fillText(url.replace("https://", ""), panelX + 175, 412);
-    ctx.globalAlpha = 1;
-    ctx.font = "800 26px Outfit, sans-serif";
-    ctx.fillStyle = "#F97316";
-    ctx.fillText("KIVORA", panelX + 175, H - 70);
-    ctx.font = "600 14px Figtree, sans-serif";
-    ctx.fillStyle = panelFg;
-    ctx.globalAlpha = 0.7;
-    ctx.fillText("Ghana's trusted marketplace", panelX + 175, H - 44);
-    ctx.globalAlpha = 1;
+    text("SCAN TO SHOP", 883, 327, 294, 27, 800, ink);
+    text(url.replace("https://", ""), 883, 357, 294, 23, 600, "#52525B");
     ctx.textAlign = "left";
+
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, 386, W, 6);
+    ctx.fillStyle = accent;
+    ctx.fillRect(44, 421, 8, 127);
+    const digits = (v: string) => v.replace(/\D/g, "").replace(/^233/, "0");
+    const primary = (shop.phone?.trim() || shop.whatsapp_number?.trim() || "");
+    const secondary = (shop.phone?.trim() && shop.whatsapp_number?.trim() && digits(shop.phone) !== digits(shop.whatsapp_number) ? shop.whatsapp_number : "").trim();
+    if (primary) {
+      text(secondary || (shop.phone && !shop.whatsapp_number) ? "CALL US" : shop.phone ? "CALL / WHATSAPP" : "WHATSAPP / CONTACT", 70, 446, 936, 26, 800, "#3F3F46");
+      text(primary, 70, secondary ? 509 : 539, 936, secondary ? 65 : 82, 800, ink);
+      if (secondary) text("WhatsApp: " + secondary, 70, 558, 936, 40, 800, ink);
+    } else {
+      text("VISIT OUR ONLINE SHOP", 70, 451, 936, 26, 800, "#3F3F46");
+      text(url.replace("https://", ""), 70, 538, 936, 56, 800, ink);
+    }
   } else {
     ctx.textAlign = "center";
     ctx.font = "800 40px Outfit, sans-serif";
