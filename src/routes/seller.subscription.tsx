@@ -333,7 +333,8 @@ function MomoPlanDialog({ plan, price, name, onClose }: { plan: PlanId; price: n
       const r = await start({ data: { plan: plan as "starter" | "premium", channel, payer, expected_amount: lockedPrice ?? price, reference: ref ?? undefined, otp: step === "otp" ? otp : undefined } });
       setRef(r.reference);
       setLockedPrice(r.amount);
-      if (r.next === "otp") { setStep("otp"); toast.info(r.message ?? "Enter the SMS code"); }
+      if (r.next === "review") { setReviewReason(r.message ?? "Check your existing payment."); setStep("review"); }
+      else if (r.next === "otp") { setStep("otp"); toast.info(r.message ?? "Enter the SMS code"); }
       else void poll(r.reference);
     } catch (e: any) {
       toast.error(e?.message ?? "Could not start payment");
