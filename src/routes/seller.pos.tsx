@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PosSell } from "@/components/pos/PosSell";
+import { PhoneScanner } from "@/components/pos/PhoneScanner";
 import { PosInventory } from "@/components/pos/PosInventory";
 import { PosSales } from "@/components/pos/PosSales";
 import { PosImport } from "@/components/pos/PosImport";
@@ -42,6 +43,9 @@ function PosDashboard() {
   const [sound, setSound] = useState(true);
   const [full, setFull] = useState(false);
   const [zOpen, setZOpen] = useState(false);
+  const [scannerToken,setScannerToken] = useState<string|null>(null);
+  const [modeReady,setModeReady] = useState(false);
+  useEffect(()=>{const read=()=>{const match=window.location.hash.match(/^#scanner=([a-f0-9]{64})$/);setScannerToken(match?.[1]??null);setModeReady(true);};read();window.addEventListener("hashchange",read);return()=>window.removeEventListener("hashchange",read);},[]);
 
   useEffect(() => {
     setSound(isPosSoundOn());
@@ -70,18 +74,20 @@ function PosDashboard() {
     } catch { toast.error("Full screen isn't supported on this device"); }
   };
 
+  if (!modeReady) return <div role="status" className="p-6 text-sm text-muted-foreground">Opening POS…</div>;
+  if (scannerToken && user) return <PhoneScanner userId={user.id} token={scannerToken} onExit={()=>{window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);setScannerToken(null);}}/>;
   return (
-    <div className="dashboard-canvas flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
-        <div className="flex items-center gap-2 px-3 py-2.5 md:px-5">
-          <Link to="/seller" className="grid h-10 w-10 place-items-center rounded-xl border border-border hover:bg-muted" aria-label="Back to Seller Hub">
+    <div className="dashboard-canvas flex min-h-dvh w-full min-w-0 flex-col">
+      <header className="sticky top-0 z-30 border-b border-border bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="flex min-w-0 items-center gap-1.5 px-2 py-2 sm:gap-2 sm:px-4">
+          <Link to="/seller" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted" aria-label="Back to Seller Hub">
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {shop?.logo_url ? (
-              <img src={shop.logo_url} alt="" className="h-10 w-10 rounded-xl object-cover" />
+              <img src={shop.logo_url} alt="" className="hidden h-10 w-10 shrink-0 rounded-xl object-cover min-[400px]:block" />
             ) : (
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary font-bold text-primary-foreground">
+              <div className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary min-[400px]:grid font-bold text-primary-foreground">
                 {(shop?.shop_name ?? "K").charAt(0)}
               </div>
             )}
@@ -92,20 +98,20 @@ function PosDashboard() {
               </p>
             </div>
           </div>
-          <button type="button" onClick={() => setZOpen(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted" title="Today's report">
+          <button type="button" onClick={() => setZOpen(true)} className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border px-2 sm:px-3 text-sm font-semibold hover:bg-muted" title="Today's report">
             <FileText className="h-4 w-4" /><span className="hidden sm:inline">Day report</span>
           </button>
           <button type="button" onClick={() => { setPosSound(!sound); setSound(!sound); }} className="grid h-10 w-10 place-items-center rounded-xl border border-border hover:bg-muted" aria-label={sound ? "Mute scanner sound" : "Turn on scanner sound"}>
             {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
-          <button type="button" onClick={toggleFull} className="hidden h-10 w-10 place-items-center rounded-xl border border-border hover:bg-muted sm:grid" aria-label="Toggle full screen">
+          <button type="button" onClick={toggleFull} className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted sm:grid" aria-label="Toggle full screen">
             {full ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
           </button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 scrollbar-none md:px-5" aria-label="POS sections">
+        <nav className="grid grid-cols-4 gap-1 px-2 sm:px-4" aria-label="POS sections">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" onClick={() => setTab(id)}
-              className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition",
+            <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab===id}
+              className={cn("inline-flex min-h-12 min-w-0 items-center justify-center gap-1 border-b-2 px-1 py-2 text-xs sm:gap-2 sm:text-sm font-semibold transition",
                 tab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
               <Icon className="h-4 w-4" />{label}
             </button>
@@ -113,7 +119,7 @@ function PosDashboard() {
         </nav>
       </header>
 
-      <main key={tab} className="flex-1">
+      <main key={tab} className="min-w-0 flex-1">
         {tab === "sell" && <PosSell />}
         {tab === "inventory" && <PosInventory />}
         {tab === "sales" && <PosSales />}
@@ -168,7 +174,7 @@ function DayReport({ shopName, onClose }: { shopName: string; onClose: () => voi
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-start justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary">End of day</p>
