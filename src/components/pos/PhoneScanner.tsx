@@ -37,8 +37,8 @@ export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:st
   const disconnect = () => {
     const current = activeSession.current;
     activeSession.current = null;
-    if (current) revoke(current);
-    setSession(null);setConnected(false);setCandidate(null);setQr("");setLink("");setStatus("Disconnected");
+    setSession(null);setConnected(false);setCandidate(null);setQr("");setLink("");setStatus(current ? "Disconnecting…" : "Disconnected");
+    if (current) void action(current, "disconnect").then(r=>{if(mounted.current&&!activeSession.current&&!startingRef.current)setStatus(r.status==="closed"?"Disconnected":"Disconnected locally — server closure unconfirmed");}).catch(()=>{if(mounted.current&&!activeSession.current&&!startingRef.current)setStatus("Disconnected locally — server closure unconfirmed; session expires automatically");});
   };
   const start = async () => {
     setOpen(true);
@@ -66,6 +66,7 @@ export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:st
     const current = () => alive && activeSession.current === session;
     const poll = async () => {
       if (!current()) return;
+      let interrupted = false;
       try {
         // Retry only the acknowledgment, never the cart operation.
         if (ack) {
@@ -91,9 +92,10 @@ export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:st
           }
         } else throw new Error("Unexpected scanner status");
       } catch {
-        if (current()) setStatus("Connection interrupted — checking session. Check the cart before rescanning.");
+        interrupted = true;
+        if (current()) {setConnected(false);setStatus("Connection interrupted — checking session. Check the cart before rescanning.");}
       }
-      if (current()) timer=setTimeout(poll,ack ? 100 : 1200);
+      if (current()) timer=setTimeout(poll,interrupted ? 2500 : ack ? 100 : 1200);
     };
     void poll();
     return () => {alive=false;clearTimeout(timer);};
@@ -137,7 +139,7 @@ export function PhoneScanner({userId,token,onExit}:{userId:string;token:string;o
     if(!validSecret(token)){setStatus("Invalid pairing link");return;}
     const session={token,key:secret()};
     device.current=session;
-    let alive=true,joined=false;
+    let alive=true,joined=false,started=false;
     let timer:ReturnType<typeof setTimeout>;
     const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%1_000_000).padStart(6,"0");
     setDisplayPin(pin);
@@ -146,10 +148,11 @@ export function PhoneScanner({userId,token,onExit}:{userId:string;token:string;o
     const offline=(message:string)=>{active.current=false;setReady(false);setCamera(false);setStatus(message);};
     const poll=async()=>{
       if(!current())return;
+      started=true;
       try{
         const queued=outstanding.current;
         const r=joined?await action(session,"phone_poll",queued?{_scan_id:queued.id}:{}):await action(session,"join",{_pin:pin});
-        if(!current())return;
+        if(!current()){if(!alive)revoke(session);return;}
         if(r.status==="closed"){offline("Session closed or expired. Pair again from the POS.");outstanding.current=null;setPending(false);return;}
         joined=true;
         if(r.status==="approved"){
@@ -167,8 +170,9 @@ export function PhoneScanner({userId,token,onExit}:{userId:string;token:string;o
       }catch(e){if(current())offline(e instanceof Error?e.message:"Connection interrupted — retrying");}
       if(current())timer=setTimeout(poll,outstanding.current?1000:1800);
     };
-    void poll();
-    return()=>{alive=false;active.current=false;clearTimeout(timer);if(device.current===session)device.current=null;revoke(session);};
+    // Defer the first request so a development StrictMode effect probe cannot register and revoke a phone.
+    timer=setTimeout(poll,0);
+    return()=>{alive=false;active.current=false;clearTimeout(timer);if(device.current===session)device.current=null;if(started)revoke(session);};
   },[userId,token]);
   const submit=async(code:string)=>{
     setCamera(false);const value=code.trim(),session=device.current;
