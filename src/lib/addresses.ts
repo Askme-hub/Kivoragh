@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 
 export type Address = {
@@ -17,13 +18,15 @@ export type Address = {
 };
 
 export function useAddresses(enabled = true) {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["addresses"],
-    enabled,
+    queryKey: ["addresses", user?.id],
+    enabled: enabled && !!user?.id,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("addresses")
         .select("*")
+        .eq("user_id", user!.id)
         .order("is_default", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw error;
