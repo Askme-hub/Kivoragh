@@ -386,9 +386,10 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
           localStorage.setItem(pendingKey,JSON.stringify(saved));
           pendingRef.current=saved;setPendingSale(saved);
         }
+        const request=saved;
         const clearSaved=()=>{
           const raw=localStorage.getItem(pendingKey);
-          if(raw&&parseStaffPending(raw).requestId===saved.requestId)localStorage.removeItem(pendingKey);
+          if(raw&&parseStaffPending(raw).requestId===request.requestId)localStorage.removeItem(pendingKey);
           pendingRef.current=null;setPendingSale(null);setPendingError("");
         };
         if(saved.version!==2){
