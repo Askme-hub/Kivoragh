@@ -35,7 +35,7 @@ const STATUS_DESCRIPTIONS: Record<string, string> = {
   placed: "Your order has been received and is being processed.",
   pending_confirmation: "We are verifying your order details and stock availability.",
   waiting_to_be_shipped: "Your package is being prepared and packed for shipment.",
-  shipped: "Your package has left our warehouse and is on its way.",
+  shipped: "Your package is on its way.",
   available_for_pickup: "Your package has arrived at the pickup station.",
   delivered: "Your package has been delivered. Enjoy your purchase!",
   cancelled: "This order was cancelled.",
@@ -55,7 +55,7 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
 function ItemStatus() {
   const { id } = Route.useParams();
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["order-history", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -67,6 +67,7 @@ function ItemStatus() {
       if (error) throw error;
       return data ?? [];
     },
+    refetchInterval: 15000,
   });
 
   if (isLoading) {
@@ -88,7 +89,7 @@ function ItemStatus() {
         <PageHeader title="Status History" />
         <div className="p-6 text-center">
           <p className="text-sm text-destructive font-medium">Failed to load order status history.</p>
-          <p className="text-xs text-muted-foreground mt-1">Please try again later.</p>
+          <button type="button" onClick={() => refetch()} className="mt-3 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Try again</button>
         </div>
       </div>
     );
@@ -99,11 +100,11 @@ function ItemStatus() {
   const latest = history[history.length - 1];
 
   return (
-    <div className="pb-8">
-      <PageHeader title="Order Tracking" />
+    <div className="mx-auto w-full min-w-0 max-w-3xl px-3 pb-8 pt-4 sm:px-6">
+      <div className="mb-4 flex items-center gap-3"><Link to="/orders/$id" params={{id}} aria-label="Back to order details" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card"><ChevronLeft size={22}/></Link><div><h1 className="font-display text-2xl font-bold">Tracking history</h1><p className="text-xs text-muted-foreground">Recorded order status updates</p></div></div>
 
       {/* Header summary */}
-      <header className="px-4 py-5 bg-card border-b border-border">
+      <header className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs text-muted-foreground uppercase tracking-wide font-semibold">Tracking ID</p>
         <p className="text-sm font-mono font-semibold mt-1 break-all" aria-label={`Order identifier ${id}`}>
           {id}
@@ -121,8 +122,8 @@ function ItemStatus() {
         </p>
       </header>
 
-      <section aria-label="Order status timeline" className="px-4 py-4">
-        <h2 className="sr-only">Status timeline</h2>
+      <section aria-label="Order status timeline" className="mt-4 rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-4 text-sm font-bold">Status timeline</h2>
         {history.length === 0 ? (
           <div className="text-center py-8" role="status">
             <Clock size={40} className="text-muted-foreground/30 mx-auto mb-3" aria-hidden="true" />
@@ -152,7 +153,7 @@ function ItemStatus() {
               return (
                 <li
                   key={i}
-                  className="flex gap-4 relative"
+                  className="relative flex min-w-0 gap-3"
                   aria-label={`${label} on ${dateStr} at ${timeStr}`}
                   aria-current={isLast ? "step" : undefined}
                 >
@@ -182,7 +183,7 @@ function ItemStatus() {
                   </div>
 
                   {/* Content */}
-                  <div className={`pb-6 ${isLast ? "pb-0" : ""}`}>
+                  <div className={`min-w-0 ${isLast ? "pb-0" : "pb-6"}`}>
                     <span
                       className={`inline-block px-2.5 py-1 text-xs font-bold rounded-full ${
                         isDelivered
@@ -203,7 +204,7 @@ function ItemStatus() {
 
                     <time
                       dateTime={dateObj.toISOString()}
-                      className="text-xs text-muted-foreground mt-1 flex items-center gap-1"
+                      className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
                     >
                       <Clock size={11} aria-hidden="true" />
                       <span>{dateStr} at {timeStr}</span>
@@ -221,7 +222,7 @@ function ItemStatus() {
         <Link
           to="/orders/$id"
           params={{ id }}
-          className="inline-flex items-center gap-1 text-sm text-primary font-semibold"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary"
         >
           <ChevronLeft size={16} aria-hidden="true" /> Back to Order Details
         </Link>
