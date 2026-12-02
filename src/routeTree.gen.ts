@@ -20,6 +20,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PosScannerRouteImport } from './routes/pos-scanner'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as MyReviewsRouteImport } from './routes/my-reviews'
 import { Route as OrdersRouteImport } from './routes/orders'
@@ -136,6 +137,11 @@ const InboxRoute = InboxRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosScannerRoute = PosScannerRouteImport.update({
+  id: '/pos-scanner',
+  path: '/pos-scanner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MessagesRoute = MessagesRouteImport.update({
@@ -462,6 +468,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
+  '/pos-scanner': typeof PosScannerRoute
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
   '/orders': typeof OrdersRouteWithChildren
@@ -536,6 +543,7 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
+  '/pos-scanner': typeof PosScannerRoute
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
   '/privacy': typeof PrivacyRoute
@@ -609,6 +617,7 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
+  '/pos-scanner': typeof PosScannerRoute
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
   '/orders': typeof OrdersRouteWithChildren
@@ -686,6 +695,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/inbox'
     | '/login'
+    | '/pos-scanner'
     | '/messages'
     | '/my-reviews'
     | '/orders'
@@ -760,6 +770,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/inbox'
     | '/login'
+    | '/pos-scanner'
     | '/messages'
     | '/my-reviews'
     | '/privacy'
@@ -832,6 +843,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/inbox'
     | '/login'
+    | '/pos-scanner'
     | '/messages'
     | '/my-reviews'
     | '/orders'
@@ -908,6 +920,7 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   InboxRoute: typeof InboxRoute
   LoginRoute: typeof LoginRoute
+  PosScannerRoute: typeof PosScannerRoute
   MessagesRoute: typeof MessagesRoute
   MyReviewsRoute: typeof MyReviewsRoute
   OrdersRoute: typeof OrdersRouteWithChildren
@@ -1011,6 +1024,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos-scanner': {
+      id: '/pos-scanner'
+      path: '/pos-scanner'
+      fullPath: '/pos-scanner'
+      preLoaderRoute: typeof PosScannerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/messages': {
@@ -1574,6 +1594,7 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   InboxRoute: InboxRoute,
   LoginRoute: LoginRoute,
+  PosScannerRoute: PosScannerRoute,
   MessagesRoute: MessagesRoute,
   MyReviewsRoute: MyReviewsRoute,
   OrdersRoute: OrdersRouteWithChildren,

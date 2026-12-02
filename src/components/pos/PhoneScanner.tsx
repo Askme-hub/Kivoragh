@@ -16,6 +16,13 @@ async function action(session: Session, name: string, args: ActionArgs = {}): Pr
   if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.status !== "string") throw new Error("Invalid scanner response");
   return data as Reply;
 }
+async function guestAction(session: Session, name: "join" | "phone_poll" | "submit" | "disconnect", args: Pick<ActionArgs, "_pin" | "_scan_id" | "_barcode"> = {}): Promise<Reply> {
+  const { data, error } = await supabase.rpc("pos_guest_scanner_action", { _token: session.token, _device_key: session.key, _action: name, ...args });
+  if (error) throw new Error(error.message);
+  if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.status !== "string") throw new Error("Invalid scanner response");
+  return data as Reply;
+}
+const revokeGuest = (session: Session) => { void guestAction(session, "disconnect").catch(() => undefined); };
 const revoke = (session: Session) => { void action(session, "disconnect").catch(() => undefined); };
 
 export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:string)=>Result }) {
@@ -60,7 +67,7 @@ export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:st
     let timer: ReturnType<typeof setTimeout>;
     let ack: { id: string; result: Result } | null = null;
     const seen = new Set<string>();
-    const url = window.location.origin + "/seller/pos#scanner=" + session.token;
+    const url = window.location.origin + "/pos-scanner#scanner=" + session.token;
     setLink(url);
     QRCode.toDataURL(url,{width:280,margin:4,errorCorrectionLevel:"M"}).then(v=>{if(alive)setQr(v)}).catch(()=>{if(alive)setStatus("QR unavailable — copy link instead")});
     const current = () => alive && activeSession.current === session;
@@ -115,16 +122,16 @@ export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:st
   return <>
     <button type="button" onClick={()=>void start()} className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-left text-sm font-semibold hover:border-primary"><Smartphone size={19} className="shrink-0 text-primary"/><span className="min-w-0 flex-1">{connected?"Phone scanner paired":"Link phone as scanner"}{session&&<span className="block text-xs font-normal text-muted-foreground">{status}</span>}</span><Link2 size={16}/></button>
     {open&&<div role="dialog" aria-modal="true" aria-label="Pair phone scanner" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-3"><div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">Link your phone</h2><button type="button" onClick={()=>setOpen(false)} aria-label="Close pairing" className="grid h-11 w-11 place-items-center"><X size={20}/></button></div><p role="status" className="text-sm font-semibold text-primary">{status}</p>
-    {!connected&&session&&<><p className="mt-2 text-sm text-muted-foreground">Sign into the same seller account on your phone. Scan this private QR with your phone camera, then approve the matching code here.</p>{qr&&<img src={qr} alt="Private phone pairing QR code" className="mx-auto mt-3 h-auto w-56 max-w-full rounded-xl bg-white"/>}<button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(link);setStatus("Link copied — open it on your phone");}catch{setStatus("Unable to copy link");}}} className="mt-2 min-h-11 w-full rounded-xl border border-border text-sm font-semibold">Copy pairing link</button></>}
+    {!connected&&session&&<><p className="mt-2 text-sm text-muted-foreground">Scan this private QR with any phone camera. No login required. Approve only when the code matches your phone.</p>{qr&&<img src={qr} alt="Private phone pairing QR code" className="mx-auto mt-3 h-auto w-56 max-w-full rounded-xl bg-white"/>}<button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(link);setStatus("Link copied — open it on your phone");}catch{setStatus("Unable to copy link");}}} className="mt-2 min-h-11 w-full rounded-xl border border-border text-sm font-semibold">Copy pairing link</button></>}
     {candidate&&!connected&&<div className="mt-3 rounded-xl border border-primary bg-primary-soft p-3"><p className="text-sm font-semibold">Does your phone show this code?</p><p className="my-2 text-center text-3xl font-bold tracking-widest">{candidate.pin}</p><button type="button" onClick={()=>void approve()} disabled={approving} className="min-h-12 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground">{approving?"Approving…":"Approve phone"}</button></div>}
     {connected&&<p className="mt-3 text-sm text-muted-foreground">Scan items on the phone. They appear in this cart. You can close this dialog and continue selling.</p>}
-    <p className="mt-3 text-xs text-muted-foreground">Session expires after 30 minutes. Disconnect to revoke immediately; leaving the Sell tab attempts revocation. Keep the pairing link private. Only barcode values are sent; payment stays on this terminal.</p>
+    <p className="mt-3 text-xs text-muted-foreground">Session expires after 30 minutes. Disconnect to revoke immediately; leaving the Sell tab attempts revocation. Keep the pairing link private. The phone can only send barcodes; sales and payment stay on this terminal.</p>
     {session?<button type="button" onClick={disconnect} className="mt-3 min-h-12 w-full rounded-xl border border-destructive text-sm font-semibold text-destructive">Disconnect scanner</button>:<button type="button" onClick={()=>void start()} disabled={starting} className="mt-3 min-h-12 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground">{starting?"Creating session…":"Start new pairing"}</button>}
     </div></div>}
   </>;
 }
 
-export function PhoneScanner({userId,token,onExit}:{userId:string;token:string;onExit:()=>void}){
+export function PhoneScanner({userId,token,onExit}:{userId?:string;token:string;onExit:()=>void}){
   const [status,setStatus]=useState("Connecting…");
   const [ready,setReady]=useState(false);
   const [camera,setCamera]=useState(false);
@@ -151,8 +158,8 @@ export function PhoneScanner({userId,token,onExit}:{userId:string;token:string;o
       started=true;
       try{
         const queued=outstanding.current;
-        const r=joined?await action(session,"phone_poll",queued?{_scan_id:queued.id}:{}):await action(session,"join",{_pin:pin});
-        if(!current()){if(!alive)revoke(session);return;}
+        const r=joined?await guestAction(session,"phone_poll",queued?{_scan_id:queued.id}:{}):await guestAction(session,"join",{_pin:pin});
+        if(!current()){if(!alive)revokeGuest(session);return;}
         if(r.status==="closed"){offline("Session closed or expired. Pair again from the POS.");outstanding.current=null;setPending(false);return;}
         joined=true;
         if(r.status==="approved"){
@@ -172,14 +179,14 @@ export function PhoneScanner({userId,token,onExit}:{userId:string;token:string;o
     };
     // Defer the first request so a development StrictMode effect probe cannot register and revoke a phone.
     timer=setTimeout(poll,0);
-    return()=>{alive=false;active.current=false;clearTimeout(timer);if(device.current===session)device.current=null;if(started)revoke(session);};
+    return()=>{alive=false;active.current=false;clearTimeout(timer);if(device.current===session)device.current=null;if(started)revokeGuest(session);};
   },[userId,token]);
   const submit=async(code:string)=>{
     setCamera(false);const value=code.trim(),session=device.current;
     if(!session||!active.current||outstanding.current||!value||value.length>128)return;
     const id=secret();outstanding.current={id,started:Date.now()};setPending(true);setLast(null);setManual("");
     try{
-      const r=await action(session,"submit",{_scan_id:id,_barcode:value});
+      const r=await guestAction(session,"submit",{_scan_id:id,_barcode:value});
       if(device.current!==session||outstanding.current?.id!==id)return;
       if(r.status==="closed"){active.current=false;setReady(false);outstanding.current=null;setPending(false);setStatus("Session closed — pair again");}
       else if(r.status==="completed"){outstanding.current=null;setPending(false);setLast({ok:r.ok===true,message:r.message??"Desktop responded"});}
@@ -187,14 +194,14 @@ export function PhoneScanner({userId,token,onExit}:{userId:string;token:string;o
       if(device.current===session&&outstanding.current?.id===id)setLast({ok:false,message:"Submission not confirmed. Checking the original scan; do not rescan."});
     }
   };
-  const exit=()=>{const session=device.current;device.current=null;active.current=false;if(session)revoke(session);onExit();};
+  const exit=()=>{const session=device.current;device.current=null;active.current=false;if(session)revokeGuest(session);onExit();};
   return <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
     <div className="flex items-center justify-between"><h1 className="text-xl font-bold">Kivora phone scanner</h1><button type="button" onClick={exit} className="grid h-11 w-11 place-items-center rounded-xl border border-border" aria-label="Disconnect and exit"><X size={20}/></button></div>
     <div className="rounded-3xl bg-[#26231f] p-5 text-white"><Smartphone size={30} className="text-[#ffb76c]"/><p role="status" className="mt-3 text-lg font-bold">{status}</p>{!ready&&displayPin&&<><p className="mt-2 text-sm text-white/75">Match this code on your POS and approve.</p><p className="mt-3 text-4xl font-bold tracking-widest">{displayPin}</p></>}{ready&&<p className="mt-2 text-sm text-white/75">Scan a product barcode to add it to the desktop sale.</p>}</div>
     <button type="button" disabled={!ready||pending} onClick={()=>setCamera(true)} className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-primary px-4 text-lg font-bold text-primary-foreground disabled:opacity-40"><ScanBarcode size={28}/>{pending?"Waiting for POS…":"Scan barcode"}</button>
     <form onSubmit={e=>{e.preventDefault();submit(manual)}} className="flex min-w-0 gap-2"><input value={manual} onChange={e=>setManual(e.target.value)} maxLength={128} autoComplete="off" aria-label="Barcode" placeholder="Enter barcode manually" className="min-h-12 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base"/><button disabled={!ready||pending||!manual.trim()} className="min-h-12 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-40">Send</button></form>
     {last&&<div role="status" className={"rounded-xl border p-4 text-sm font-semibold "+(last.ok?"border-success/30 bg-success-soft text-success-ink":"border-destructive/30 bg-card text-destructive")}>{last.ok&&<CheckCircle2 size={20} className="mb-2"/>}{last.message}</div>}
-    <p className="text-xs text-muted-foreground">Both devices need internet. Each scan is authorized by the server. Camera scanning needs a supported browser and camera permission. You can always type the barcode.</p>
+    <p className="text-xs text-muted-foreground">No seller login required. This phone can only send barcodes after POS approval. Both devices need internet. Camera scanning needs a supported browser and camera permission. You can always type the barcode.</p>
     {camera&&ready&&<BarcodeScanner onDetected={submit} onClose={()=>setCamera(false)}/>}
   </div>;
 }

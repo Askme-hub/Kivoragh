@@ -151,12 +151,16 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const path = useRouterState({ select: state => state.location.pathname });
+  const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
   const workspace = path.startsWith("/seller") || path.startsWith("/admin");
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
 
   useEffect(() => {
     void registerServiceWorker();
   }, []);
+
+  // Guest scanner is intentionally isolated from account and marketplace UI.
+  if (scannerOnly) return <main className="min-h-dvh bg-background"><Outlet /></main>;
 
   return (
     <QueryClientProvider client={queryClient}>

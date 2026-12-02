@@ -2165,6 +2165,10 @@ export type Database = {
         Args: { _token: string; _desktop_key: string }
         Returns: Json
       }
+      pos_guest_scanner_action: {
+        Args: { _token: string; _device_key: string; _action: string; _pin?: string; _scan_id?: string; _barcode?: string }
+        Returns: Json
+      }
       pos_scanner_action: {
         Args: {
           _token: string
