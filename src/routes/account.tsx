@@ -1,14 +1,12 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import {
-  MessageCircle, MessageSquare, Info, Package, Mail, Star,
-  Ticket, Heart, Store, History, Search as SearchIcon, ChevronRight, Wallet, Shield, Settings, Gift,
-} from "lucide-react";
+import { MessageCircle, Phone, HelpCircle, Package, Mail, Star, Ticket, Heart, Store, History, LayoutGrid, ChevronRight, Wallet, Shield, Settings, Gift, UserRound, MapPin, LogOut, Pencil, type LucideIcon } from "lucide-react";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useProfile } from "@/lib/profile";
 import { useIsSeller } from "@/hooks/use-seller";
+import { useSiteContent, telHref, waNumber } from "@/lib/site-content";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/account")({
@@ -17,175 +15,125 @@ export const Route = createFileRoute("/account")({
 });
 
 
+
+type AccountLink = "/referrals" | "/my-reviews" | "/vouchers" | "/recently-viewed" | "/help" | "/wishlist" | "/orders" | "/inbox" | "/categories" | "/seller" | "/settings";
+type Shortcut = { icon: LucideIcon; label: string; to: AccountLink };
+
+const shortcuts: Shortcut[] = [
+  { icon: Package, label: "Orders", to: "/orders" },
+  { icon: Heart, label: "Wishlist", to: "/wishlist" },
+  { icon: Mail, label: "Inbox", to: "/inbox" },
+  { icon: Ticket, label: "Vouchers", to: "/vouchers" },
+];
+const shopping: Shortcut[] = [
+  { icon: LayoutGrid, label: "Browse categories", to: "/categories" },
+  { icon: History, label: "Recently viewed", to: "/recently-viewed" },
+  { icon: Star, label: "Ratings & reviews", to: "/my-reviews" },
+  { icon: Gift, label: "Invite & earn", to: "/referrals" },
+];
+const money = (amount: number) => `GH₵ ${amount.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 function Account() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const { data: isAdmin } = useIsAdmin(user);
   const { data: isSeller } = useIsSeller(user);
   const { data: profile } = useProfile(user?.id);
-  const [storeCredit, setStoreCredit] = useState(0);
-  useEffect(() => {
-    if (!user?.id) { setStoreCredit(0); return; }
-    let active = true;
-    (supabase as any).from("marketing_wallets").select("promotional_balance").eq("user_id", user.id).maybeSingle()
-      .then(({ data, error }: any) => { if (active && !error) setStoreCredit(Number(data?.promotional_balance ?? 0)); });
-    return () => { active = false; };
-  }, [user?.id]);
-  const avatarUrl =
-    profile?.avatar_url ?? (user?.user_metadata?.avatar_url as string | undefined) ?? null;
-
-
-
+  const site = useSiteContent();
+  const [signingOut, setSigningOut] = useState(false);
+  const credit = useQuery({
+    queryKey: ["account-store-credit", user?.id],
+    enabled: !!user?.id,
+    staleTime: 15_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("marketing_wallets").select("promotional_balance").eq("user_id", user!.id).maybeSingle();
+      if (error) throw error;
+      return Number(data?.promotional_balance ?? 0);
+    },
+  });
   const logout = async () => {
-    await supabase.auth.signOut();
-    toast.success("Signed out");
-    router.navigate({ to: "/login" });
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      toast.success("Signed out");
+      await router.navigate({ to: "/login" });
+    } catch { toast.error("Could not sign out. Please try again."); }
+    finally { setSigningOut(false); }
   };
-
-  if (loading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
-
-  if (!user) {
-    return (
-      <div>
-        <div className="mx-auto max-w-lg px-6 py-14 text-center"><div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-primary"><Wallet size={28} /></div>
-          <h1 className="font-display text-3xl font-bold">Your Kivora account</h1>
-          <p className="text-muted-foreground text-sm mt-2">Sign in to view your account, orders and inbox.</p>
-          <Button asChild className="mt-6 rounded-full px-6"><Link to="/login">Log in / Sign up</Link></Button>
-        </div>
+  if (loading) return <div aria-label="Loading account" role="status" className="mx-auto max-w-5xl space-y-4 px-3 py-5 sm:px-6"><div className="h-28 animate-pulse rounded-3xl bg-muted"/><div className="h-32 animate-pulse rounded-2xl bg-muted"/><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(i => <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted"/>)}</div><div className="h-52 animate-pulse rounded-2xl bg-muted"/></div>;
+  if (!user) return (
+    <div className="mx-auto max-w-2xl space-y-4 px-3 py-6 sm:px-6">
+      <div className="rounded-3xl border border-border bg-card px-4 py-9 text-center sm:p-10">
+        <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-primary-soft text-primary"><UserRound size={36}/></div>
+        <h1 className="mt-4 font-display text-2xl font-bold">Your Kivora account</h1>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">Sign in to track orders, save your favourites and discover your rewards.</p>
+        <Link to="/login" className="mt-5 inline-flex min-h-12 w-full max-w-xs items-center justify-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">Log in / Sign up</Link>
+        <Link to="/categories" className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-primary">Continue shopping</Link>
       </div>
-    );
-  }
+      <section className="rounded-2xl border border-border bg-card p-3"><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><AccountRow icon={Store} label="Sell on Kivora" to="/seller"/></section>
+    </div>
+  );
 
-  const name = user.user_metadata?.display_name ?? user.email?.split("@")[0] ?? "there";
-
-  const accountItems: { icon: any; label: string; to?: AccountLink; soon?: boolean }[] = [
-    { icon: Settings, label: "Account Settings", to: "/settings" },
-    { icon: Package, label: "Orders", to: "/orders" },
-    { icon: Mail, label: "Inbox", to: "/inbox" },
-    { icon: Heart, label: "Wishlist", to: "/wishlist" },
-    { icon: SearchIcon, label: "Browse Categories", to: "/categories" },
-    { icon: Store, label: "Seller Hub", to: "/seller" },
-    { icon: Star, label: "Ratings & Reviews", to: "/my-reviews" },
-    { icon: Ticket, label: "Vouchers", to: "/vouchers" },
-    { icon: Gift, label: "Invite & Earn", to: "/referrals" },
-    { icon: History, label: "Recently Viewed", to: "/recently-viewed" },
-  ];
-
+  const name = profile?.display_name || user.user_metadata?.display_name || user.email?.split("@")[0] || "Kivora shopper";
+  const avatar = profile?.avatar_url ?? (user.user_metadata?.avatar_url as string | undefined);
   return (
-    <div className="mx-auto max-w-4xl pb-8">
-      <div className="bg-marketplace-band px-5 py-6 text-marketplace-band-foreground md:px-8 md:py-8">
-        <div className="flex flex-wrap items-center gap-3">
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={`${name}'s profile picture`}
-              className="w-16 h-16 rounded-full object-cover border-2 border-border shrink-0"
-            />
-          ) : (
-            <div className="w-16 h-16 rounded-full bg-marketplace-band-foreground/10 text-marketplace-band-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">
-              {(name ?? "K").charAt(0).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase text-teal">My account</p><h1 className="font-display text-2xl font-bold truncate">Hello, {name}</h1>
-            <p className="text-xs text-marketplace-band-foreground/65 truncate">{user.email}</p>
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
+      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">My account</h1>
+      <section className="rounded-3xl border border-border bg-card p-3 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          {avatar ? <img src={avatar} alt="" className="h-16 w-16 shrink-0 rounded-2xl border border-border object-cover sm:h-20 sm:w-20"/> : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-primary-soft text-2xl font-bold text-primary sm:h-20 sm:w-20">{String(name).charAt(0).toUpperCase()}</div>}
+          <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Welcome back</p><h2 className="mt-1 break-words text-lg font-bold leading-tight sm:text-2xl">{name}</h2><p className="mt-1 break-all text-xs text-muted-foreground">{user.email || profile?.email || ""}</p></div>
+          <Link to="/settings" aria-label="Edit profile" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted"><Pencil size={18}/></Link>
+        </div>
+      </section>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <section className="relative isolate overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-5">
+          <div className="pointer-events-none absolute -right-12 -top-20 -z-10 h-56 w-56 rounded-full bg-[#ff7a00]/15"/>
+          <div className="flex items-center gap-2 text-sm font-semibold"><Wallet size={20} className="text-[#ffb76c]"/> Kivora Store Credit</div>
+          <p className="mt-3 break-words text-3xl font-bold tracking-tight" aria-live="polite">{credit.isPending ? "Checking…" : credit.isError ? "Unavailable" : money(credit.data ?? 0)}</p>
+          <p className="mt-2 text-xs leading-relaxed text-white/75">Use your credit at checkout. Not withdrawable or transferable.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link to="/referrals" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ff7a00] px-3 text-sm font-bold text-[#24201e]"><Gift size={17}/> Invite & earn <ChevronRight size={15}/></Link>
+            {credit.isError && <button type="button" onClick={() => credit.refetch()} className="min-h-11 text-xs font-semibold text-white">Retry balance</button>}
           </div>
-          <Link
-            to="/settings"
-            className="shrink-0 rounded-full border border-marketplace-band-foreground/25 text-marketplace-band-foreground text-xs font-bold px-4 py-2"
-          >
-            Edit profile
-          </Link>
-        </div>
-        <div className="flex items-center gap-3 mt-5 border-t border-marketplace-band-foreground/20 pt-4">
-          <Wallet size={22} className="text-primary" />
-          <div><p className="text-xs text-marketplace-band-foreground/65">Kivora Store Credit</p><p className="mt-1 text-xl font-extrabold">GH₵ {storeCredit.toFixed(2)}</p></div><Link to="/referrals" className="ml-auto flex items-center gap-1.5 text-xs font-bold text-teal"><Gift size={16} /> Invite & Earn <ChevronRight size={14} /></Link>
-        </div>
+        </section>
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+          <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">My shopping</h2><Link to="/orders" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">View orders <ChevronRight size={14}/></Link></div>
+          <div className="grid min-w-0 grid-cols-4 gap-1.5 min-[400px]:gap-2">
+            {shortcuts.map(({icon: Icon,label,to}) => <Link key={to} to={to} className="flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center transition hover:bg-primary-soft"><Icon size={23} className="shrink-0 text-primary"/><span className="break-words text-[11px] font-semibold sm:text-xs">{label}</span></Link>)}
+          </div>
+        </section>
       </div>
-
-      {isAdmin && (
-        <Link to="/admin" className="flex items-center gap-3 px-4 py-3 bg-foreground text-background border-b border-border">
-          <Shield size={20} />
-          <span className="flex-1 font-bold">Open Admin Panel</span>
-          <ChevronRight size={20} />
-        </Link>
-      )}
-
-      <Link to="/seller" className="flex items-center gap-3 px-4 py-3 bg-primary text-primary-foreground border-b border-border">
-        <Store size={20} />
-        <span className="flex-1 font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span>
-        <ChevronRight size={20} />
-      </Link>
-
-      <div className="px-4 py-5 flex flex-wrap gap-3">
-        <a
-          href="tel:+233257573471"
-          className="min-w-0 flex-1 rounded-lg bg-primary-soft text-primary py-3 flex items-center justify-center gap-2 text-sm font-bold"
-        >
-          <MessageSquare size={18} /> Call Support
-        </a>
-        <a
-          href="https://wa.me/233257573471"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-w-0 flex-1 bg-success-soft text-success-ink font-bold py-3 rounded-lg flex items-center justify-center gap-2 text-sm"
-        >
-          <MessageCircle size={18} /> WhatsApp
-        </a>
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+          <h2 className="mb-1 text-base font-bold">Shopping & rewards</h2>
+          <div className="divide-y divide-border">{shopping.map(item => <AccountRow key={item.to} {...item}/>)}</div>
+        </section>
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+          <h2 className="mb-1 text-base font-bold">Account & support</h2>
+          <div className="divide-y divide-border">
+            <AccountRow icon={Settings} label="Account settings" to="/settings"/>
+            <AccountRow icon={MapPin} label="Saved delivery addresses" to="/settings" hash="delivery-addresses"/>
+            <AccountRow icon={HelpCircle} label="Help & support" to="/help"/>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+            {site.phone_primary && <a href={telHref(site.phone_primary)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-semibold"><Phone size={16} className="text-primary"/> Call support</a>}
+            {site.whatsapp && <a href={`https://wa.me/${waNumber(site.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-semibold"><MessageCircle size={16} className="text-success-ink"/> WhatsApp</a>}
+          </div>
+        </section>
       </div>
-
-      <Section title="Need Assistance?">
-        <Row icon={Info} label="Help & Support" to="/help" />
-      </Section>
-
-      <Section title="My Kivora Account">
-        {accountItems.map((it) => (
-          <Row key={it.label} icon={it.icon} label={it.label} to={it.to} soon={it.soon} />
-        ))}
-      </Section>
-
-      <div className="mx-4 mt-6 border-t border-border">
-        <Button variant="ghost" onClick={logout} className="w-full mt-3 text-center py-4 text-destructive font-bold">
-          Logout
-        </Button>
-      </div>
-      <div className="h-6" />
+      <section className="rounded-2xl border border-border bg-card p-3 sm:p-4">
+        <h2 className="mb-2 text-base font-bold">Business</h2>
+        <Link to="/seller" className="flex min-h-16 items-center gap-3 rounded-xl bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></Link>
+        {isAdmin && <Link to="/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></Link>}
+      </section>
+      <button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><LogOut size={18}/>{signingOut ? "Signing out…" : "Log out"}</button>
     </div>
   );
 }
 
-type AccountLink = "/referrals" | "/my-reviews" | "/vouchers" | "/recently-viewed" | "/help" | "/wishlist" | "/orders" | "/inbox" | "/categories" | "/seller" | "/settings";
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-4 px-4">
-      <h2 className="pb-3 text-xs text-muted-foreground font-bold uppercase">{title}</h2>
-      <div className="grid md:grid-cols-2 md:gap-x-8">{children}</div>
-    </section>
-  );
+function AccountRow({icon: Icon,label,to,hash}: Shortcut & {hash?: string}) {
+  return <Link to={to} hash={hash} className="flex min-h-14 min-w-0 items-center gap-3 py-2 text-sm font-medium hover:text-primary"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-primary"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
 }
-
-function Row({ icon: Icon, label, to, soon }: { icon?: any; label: string; to?: AccountLink; soon?: boolean }) {
-  const content = (
-    <div className="group flex items-center gap-3 py-3.5 border-b border-border text-sm transition hover:text-primary">
-      {Icon && <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-primary"><Icon size={19} /></span>}
-      <span className="flex-1">{label}</span>
-      {soon && (
-        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
-          Soon
-        </span>
-      )}
-      <ChevronRight size={20} className="text-muted-foreground" />
-    </div>
-  );
-  if (to) return <Link to={to}>{content}</Link>;
-  return (
-    <Button variant="ghost"
-      className="w-full text-left"
-      onClick={() => toast.info(`${label} is coming soon to Kivora.`)}
-    >
-      {content}
-    </Button>
-  );
-}
-
