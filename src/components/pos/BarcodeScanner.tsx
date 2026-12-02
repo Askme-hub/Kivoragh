@@ -57,10 +57,12 @@ export function BarcodeScanner({
           }
           try {
             const codes = await detector!.detect(video);
+            if (stopped) return;
             if (codes?.length) {
               const value = codes[0].rawValue?.trim();
               if (value) {
                 stopped = true;
+                stream?.getTracks().forEach(t=>t.stop());
                 callback.current(value);
                 return;
               }
@@ -106,7 +108,7 @@ export function BarcodeScanner({
         className="flex min-w-0 shrink-0 gap-2 p-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (manual.trim()) onDetected(manual.trim());
+          if (manual.trim()) callback.current(manual.trim());
         }}
       >
         <input
@@ -114,6 +116,7 @@ export function BarcodeScanner({
           onChange={(e) => setManual(e.target.value)}
           placeholder="Or type barcode and press Go"
           aria-label="Enter barcode manually"
+          maxLength={128}
           className="min-w-0 flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-base text-white placeholder:text-white/50"
           autoComplete="off"
         />
