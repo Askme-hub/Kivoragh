@@ -18,27 +18,23 @@ export const Route = createFileRoute("/api/public/moolre-webhook")({
         const ref = typeof event?.data?.externalref === "string" ? event.data.externalref.slice(0, 200) : null;
         if (!ref) return new Response("ok");
 
-        // Seller plan payments
+        // Seller-plan callbacks use the original immutable price.
         if (ref.startsWith("SUB-")) {
-          const { parseSubscriptionRef, activateSubscription } = await import("@/lib/subscription-activate.server");
-          const parsed = parseSubscriptionRef(ref);
-          if (!parsed) return new Response("ok");
-          const s = await moolreStatus(ref);
-          if (s.txstatus !== 0 && s.externalref !== ref) {
-            console.error("Moolre subscription reference mismatch", { expectedRef: ref, returnedRef: s.externalref });
-            return new Response("Subscription reference mismatch", { status: 409 });
+          const { loadSubscriptionIntent, activateSubscription, recordSubscriptionFailure } = await import("@/lib/subscription-activate.server");
+          const intent = await loadSubscriptionIntent(ref, "moolre");
+          if (!intent) {
+            console.warn("Subscription intent missing; manual reconciliation required", { reference: ref });
+            return new Response("Subscription requires review", { status: 409 });
           }
+          if (intent.status === "paid") return new Response("ok");
+          const s = await moolreStatus(ref);
+          if (s.txstatus !== 0 && s.externalref !== ref) return new Response("Subscription reference mismatch", { status: 409 });
           if (s.txstatus === 1) {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { data: planRow, error: planError } = await supabaseAdmin
-              .from("subscription_plans").select("price").eq("id", parsed.plan).maybeSingle();
-            if (planError || !planRow) throw new Error("Could not load subscription price for Moolre verification.");
             const { isMatchingMoolrePayment } = await import("@/lib/moolre-verification");
-            if (!isMatchingMoolrePayment(s, { reference: ref, amountGhs: Number(planRow.price) })) {
-              console.error("Moolre subscription payment mismatch", { expectedRef: ref, expectedAmount: Number(planRow.price), paidAmount: s.amount });
-              return new Response("Subscription payment details mismatch", { status: 409 });
-            }
-            await activateSubscription(parsed.userId, parsed.plan, ref);
+            if (!isMatchingMoolrePayment(s, { reference: ref, amountGhs: Number(intent.amount) })) return new Response("Subscription amount mismatch", { status: 409 });
+            await activateSubscription(ref, "moolre", Math.round(Number(s.amount) * 100) / 100);
+          } else if (s.txstatus === 2) {
+            await recordSubscriptionFailure(ref, "moolre");
           }
           return new Response("ok");
         }
