@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Search, SearchX, Clock3, X, ArrowUpRight, TrendingUp, Tag, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Search, SearchX, Clock3, X, ArrowUpRight, TrendingUp, Tag, SlidersHorizontal } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
 import { EmptyState } from "@/components/EmptyState";
@@ -39,7 +39,7 @@ function SearchPage() {
   useEffect(() => {
     setRecent(getRecentSearches());
     // Make the destination obvious: put the cursor straight in the search field.
-    const focusFrame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    const focusFrame = window.requestAnimationFrame(() => { if (!q.trim()) inputRef.current?.focus(); });
     return () => window.cancelAnimationFrame(focusFrame);
   }, []);
 
@@ -79,12 +79,20 @@ function SearchPage() {
     if (!clean) return;
     setRecent(rememberSearch(clean));
     setSuggestionsOpen(false);
+    inputRef.current?.blur();
     router.navigate({ to: "/search", search: { q: clean } });
   };
 
   const runSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     submit(value);
+  };
+
+  const resetSearch = () => {
+    setValue("");
+    setSuggestionsOpen(false);
+    router.navigate({ to: "/search", search: { q: "" } });
+    inputRef.current?.focus();
   };
 
   const removeHistoryItem = (term: string) => setRecent(removeRecentSearch(term));
@@ -95,20 +103,18 @@ function SearchPage() {
 
   return (
     <div className="min-h-screen bg-background pb-8">
-      <section className="border-b border-border/70 bg-card">
+      <section className="sticky top-0 z-30 border-b border-border/70 bg-background md:static">
         <div className="mx-auto max-w-5xl px-4 pb-5 pt-5 md:pb-7 md:pt-7">
           <div className="mb-3 flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Search size={19} strokeWidth={2.4} />
-            </div>
+            <button type="button" aria-label="Go back" onClick={() => { if (router.history.canGoBack()) router.history.back(); else router.navigate({ to: "/" }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={21}/></button>
             <div>
               <h1 className="text-lg font-extrabold tracking-tight text-foreground md:text-xl">Find what you need</h1>
-              <p className="text-xs text-muted-foreground">Search millions of possibilities on Kivora</p>
+              <p className="text-xs text-muted-foreground">Find products, brands and categories</p>
             </div>
           </div>
 
           <div className="relative">
-            <form onSubmit={runSearch} className="relative z-20 flex items-center gap-2 rounded-2xl border-2 border-primary/70 bg-background p-1.5 shadow-[0_8px_24px_-14px_hsl(var(--primary)/0.45)] transition focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 md:rounded-full md:p-2">
+            <form onSubmit={runSearch} className="relative z-20 flex items-center gap-1 rounded-2xl border border-border bg-card p-1.5 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 md:gap-2">
               <Search size={23} className="ml-3 shrink-0 text-primary md:ml-4" />
               <input
                 ref={inputRef}
@@ -121,19 +127,19 @@ function SearchPage() {
                 onKeyDown={(event) => {
                   if (event.key === "Escape") setSuggestionsOpen(false);
                 }}
-                placeholder="What are you looking for today?"
+                type="search"
+                enterKeyHint="search"
+                placeholder="Search Kivora"
                 aria-label="Search products"
-                aria-autocomplete="list"
-                aria-expanded={suggestionsOpen && value.trim().length >= 2 && matches.length > 0}
                 className="h-12 min-w-0 flex-1 bg-transparent text-base font-medium text-foreground outline-none placeholder:text-sm placeholder:font-normal placeholder:text-muted-foreground md:h-12 md:text-[15px]"
               />
               {value && (
-                <button type="button" onClick={() => { setValue(""); setSuggestionsOpen(false); inputRef.current?.focus(); }} aria-label="Clear search" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+                <button type="button" onClick={resetSearch} aria-label="Clear search" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
                   <X size={18} />
                 </button>
               )}
-              <button type="submit" className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] md:min-w-28 md:rounded-full">
-                <Search size={17} />
+              <button type="submit" className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] md:min-w-28 md:rounded-full">
+                <Search size={17} className="hidden sm:block"/>
                 <span>Search</span>
               </button>
             </form>
@@ -141,10 +147,10 @@ function SearchPage() {
             {suggestionsOpen && value.trim().length >= 2 && matches.length > 0 && (
               <>
                 <button type="button" aria-label="Close suggestions" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setSuggestionsOpen(false)} />
-                <div role="listbox" aria-label="Product suggestions" className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+                <div role="group" aria-label="Product suggestions" className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
                   <div className="border-b border-border px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Suggested products</div>
                   {matches.map((product) => (
-                    <button key={product.id} type="button" role="option" aria-selected="false" onClick={() => submit(product.name)} className="flex w-full items-center gap-3 border-b border-border/70 px-4 py-3 text-left transition last:border-0 hover:bg-muted/70">
+                    <button key={product.id} type="button" onClick={() => submit(product.name)} className="flex w-full items-center gap-3 border-b border-border/70 px-4 py-3 text-left transition last:border-0 hover:bg-muted/70">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
                         {product.image ? <img src={product.image} alt="" className="h-full w-full object-cover" /> : <Search size={17} className="text-muted-foreground" />}
                       </span>
@@ -190,7 +196,7 @@ function SearchPage() {
             )}
 
             <section>
-              <div className="mb-3 flex items-center gap-2"><TrendingUp size={17} className="text-primary" /><h2 className="text-sm font-extrabold text-foreground">Explore popular categories</h2></div>
+              <div className="mb-3 flex items-center gap-2"><TrendingUp size={17} className="text-primary" /><h2 className="text-sm font-extrabold text-foreground">Explore categories</h2></div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
                 {categories.slice(0, 8).map((category) => (
                   <Link key={category.id} to="/categories" search={{ c: category.name }} className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card p-3 transition hover:border-primary/40 hover:bg-primary/5">
@@ -209,7 +215,7 @@ function SearchPage() {
                 <h2 className="text-base font-extrabold text-foreground">Search results</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">{isLoading ? "Finding matching products…" : `${results.length} result${results.length === 1 ? "" : "s"} for “${q}”`}</p>
               </div>
-              <button type="button" onClick={() => router.navigate({ to: "/search", search: { q: "" } })} className="text-xs font-semibold text-primary hover:underline">Clear search</button>
+              <button type="button" onClick={resetSearch} className="text-xs font-semibold text-primary hover:underline">Clear search</button>
             </div>
 
             {!isLoading && results.length > 0 && (

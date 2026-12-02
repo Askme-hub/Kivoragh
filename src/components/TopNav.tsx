@@ -26,6 +26,7 @@ export function TopNav() {
   const router = useRouter();
   const count = useShop((s) => s.cartCount());
   const [mounted, setMounted] = useState(false);
+  const [query, setQuery] = useState("");
   const { user } = useAuth();
   const { data: isAdmin } = useIsAdmin(user);
   const { data: isSeller } = useIsSeller(user);
@@ -39,14 +40,6 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-40 hidden border-b border-border/80 bg-background/95 shadow-sm backdrop-blur-xl md:block">
-      <div className="flex h-8 items-center justify-center gap-4 overflow-hidden bg-primary px-3 text-[10px] font-bold text-primary-foreground sm:gap-8 sm:text-[11px]">
-        <span className="whitespace-nowrap">🚚 Free Shipping on orders over GH₵500</span>
-        <span className="hidden h-4 border-l border-white/40 sm:block" />
-        <span className="hidden whitespace-nowrap sm:inline">🏷️ Big Deals. Bigger Savings!</span>
-        <span className="hidden h-4 border-l border-white/40 md:block" />
-        <span className="hidden whitespace-nowrap md:inline">👑 Shop Smart. Live Better with Kivora</span>
-      </div>
-      <div className="h-1 bg-gradient-to-r from-primary via-amber-300 to-primary" />
       <div className="border-b border-border/60 bg-muted/35">
         <div className="mx-auto flex h-8 max-w-7xl items-center justify-between px-4 text-[11px] font-medium text-muted-foreground lg:px-6">
           <span className="flex items-center gap-1.5"><MapPin size={12} className="text-primary" /> Shopping across Ghana</span>
@@ -58,31 +51,26 @@ export function TopNav() {
         </div>
       </div>
 
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 lg:gap-6 lg:px-6">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 lg:gap-5 lg:px-6">
         <Link to="/" aria-label="Kivora home" className="group flex shrink-0 items-center gap-2.5">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/15 transition group-hover:bg-primary/15">
             <img src={kivoraIcon} alt="" className="h-8 w-8 rounded-lg object-contain" />
           </span>
-          <span className="text-[25px] font-black uppercase tracking-[-0.07em] text-foreground">
-            Kivora<span className="ml-0.5 text-primary">★</span>
+          <span className="font-display text-2xl font-bold tracking-tight text-foreground">
+            Kivora<span className="text-primary">.</span>
           </span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => router.navigate({ to: "/search", search: { q: "" } })}
-          aria-label="Search products, brands and categories"
-          className="group flex h-12 min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-muted/45 px-4 text-left transition hover:border-primary/50 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <Search size={19} className="shrink-0 text-muted-foreground transition group-hover:text-primary" />
-          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Search products, brands and categories</span>
-          <span className="rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground shadow-sm transition group-hover:brightness-105">Search</span>
-        </button>
+        <form role="search" onSubmit={event => { event.preventDefault(); router.navigate({ to: "/search", search: { q: query.trim() } }); }} className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border border-border bg-card pl-3 pr-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+          <Search size={20} className="shrink-0 text-primary"/>
+          <input value={query} onChange={event => setQuery(event.target.value)} type="search" aria-label="Search products, brands and categories" placeholder="Search products and brands" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/>
+          <button type="submit" className="h-9 shrink-0 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90 lg:px-5">Search</button>
+        </form>
 
         <nav aria-label="Main navigation" className="flex shrink-0 items-center gap-0.5">
           {mounted && !user ? (
-            <Link to="/login" className="mr-1 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105">
-              <UserCircle2 size={18} /> <span>Login / Sign up</span>
+            <Link to="/login" className="mr-1 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-2.5 lg:px-4 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105">
+              <UserCircle2 size={18} /> <span className="hidden lg:inline">Login / Sign up</span><span className="sr-only lg:hidden">Login / Sign up</span>
             </Link>
           ) : (
             <Link to="/account" className={action} aria-label="Account" title="Account">
@@ -93,7 +81,7 @@ export function TopNav() {
           )}
           <Link to="/orders" className={action} aria-label="Orders" title="Orders"><Package size={20} /></Link>
           <Link to="/wishlist" className={action} aria-label="Wishlist" title="Wishlist"><Heart size={20} /></Link>
-          <Link to="/help" className={action} aria-label="Help" title="Help"><HelpCircle size={20} /></Link>
+          
           {isSeller && <Link to="/seller" className={action} aria-label="Seller hub" title="Seller hub"><Store size={20} /></Link>}
           {isAdmin && <Link to="/admin" className={action} aria-label="Admin" title="Admin"><Shield size={19} /></Link>}
           <MessageBell variant="desktop" />
