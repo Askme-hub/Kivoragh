@@ -64,17 +64,19 @@ export function OrderTracking({ orderId, userId }: { orderId: string; userId: st
     qc.invalidateQueries({ queryKey: ["order-tracking", orderId] });
   };
 
+  if (!shipped.length && !delivered.length && !data.issues.length) return null;
   return (
-    <div className="bg-card mt-2 border-b border-border px-4 py-4 space-y-3">
+    <section className="mt-4 min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+      <h2 className="text-sm font-bold">Delivery & support updates</h2>
       {shipped.map((i) => (
         <div key={i.id} className="flex items-start gap-3 rounded-lg bg-info-soft p-3">
           <Bike size={18} className="text-info-ink mt-0.5 shrink-0" />
-          <div className="text-sm min-w-0">
+          <div className="min-w-0 flex-1 break-words text-sm">
             <p className="font-bold text-info-ink">{i.name} is on its way</p>
             {i.rider_name && <p className="text-foreground">Rider: {i.rider_name}</p>}
             {i.tracking_note && <p className="text-muted-foreground text-xs">{i.tracking_note}</p>}
             {i.rider_phone && (
-              <a href={`tel:${i.rider_phone}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+              <a href={`tel:${i.rider_phone}`} className="mt-1 inline-flex min-h-11 items-center gap-1 break-all text-xs font-semibold text-primary">
                 <Phone size={12} /> Call rider {i.rider_phone}
               </a>
             )}
@@ -83,42 +85,42 @@ export function OrderTracking({ orderId, userId }: { orderId: string; userId: st
       ))}
 
       {delivered.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {awaitingConfirm && !openIssue && (
-            <button onClick={doConfirm} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">
+            <button onClick={doConfirm} disabled={busy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
               <CheckCircle2 size={14} /> I received my order
             </button>
           )}
           {(withinWindow || awaitingConfirm) && !openIssue && (
-            <button onClick={() => setOpen(!open)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-bold">
+            <button onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold">
               <AlertTriangle size={14} /> Report an issue / return
             </button>
           )}
         </div>
       )}
       {awaitingConfirm && !openIssue && (
-        <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <ShieldCheck size={12} /> Your payment is held safely for 48 hours after delivery before the seller is paid.
+        <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+          <ShieldCheck size={12} /> Confirm receipt only after you have received and checked your order.
         </p>
       )}
 
       {open && (
         <div className="space-y-2 rounded-lg border border-border p-3">
-          <select value={kind} onChange={(e) => setKind(e.target.value)} className="w-full rounded border border-border bg-background px-3 py-2 text-sm">
+          <select aria-label="Issue type" value={kind} onChange={(e) => setKind(e.target.value)} className="min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base">
             {ISSUE_KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
           </select>
-          <textarea value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={1000} rows={3} placeholder="Tell us what happened…" className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
-          <button onClick={report} disabled={busy} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Submit</button>
+          <textarea aria-label="Describe the issue" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={1000} rows={3} placeholder="Tell us what happened…" className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
+          <button onClick={report} disabled={busy} className="min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">Submit</button>
         </div>
       )}
 
       {data.issues.map((i) => (
         <div key={i.id} className={`rounded-lg p-3 text-sm ${i.status === "open" ? "bg-warning-soft text-warning-ink" : i.status === "resolved" ? "bg-success-soft text-success-ink" : "bg-danger-soft text-danger-ink"}`}>
           <p className="font-bold">Issue {i.status === "open" ? "under review" : i.status}</p>
-          <p className="text-xs">{i.description}</p>
-          {i.admin_note && <p className="mt-1 text-xs">Kivora: {i.admin_note}</p>}
+          <p className="break-words text-xs">{i.description}</p>
+          {i.admin_note && <p className="mt-1 break-words text-xs">Kivora: {i.admin_note}</p>}
         </div>
       ))}
-    </div>
+    </section>
   );
 }
