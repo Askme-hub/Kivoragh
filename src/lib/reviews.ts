@@ -158,8 +158,9 @@ export function useSellerReply() {
 }
 
 /** Average rating + count for every reviewed product (one cached query for all cards). */
-export function useProductRatingsMap() {
+export function useProductRatingsMap<T = Record<string, {avg:number;count:number}>>(select?: (map:Record<string,{avg:number;count:number}>)=>T) {
   return useQuery({
+    select,
     queryKey: ["reviews", "ratings-map"],
     staleTime: 5 * 60_000,
     queryFn: async () => {
