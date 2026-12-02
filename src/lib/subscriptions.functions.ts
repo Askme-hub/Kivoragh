@@ -11,6 +11,9 @@ export const initiateSubscriptionCheckout = createServerFn({ method: "POST" })
     if (!secret) throw new Error("Payments not configured");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { subscriptionRef, createSubscriptionIntent } = await import("./subscription-activate.server");
+    const { data: unresolved, error: lookupError } = await supabaseAdmin.from("subscription_payment_intents").select("reference").eq("user_id", context.userId).in("status", ["pending", "review"]).limit(1).maybeSingle();
+    if (lookupError) throw new Error("Could not verify existing subscription payments");
+    if (unresolved) throw new Error("Resolve existing subscription payment " + unresolved.reference + " before starting a new one.");
     const reference = subscriptionRef("paystack");
     const amount = await createSubscriptionIntent(context.userId, data.plan, reference, "paystack");
     const { data: profile } = await supabaseAdmin.from("profiles").select("email").eq("id", context.userId).maybeSingle();
@@ -52,6 +55,14 @@ export const startSubscriptionMomo = createServerFn({ method: "POST" })
       amount = await createSubscriptionIntent(context.userId, data.plan, reference, "moolre", data.channel, data.payer);
     } else {
       if (data.otp) throw new Error("Missing payment reference");
+      // Recover existing unresolved intents after closing or reloading the dialog.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: unresolved, error } = await supabaseAdmin.from("subscription_payment_intents").select("reference, amount, plan, provider").eq("user_id", context.userId).in("status", ["pending", "review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (error) throw new Error("Could not verify existing payments. Do not pay again.");
+      if (unresolved) {
+        if (unresolved.provider !== "moolre" || unresolved.plan !== data.plan) throw new Error("An unresolved subscription payment exists. Contact support with reference " + unresolved.reference + " before paying again.");
+        return { reference: unresolved.reference, amount: Number(unresolved.amount), next: "review" as const, message: "An existing payment requires verification. Do not pay again." };
+      }
       reference = subscriptionRef("moolre");
       amount = await createSubscriptionIntent(context.userId, data.plan, reference, "moolre", data.channel, data.payer);
       if (data.expected_amount !== undefined && Math.round(data.expected_amount * 100) !== Math.round(amount * 100)) {
