@@ -300,8 +300,10 @@ function MomoPlanDialog({ plan, price, name, onClose }: { plan: PlanId; price: n
   const [payer, setPayer] = useState("");
   const [otp, setOtp] = useState("");
   const [ref, setRef] = useState<string | null>(null);
-  const [step, setStep] = useState<"form" | "otp" | "waiting" | "done">("form");
+  const [step, setStep] = useState<"form" | "otp" | "waiting" | "done" | "review">("form");
   const [loading, setLoading] = useState(false);
+  const [lockedPrice, setLockedPrice] = useState<number | null>(null);
+  const [reviewReason, setReviewReason] = useState("");
 
   const poll = async (reference: string) => {
     setStep("waiting");
@@ -316,18 +318,21 @@ function MomoPlanDialog({ plan, price, name, onClose }: { plan: PlanId; price: n
           toast.success(`${name} plan activated`);
           return;
         }
-        if (r.status === "failed") { toast.error(r.reason); setStep("form"); return; }
+        if (r.status === "review") { setReviewReason(r.reason ?? "Payment requires support review."); setStep("review"); return; }
+        if (r.status === "failed") { toast.error(r.reason); setRef(null); setOtp(""); setLockedPrice(null); setStep("form"); return; }
       } catch { /* keep polling */ }
     }
-    toast.error("We didn't get a confirmation yet. If you approved, your plan will activate shortly.");
-    setStep("form");
+    setReviewReason("Payment is not yet confirmed. Check your existing reference before paying again.");
+    setStep("review");
   };
 
   const submit = async () => {
+    if (loading) return;
     setLoading(true);
     try {
-      const r = await start({ data: { plan: plan as "starter" | "premium", channel, payer, reference: ref ?? undefined, otp: step === "otp" ? otp : undefined } });
+      const r = await start({ data: { plan: plan as "starter" | "premium", channel, payer, expected_amount: lockedPrice ?? price, reference: ref ?? undefined, otp: step === "otp" ? otp : undefined } });
       setRef(r.reference);
+      setLockedPrice(r.amount);
       if (r.next === "otp") { setStep("otp"); toast.info(r.message ?? "Enter the SMS code"); }
       else void poll(r.reference);
     } catch (e: any) {
@@ -336,11 +341,11 @@ function MomoPlanDialog({ plan, price, name, onClose }: { plan: PlanId; price: n
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o && step !== "waiting") onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o && !loading && step !== "waiting") onClose(); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Pay for {name} with Mobile Money</DialogTitle>
-          <DialogDescription>{ghs(price)} for 30 days. You'll get a prompt on your phone to approve with your PIN.</DialogDescription>
+          <DialogDescription>{ghs(lockedPrice ?? price)} for 30 days. You'll get a prompt on your phone to approve with your PIN.</DialogDescription>
         </DialogHeader>
         {step === "done" ? (
           <div className="text-center py-4 space-y-3">
@@ -348,11 +353,18 @@ function MomoPlanDialog({ plan, price, name, onClose }: { plan: PlanId; price: n
             <p className="font-bold">Your {name} plan is active!</p>
             <button onClick={onClose} className="btn-hot w-full rounded-xl py-3 font-bold">Done</button>
           </div>
+        ) : step === "review" ? (
+          <div className="space-y-3 py-4">
+            <p className="font-bold text-warning-ink">Payment under review</p>
+            <p className="text-sm text-muted-foreground">{reviewReason} Do not pay again until this is resolved.</p>
+            {ref && <><p className="break-all rounded-xl bg-muted p-3 text-xs">Reference: {ref}</p><button className="btn-hot w-full rounded-xl py-3 font-bold" onClick={() => void poll(ref)}>Check existing payment</button></>}
+            <button className="w-full rounded-xl border border-border py-3 text-sm font-semibold" onClick={onClose}>Close</button>
+          </div>
         ) : step === "waiting" ? (
           <div className="text-center py-6 space-y-3">
             <Loader2 className="mx-auto animate-spin text-primary" size={36} />
             <p className="font-bold">Check your phone</p>
-            <p className="text-sm text-muted-foreground">Approve the {ghs(price)} payment prompt and enter your MoMo PIN.</p>
+            <p className="text-sm text-muted-foreground">Approve the {ghs(lockedPrice ?? price)} payment prompt and enter your MoMo PIN.</p>
           </div>
         ) : (
           <div className="space-y-4">
