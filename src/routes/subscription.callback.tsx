@@ -21,7 +21,7 @@ function SubscriptionCallback() {
   const { ref } = Route.useSearch();
   const router = useRouter();
   const verify = useServerFn(verifySubscriptionPayment);
-  const [state, setState] = useState<"loading" | "paid" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "paid" | "failed" | "review">("loading");
   const [plan, setPlan] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,7 +34,7 @@ function SubscriptionCallback() {
         setState(r.status);
         setPlan(r.plan);
       })
-      .catch(() => setState("failed"));
+      .catch(() => setState("review"));
   }, [ref]);
 
   return (
@@ -58,6 +58,14 @@ function SubscriptionCallback() {
           >
             Back to Plans
           </button>
+        </>
+      )}
+      {state === "review" && (
+        <>
+          <h1 className="text-2xl font-bold mb-2">Payment requires review</h1>
+          <p className="text-muted-foreground mb-6">Check your payment history and contact Kivora support. Do not submit another payment until this reference is resolved.</p>
+          <p className="break-all text-xs mb-4">{ref}</p>
+          <button onClick={() => router.navigate({ to: "/seller/subscription" })} className="bg-primary text-primary-foreground font-bold px-6 py-3 rounded-md">Back to Plans</button>
         </>
       )}
       {state === "failed" && (

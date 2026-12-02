@@ -29,6 +29,16 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
         if (event.event === "charge.success") {
           const reference = event.data?.reference as string | undefined;
           const amount = event.data?.amount as number | undefined;
+          if (typeof reference === "string" && reference.startsWith("SUB_")) {
+            const { loadSubscriptionIntent, activateSubscription } = await import("@/lib/subscription-activate.server");
+            const intent = await loadSubscriptionIntent(reference, "paystack");
+            if (!intent) return new Response("Subscription requires review", { status: 409 });
+            if (event.data?.currency !== "GHS" || amount !== Math.round(Number(intent.amount) * 100) || event.data?.metadata?.type !== "subscription" || event.data?.metadata?.user_id !== intent.user_id || event.data?.metadata?.plan !== intent.plan) {
+              return new Response("Subscription details mismatch", { status: 409 });
+            }
+            await activateSubscription(reference, "paystack", amount! / 100);
+            return new Response("ok");
+          }
           if (reference) {
             const { data: order } = await supabaseAdmin
               .from("orders")
