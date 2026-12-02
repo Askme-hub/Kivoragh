@@ -6,7 +6,7 @@ import { CARD_THEMES, canvasToBlob, downloadBlob, renderShopCard, type CardForma
 /** Pick a format + theme, preview it live, and download a PNG. */
 export function ShopCardStudio({ shop }: { shop: CardShop }) {
   const [format, setFormat] = useState<CardFormat>("card");
-  const [theme, setTheme] = useState<CardTheme>("white");
+  const [theme, setTheme] = useState<CardTheme>("orange");
   const [blob, setBlob] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
