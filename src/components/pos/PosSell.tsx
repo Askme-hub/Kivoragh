@@ -57,7 +57,16 @@ const PAY_LABEL: Record<string, string> = {
 };
 
 export type StaffPosContext = { membership_id: string; seller_id: string; shop_name: string; logo_url: string | null; location: string | null; employee_name: string; role: string; can_discount: boolean };
-type StaffPendingSale = { shiftId?: string; requestId: string; items: { product_id: string; qty: number }[]; method: "cash" | "momo" | "card" };
+type StaffPendingSale = { version?: 2; shiftId?: string; requestId: string; items: { product_id: string; qty: number; expected_price?: number }[]; method: "cash" | "momo" | "card" };
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function parseStaffPending(raw:string):StaffPendingSale {
+  const v=JSON.parse(raw) as StaffPendingSale;
+  if(!v||!uuidPattern.test(v.requestId)||!Array.isArray(v.items)||v.items.length<1||v.items.length>100||
+      !["cash","momo","card"].includes(v.method)|| (v.shiftId!==undefined&&!uuidPattern.test(v.shiftId))||
+      (v.version!==undefined&&v.version!==2)||v.items.some(i=>!i||!uuidPattern.test(i.product_id)||!Number.isInteger(i.qty)||i.qty<1||i.qty>999999)||
+      (v.version===2&&(!v.shiftId||v.items.some(i=>typeof i.expected_price!=="number"||!Number.isFinite(i.expected_price)||i.expected_price<0))))throw new Error("Invalid saved request");
+  return v;
+}
 export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -73,14 +82,14 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const pendingRef = useRef<StaffPendingSale|null>(null);
   const [pendingReady,setPendingReady] = useState(!staff);
   const [pendingError,setPendingError] = useState("");
+  const [checkoutNotice,setCheckoutNotice]=useState("");
   const checkoutLock = useRef(false);
   useEffect(()=>{
     if (!staff || !pendingKey) return;
     setPendingReady(false);setPendingError("");
     try {
       const raw=localStorage.getItem(pendingKey);
-      const value=raw?JSON.parse(raw):null;
-      if(value && (typeof value.requestId!=="string" || !Array.isArray(value.items) || !["cash","momo","card"].includes(value.method)))throw new Error("Invalid saved request");
+      const value=raw?parseStaffPending(raw):null;
       pendingRef.current=value;setPendingSale(value);setPendingReady(true);
     }catch{setPendingError("Cannot read the saved checkout request. Ask the store owner to reconcile recent sales before continuing.");}
   },[pendingKey,staff?.membership_id]);
@@ -363,33 +372,51 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
         if (!saved) {
           const existing=localStorage.getItem(pendingKey);
           if(existing){
-            const other=JSON.parse(existing) as StaffPendingSale;
+            const other=parseStaffPending(existing);
             pendingRef.current=other;setPendingSale(other);
             throw new Error("Another checkout is awaiting confirmation. Recover it before starting a new sale.");
           }
           if (!activeShiftId || shiftClosing || shifts.isError) throw new Error("Open shift required");
+          if (productsError || isLoading) throw new Error("Product access unavailable");
           if (!lines.length) throw new Error("Cart is empty");
           if (pay==="cash" && tendered<total) throw new Error("Enter the full cash amount received");
-          saved={shiftId:activeShiftId,requestId:crypto.randomUUID(),items:lines.map(l=>({product_id:l.product_id,qty:l.qty})),method:pay};
+          if(lines.some(l=>!Number.isFinite(l.price)||l.price<0))throw new Error("Invalid quoted price");
+          saved={version:2,shiftId:activeShiftId,requestId:crypto.randomUUID(),items:lines.map(l=>({product_id:l.product_id,qty:l.qty,expected_price:l.price})),method:pay};
+          setCheckoutNotice("");
           localStorage.setItem(pendingKey,JSON.stringify(saved));
           pendingRef.current=saved;setPendingSale(saved);
         }
-        const args={_seller_id:staff.seller_id,_request_id:saved.requestId,_items:saved.items,_payment_method:saved.method};
-        const {data,error}=saved.shiftId
-          ? await supabase.rpc("record_staff_shift_sale",{...args,_shift_id:saved.shiftId})
-          : await supabase.rpc("record_staff_pos_sale",args);
+        const clearSaved=()=>{
+          const raw=localStorage.getItem(pendingKey);
+          if(raw&&parseStaffPending(raw).requestId===saved.requestId)localStorage.removeItem(pendingKey);
+          pendingRef.current=null;setPendingSale(null);setPendingError("");
+        };
+        if(saved.version!==2){
+          // Older requests lack confirmed prices. Never replay them as new sales.
+          const {data,error}=await supabase.rpc("recover_staff_pos_sale",{_seller_id:staff.seller_id,_request_id:saved.requestId});
+          if(error)throw error;
+          if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("Recovery response unavailable");
+          if(data.status==="not_found")throw new Error("No recorded sale found. Do not collect payment again. Ask the store owner to reconcile this saved request.");
+          const recovered=data.receipt;
+          if(data.status!=="recorded"||(saved.shiftId&&data.shift_id!==saved.shiftId)||!recovered||typeof recovered!=="object"||Array.isArray(recovered)||typeof recovered.id!=="string")throw new Error("Sale recovery could not be confirmed");
+          clearSaved();
+          return recovered as unknown as Sale;
+        }
+        if(!saved.shiftId)throw new Error("Saved shift is missing");
+        const args={_seller_id:staff.seller_id,_request_id:saved.requestId,_items:saved.items.map(i=>({product_id:i.product_id,qty:i.qty,expected_price:i.expected_price!})),_payment_method:saved.method,_shift_id:saved.shiftId};
+        const {data,error}=await supabase.rpc("record_staff_shift_sale_checked",args);
         if(error){
-          // These explicit database rejections happen after the existing-request lookup.
-          // The transaction rolled back, so the cashier may correct stock and retry a new sale.
-          if(error.code==="P0001" && /^(Product unavailable in this store|Insufficient stock for |Invalid product price)/.test(error.message)){
-            localStorage.removeItem(pendingKey);pendingRef.current=null;setPendingSale(null);
+          // These explicit database rejections follow the existing-request lookup.
+          // Do not reuse a rejected quote, and never assume physical tender was reversed.
+          if(error.code==="P0001" && /^(POS_PRICE_CHANGED:|Product unavailable in this store|Insufficient stock for |Invalid product price)/.test(error.message)){
+            clearSaved();clearCart();setCartOpen(false);
+            setCheckoutNotice("Sale rejected: "+error.message+". No new transaction was recorded. Reconcile any cash or other tender already received before rebuilding the cart.");
             void qc.invalidateQueries({queryKey:["pos-products"]});
           }
           throw error;
         }
         if(!data||typeof data!=="object"||Array.isArray(data)||typeof data.id!=="string")throw new Error("Sale confirmation unavailable");
-        localStorage.removeItem(pendingKey);
-        pendingRef.current=null;setPendingSale(null);
+        clearSaved();
         return data as unknown as Sale;
       }
       if (!lines.length) throw new Error("Cart is empty");
@@ -420,7 +447,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
       qc.invalidateQueries({ queryKey: ["seller-products-summary"] });
       if(staff){void qc.invalidateQueries({queryKey:["staff-shifts",user?.id,staff.seller_id]});void qc.invalidateQueries({queryKey:["staff-shifts-history",user?.id,staff.seller_id]});}
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {if(staff&&pendingRef.current)setPendingError(e.message||"Checkout confirmation unavailable");toast.error(e.message);},
     onSettled: () => { checkoutLock.current=false; },
   });
   const submitCheckout=()=>{if(checkoutLock.current)return;checkoutLock.current=true;checkout.mutate();};
@@ -639,13 +666,14 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   );
 
   const receiptShop = staff ? { shop_name:staff.shop_name, logo_url:staff.logo_url, location:staff.location, phone:null, whatsapp_number:null, slug:null } : shop ?? null;
-  if(staff && (!pendingReady || pendingSale)) return <section className="mx-auto max-w-xl space-y-3 p-4"><h2 className="text-lg font-bold">Checkout recovery</h2><p role="status" className="text-sm text-muted-foreground">{pendingError || (pendingSale ? "A previous checkout is awaiting confirmation. Retry the original request only; do not collect payment again." : "Checking for unfinished checkout…")}</p>{pendingSale && <><p className="break-all text-xs text-muted-foreground">Request: {pendingSale.requestId}</p><p className="text-sm">{pendingSale.items.length} product lines · {pendingSale.method}</p>{!pendingSale.shiftId&&<p className="text-xs text-muted-foreground">Legacy checkout from before shift management. Confirm its payment and shift attribution with the owner before retrying.</p>}<button type="button" disabled={checkout.isPending} onClick={submitCheckout} className="min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">{checkout.isPending?"Verifying checkout…":"Retry original checkout"}</button><p className="text-xs text-muted-foreground">If the store denies this request, ask the owner to reconcile it before starting another sale.</p></>}</section>;
+  if(staff && (!pendingReady || pendingSale)) return <section className="mx-auto max-w-xl space-y-3 p-4"><h2 className="text-lg font-bold">Checkout recovery</h2><p role="status" className="text-sm text-muted-foreground">{pendingError || (pendingSale ? "A previous checkout is awaiting confirmation. Retry the original request only; do not collect payment again." : "Checking for unfinished checkout…")}</p>{pendingSale && <><p className="break-all text-xs text-muted-foreground">Request: {pendingSale.requestId}</p><p className="text-sm">{pendingSale.items.length} product lines · {pendingSale.method}</p>{pendingSale.version!==2&&<p className="text-xs text-muted-foreground">Legacy checkout: receipt lookup only. This action cannot create a sale. If no receipt is found, keep this request and ask the owner to reconcile any tender received.</p>}<button type="button" disabled={checkout.isPending} onClick={submitCheckout} className="min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">{checkout.isPending?"Verifying checkout…":pendingSale.version===2?"Retry original checkout":"Look up recorded receipt"}</button><p className="text-xs text-muted-foreground">If the store denies this request, ask the owner to reconcile it before starting another sale.</p></>}</section>;
   const shiftPanel = staff && user ? <CashierShiftPanel userId={user.id} sellerId={staff.seller_id} shifts={(shifts.data??[]).filter(s=>s.membership_id===staff.membership_id)} busySale={!!lines.length||!!held.length||checkout.isPending||!!receipt||!!pendingSale} onClosingChange={setShiftClosing} onChanged={()=>{void shifts.refetch();}}/> : null;
   if(staff && (shifts.isError || !shifts.data))return <section className="p-4 space-y-3"><p role="status" className="text-sm">{shifts.isError?"Shift access unavailable. No new sales can be recorded until access is confirmed.":"Checking shift…"}</p><button className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold" onClick={()=>void shifts.refetch()}>Retry shift check</button>{receipt&&<ReceiptDialog sale={receipt} shop={receiptShop} onClose={()=>setReceipt(null)}/>}</section>;
   if(staff && !activeShiftId)return <div className="mx-auto max-w-xl space-y-4 p-4">{shiftPanel}{receipt&&<ReceiptDialog sale={receipt} shop={receiptShop} onClose={()=>setReceipt(null)}/>}</div>;
   return (
     <div className="w-full min-w-0 space-y-4 px-3 pb-[calc(100px+env(safe-area-inset-bottom))] pt-4 sm:px-5 xl:pb-6">
       {shiftPanel}
+      {staff&&checkoutNotice&&<div role="alert" className="rounded-xl border border-destructive/40 bg-card p-3 text-sm text-destructive"><p>{checkoutNotice}</p><button type="button" className="mt-2 min-h-11 font-semibold" onClick={()=>setCheckoutNotice("")}>Dismiss after reconciliation</button></div>}
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
