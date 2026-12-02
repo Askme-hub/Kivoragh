@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Wallet, ArrowDownToLine, Clock, TrendingUp, Plus, Trash2, CreditCard, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { formatGHC } from "@/lib/store";
+const formatGHC = (value: number) => `GH₵ ${Number(value).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 import { requestWithdrawal } from "@/lib/wallet.functions";
 import {
   usePayoutAccounts,
@@ -49,17 +49,18 @@ function SellerWallet() {
   const saveAccount = useSavePayoutAccount();
   const deleteAccount = useDeletePayoutAccount();
 
-  const { data: wallet } = useQuery({
+  const { data: wallet, isPending: walletLoading, isError: walletError, refetch: retryWallet } = useQuery({
     queryKey: ["seller-wallet", user?.id],
     enabled: !!user,
     queryFn: async () => {
       // Move any sales whose 48h escrow has passed into the available balance
       await supabase.rpc("release_seller_escrow", { _seller_id: user!.id });
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("seller_wallets")
         .select("*")
         .eq("user_id", user!.id)
         .maybeSingle();
+      if (error) throw error;
       return data;
     },
   });
@@ -104,6 +105,7 @@ function SellerWallet() {
   if (!user) return <div className="p-6 text-sm">Please log in.</div>;
 
   const balance = Number(wallet?.balance ?? 0);
+  const displayAmount = (value: number) => walletLoading ? "Loading…" : walletError ? "Unavailable" : formatGHC(value);
 
   const addAccount = async () => {
     if (accountName.trim().length < 2) return toast.error("Enter the account holder name");
@@ -154,7 +156,7 @@ function SellerWallet() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-3 pb-10 pt-4 sm:px-5 md:pt-6">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4 px-3 pb-10 pt-4 sm:px-5 md:pt-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Seller finances</p>
@@ -173,31 +175,32 @@ function SellerWallet() {
         </div>
       )}
 
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary/80 p-5 text-primary-foreground shadow-lg sm:p-7">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-6">
         <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-primary-foreground/10" />
         <div className="pointer-events-none absolute -bottom-24 right-28 h-44 w-44 rounded-full bg-primary-foreground/10" />
         <div className="relative grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
           <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-primary-foreground/80"><Wallet size={17} /> Available to withdraw <button type="button" onClick={() => setShowBalance((v) => !v)} aria-label={showBalance ? "Hide balance" : "Show balance"} className="rounded-md p-1.5 transition hover:bg-white/10">{showBalance ? <EyeOff size={15} /> : <Eye size={15} />}</button></div>
-            <p className="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{showBalance ? formatGHC(balance) : "GHS ••••••"}</p>
-            <p className="mt-2 max-w-md text-xs leading-relaxed text-primary-foreground/75">Cleared earnings are ready to request. Recent sales may remain in the 48-hour security escrow before becoming available.</p>
+            <div className="flex items-center gap-2 text-sm font-semibold text-white/80"><Wallet size={17} /> Available to withdraw <button type="button" onClick={() => setShowBalance((v) => !v)} aria-label={showBalance ? "Hide balance" : "Show balance"} className="rounded-md p-1.5 transition hover:bg-white/10">{showBalance ? <EyeOff size={15} /> : <Eye size={15} />}</button></div>
+            <p className="mt-2 break-words font-display text-3xl font-bold tracking-tight sm:text-4xl">{showBalance ? displayAmount(balance) : "GHS ••••••"}</p>
+            <p className="mt-2 max-w-md text-xs leading-relaxed text-white/75">Cleared earnings are ready to request. Recent sales may remain in the 48-hour security escrow before becoming available.</p>
           </div>
           <button
             type="button"
             onClick={() => document.getElementById("wallet-withdraw")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            disabled={balance <= 0}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-foreground px-5 text-sm font-bold text-primary shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={walletLoading || walletError || balance <= 0}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#ff7a00] px-5 text-sm font-bold text-[#24201e] shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ArrowDownToLine size={17} /> Withdraw funds
           </button>
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="In escrow · 48h" value={formatGHC(Number((wallet as any)?.escrow ?? 0))} icon={Clock} color="text-info-ink" />
-        <StatCard label="Withdrawal pending" value={formatGHC(Number(wallet?.pending ?? 0))} icon={Clock} color="text-warning-ink" />
-        <StatCard label="Total earned" value={formatGHC(Number(wallet?.total_earned ?? 0))} icon={TrendingUp} color="text-primary" />
-        <StatCard label="Total withdrawn" value={formatGHC(Number(wallet?.total_withdrawn ?? 0))} icon={ArrowDownToLine} color="text-muted-foreground" />
+      {walletError && <div role="alert" className="rounded-xl border border-border bg-card p-3 text-sm">Unable to load wallet balance. <button type="button" onClick={()=>retryWallet()} className="min-h-11 font-semibold text-primary">Retry</button></div>}
+      <section className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-4">
+        <StatCard label="In escrow · 48h" value={displayAmount(Number((wallet as any)?.escrow ?? 0))} icon={Clock} color="text-info-ink" />
+        <StatCard label="Withdrawal pending" value={displayAmount(Number(wallet?.pending ?? 0))} icon={Clock} color="text-warning-ink" />
+        <StatCard label="Total earned" value={displayAmount(Number(wallet?.total_earned ?? 0))} icon={TrendingUp} color="text-primary" />
+        <StatCard label="Total withdrawn" value={displayAmount(Number(wallet?.total_withdrawn ?? 0))} icon={ArrowDownToLine} color="text-muted-foreground" />
       </section>
 
       <section className="grid gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:grid-cols-3 sm:p-5">
@@ -215,9 +218,9 @@ function SellerWallet() {
         </div>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] xl:items-start">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)] xl:items-start">
         <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-3 sm:px-5">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><CreditCard size={19} /></span>
               <div>
@@ -228,7 +231,7 @@ function SellerWallet() {
             <button
               type="button"
               onClick={() => setShowForm((s) => !s)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-bold transition hover:bg-muted"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-bold transition hover:bg-muted"
             >
               <Plus size={14} /> {showForm ? "Close" : "Add account"}
             </button>
@@ -250,7 +253,7 @@ function SellerWallet() {
                           {a.is_default && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Default</span>}
                           {active && <span className="rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success-ink">Selected</span>}
                         </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">{a.method}{a.provider ? ` · ${a.provider}` : ""} · {a.account_number}</span>
+                        <span className="mt-1 block break-words text-xs text-muted-foreground">{a.method}{a.provider ? ` · ${a.provider}` : ""} · {a.account_number}</span>
                       </button>
                       <button
                         type="button"
@@ -262,7 +265,7 @@ function SellerWallet() {
                             });
                           }
                         }}
-                        className="rounded-lg p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -282,13 +285,13 @@ function SellerWallet() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                   Payout method
-                  <select value={method} onChange={(e) => { setMethod(e.target.value); setProvider(""); }} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground outline-none focus:border-primary">
+                  <select value={method} onChange={(e) => { setMethod(e.target.value); setProvider(""); }} className="min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base font-medium text-foreground outline-none focus:border-primary">
                     {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </label>
                 <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                   Account holder name
-                  <input value={accountName} onChange={(e) => setAccountName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground outline-none focus:border-primary" placeholder="Full registered name" />
+                  <input value={accountName} onChange={(e) => setAccountName(e.target.value)} className="min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base font-medium text-foreground outline-none focus:border-primary" placeholder="Full registered name" />
                 </label>
                 <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                   {method === "Mobile Money" ? "MoMo number" : "Bank account number"}
@@ -299,7 +302,7 @@ function SellerWallet() {
                     maxLength={method === "Mobile Money" ? 14 : 40}
                     value={accountNumber}
                     onChange={(e) => setAccountNumber(e.target.value.replace(/[^0-9+ ]/g, ""))}
-                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground outline-none focus:border-primary"
+                    className="min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base font-medium text-foreground outline-none focus:border-primary"
                     placeholder={method === "Mobile Money" ? "025XXXXXXX or +23325XXXXXXX" : "Account number"}
                   />
                   {method === "Mobile Money" && <p className="text-[11px] leading-relaxed text-muted-foreground">Enter your 10-digit Ghana number starting with 0, or use the +233 country code. Example: 025XXXXXXX.</p>}
@@ -307,12 +310,12 @@ function SellerWallet() {
                 <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                   {method === "Mobile Money" ? "Mobile network" : "Bank name"}
                   {method === "Mobile Money" ? (
-                    <select value={provider} onChange={(e) => setProvider(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground outline-none focus:border-primary">
+                    <select value={provider} onChange={(e) => setProvider(e.target.value)} className="min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base font-medium text-foreground outline-none focus:border-primary">
                       <option value="">Select network</option>
                       {MOMO_NETWORKS.map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
                   ) : (
-                    <input value={provider} onChange={(e) => setProvider(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground outline-none focus:border-primary" placeholder="e.g. GCB Bank" />
+                    <input value={provider} onChange={(e) => setProvider(e.target.value)} className="min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base font-medium text-foreground outline-none focus:border-primary" placeholder="e.g. GCB Bank" />
                   )}
                 </label>
               </div>
@@ -341,14 +344,14 @@ function SellerWallet() {
             <form onSubmit={handleSubmit} className="mt-4 space-y-3">
               <div className="rounded-xl bg-muted/50 p-3">
                 <p className="text-xs font-semibold text-muted-foreground">Available balance</p>
-                <p className="mt-1 text-xl font-extrabold">{showBalance ? formatGHC(balance) : "GHS ••••••"}</p>
+                <p className="mt-1 text-xl font-extrabold">{showBalance ? displayAmount(balance) : "GHS ••••••"}</p>
               </div>
               <label className="block space-y-1.5 text-xs font-semibold text-muted-foreground">
                 Withdrawal amount (GHS)
                 <input type="number" min="1" max={balance} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 w-full rounded-xl border border-border bg-background px-3 text-lg font-bold text-foreground outline-none focus:border-primary" placeholder="0.00" />
               </label>
               <p className="text-xs leading-relaxed text-muted-foreground">After you submit, Kivora reviews your request and processes the payment to your selected account. You can follow every status update below.</p>
-              <button type="submit" disabled={busy || balance <= 0 || !selectedAccount} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="submit" disabled={busy || walletLoading || walletError || balance <= 0 || !selectedAccount} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
                 {busy ? "Submitting request…" : "Request withdrawal"}
               </button>
             </form>
@@ -364,7 +367,7 @@ function SellerWallet() {
         {requests?.length ? (
           <div className="divide-y divide-border">
             {requests.map((r) => (
-              <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+              <div key={r.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-5">
                 <div className="min-w-0">
                   <p className="font-bold">{formatGHC(Number(r.amount))}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{r.method} · {new Date(r.created_at).toLocaleDateString()}</p>
@@ -391,12 +394,12 @@ function SellerWallet() {
         {txns?.length ? (
           <div className="divide-y divide-border">
             {txns.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+              <div key={t.id} className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-3 sm:px-5">
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${Number(t.amount) >= 0 ? "bg-success/10 text-success-ink" : "bg-muted text-muted-foreground"}`}>
                   {Number(t.amount) >= 0 ? <TrendingUp size={16} /> : <ArrowDownToLine size={16} />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{t.description ?? t.type}</p>
+                  <p className="break-words text-sm font-semibold">{t.description ?? t.type}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p>
                 </div>
                 <span className={`shrink-0 text-sm font-extrabold tabular-nums ${Number(t.amount) >= 0 ? "text-success-ink" : "text-foreground"}`}>
@@ -413,9 +416,9 @@ function SellerWallet() {
 
 function StatCard({ label, value, icon: Icon, color }: { label: string; value: string; icon: any; color: string }) {
   return (
-    <div className="bg-card border border-border rounded-xl p-3">
+    <div className="min-w-0 rounded-2xl border border-border bg-card p-3">
       <Icon size={18} className={color} />
-      <p className="text-lg font-bold mt-1 truncate">{value}</p>
+      <p className="mt-1 break-words text-base font-bold sm:text-lg">{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
     </div>
   );
