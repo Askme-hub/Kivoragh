@@ -1,16 +1,20 @@
-// Server-only: marks a Paystack order as paid and sends buyer/seller alerts exactly once.
+// Server-only: atomically records a verified payment before notifying the parties.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-export async function finalizePaidOrder(orderId: string, amountPaid: number): Promise<boolean> {
-  // Atomic claim: only the first caller (webhook or browser callback) flips the status and notifies.
-  const { data: claimed } = await supabaseAdmin
-    .from("orders")
-    .update({ payment_status: "paid", amount_paid: amountPaid, status: "placed" })
-    .eq("id", orderId)
-    .neq("payment_status", "paid")
-    .select("*");
-  const order: any = claimed?.[0];
-  if (!order) return false;
+export type PaymentOutcome = "finalized" | "already_paid" | "review" | "blocked";
+
+export async function finalizePaidOrder(orderId: string, reference: string | null, externalAmount: number): Promise<PaymentOutcome> {
+  const { data: outcome, error } = await supabaseAdmin.rpc("finalize_verified_order_payment", {
+    _order_id: orderId, _reference: reference, _external_amount: externalAmount,
+  });
+  if (error) throw new Error("Payment reconciliation failed: " + error.message);
+  if (outcome === "already_paid" || outcome === "review" || outcome === "blocked") return outcome;
+  if (outcome !== "finalized") throw new Error("Unexpected payment reconciliation result");
+  // Payment is already committed; notification failures must not imply payment failure.
+  try {
+  const { data: order, error: orderError } = await supabaseAdmin.from("orders").select("*").eq("id", orderId).single();
+  if (orderError || !order) throw new Error("Could not load confirmed order");
+  if (order.status === "cancelled") return "review";
 
   try {
     if (order.coupon_code) {
@@ -72,5 +76,6 @@ export async function finalizePaidOrder(orderId: string, amountPaid: number): Pr
     const { flushPushNotifications } = await import("./push.server");
     await flushPushNotifications();
   } catch (e) { console.warn("push flush failed", e); }
-  return true;
+  } catch (e) { console.warn("Paid order notification failed", e); }
+  return "finalized";
 }

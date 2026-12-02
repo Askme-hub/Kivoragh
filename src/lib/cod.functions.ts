@@ -198,7 +198,8 @@ if (total <= 0) throw new Error("Invalid cart total");
     }
     if (amountDue <= 0) {
       const { finalizePaidOrder } = await import("./paid-order.server");
-      await finalizePaidOrder(order.id, Number(order.total));
+      const outcome = await finalizePaidOrder(order.id, null, 0);
+      if (outcome !== "finalized" && outcome !== "already_paid") throw new Error("Order requires support review. Do not pay again.");
       return { order_id: order.id, order_number: order.order_number ?? order.id.slice(0, 8), store_credit_applied: storeCreditApplied, amount_due: 0, paid_with_store_credit: true };
     }
 

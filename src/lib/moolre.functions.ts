@@ -28,7 +28,7 @@ const DeliverySchema = z.object({
 async function ownOrder(orderId: string, userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: order } = await supabaseAdmin.from("orders")
-    .select("id, total, store_credit_applied, payment_status, payment_reference").eq("id", orderId).eq("user_id", userId).maybeSingle();
+    .select("id, total, store_credit_applied, payment_status, payment_reference, status, payment_method").eq("id", orderId).eq("user_id", userId).maybeSingle();
   if (!order || !order.payment_reference) throw new Error("Order not found");
   return order;
 }
@@ -66,16 +66,21 @@ export const startMoolrePayment = createServerFn({ method: "POST" })
     }
     if (amountDue <= 0) {
       const { finalizePaidOrder } = await import("./paid-order.server");
-      await finalizePaidOrder(order.id, Number(total));
+      const outcome = await finalizePaidOrder(order.id, null, 0);
+      if (outcome !== "finalized" && outcome !== "already_paid") throw new Error("Order requires support review. Do not pay again.");
       return { order_id: order.id, next: "paid" as const, message: "Your order is fully paid with Kivora Store Credit.", store_credit_applied: storeCreditApplied, amount_due: 0 };
     }
     const reference = `KV-${order.id.replace(/-/g, "").slice(0, 12)}-${Date.now()}`;
-    const { error: referenceError } = await supabaseAdmin.from("orders")
+    const { data: prepared, error: referenceError } = await supabaseAdmin.from("orders")
       .update({ payment_reference: reference, payment_method: "online" } as any)
       .eq("id", order.id)
-      .eq("payment_status", "pending");
-    if (referenceError) {
-      await supabaseAdmin.from("orders").delete().eq("id", order.id).eq("payment_status", "pending");
+      .eq("payment_status", "pending")
+      .eq("status", "pending_payment")
+      .eq("store_credit_applied", storeCreditApplied)
+      .is("payment_reference", null)
+      .select("id").maybeSingle();
+    if (referenceError || !prepared) {
+      // Preserve order and credit ledger for cancellation/reconciliation.
       throw new Error("Could not securely prepare this payment. Please try again.");
     }
     let r: { next: "otp" | "prompt" | "error"; message?: string };
@@ -107,7 +112,9 @@ export const submitMoolreOtp = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { moolreCollect } = await import("./moolre.server");
     const order = await ownOrder(data.order_id, context.userId);
+    if (order.status === "cancelled" || order.payment_status === "failed" || order.payment_method !== "online") throw new Error("This payment request is closed. Check order status or contact support before paying again.");
     if (order.payment_status === "paid") return { next: "paid" as const };
+    if (order.payment_status !== "pending") throw new Error("Payment request is no longer pending.");
     const r = await moolreCollect({ channel: data.channel, payer: data.payer, amount: Number(order.total) - Number(order.store_credit_applied ?? 0), externalref: order.payment_reference!, otpcode: data.otp });
     if (r.next === "error") throw new Error(r.message);
     if (r.next === "otp") throw new Error("That code didn't work. Check the SMS and try again.");
@@ -120,8 +127,7 @@ export const checkMoolrePayment = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ order_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const order = await ownOrder(data.order_id, context.userId);
-    if (order.payment_status === "paid") return { status: "paid" as const };
-    if (order.payment_status === "failed") return { status: "failed" as const, reason: "This payment request was not completed. Return to checkout to start a new payment." };
+    if (order.payment_status === "paid") return order.status === "cancelled" ? { status: "review" as const, reason: "Payment received for a cancelled order. Contact Kivora support for refund review. Do not pay again." } : { status: "paid" as const };
     const { moolreStatus } = await import("./moolre.server");
     const s = await moolreStatus(order.payment_reference!);
 
@@ -148,17 +154,24 @@ export const checkMoolrePayment = createServerFn({ method: "POST" })
         throw new Error("We couldn't verify this payment yet. Please contact support before retrying.");
       }
       const { finalizePaidOrder } = await import("./paid-order.server");
-      await finalizePaidOrder(order.id, Number(order.total));
+      const outcome = await finalizePaidOrder(order.id, order.payment_reference!, Math.round(amountDue * 100) / 100);
+      if (outcome === "review" || outcome === "blocked") return { status: "review" as const, reason: "Payment requires Kivora support review. Do not pay again." };
       return { status: "paid" as const };
     }
     if (s.txstatus === 2) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { error } = await supabaseAdmin.from("orders")
+      const { data: changed, error } = await supabaseAdmin.from("orders")
         .update({ payment_status: "failed" })
         .eq("id", order.id)
-        .eq("payment_status", "pending");
+        .eq("payment_status", "pending")
+        .select("id").maybeSingle();
       if (error) throw new Error("Could not record the failed payment status: " + error.message);
+      if (!changed) {
+        const latest = await ownOrder(data.order_id, context.userId);
+        if (latest.payment_status === "paid") return latest.status === "cancelled" ? { status: "review" as const, reason: "Payment received. Contact support for refund review." } : { status: "paid" as const };
+      }
       return { status: "failed" as const, reason: s.reason ?? "Payment was declined or cancelled." };
     }
+    if (order.status === "cancelled" || order.payment_status === "failed") return { status: "review" as const, reason: "Order closed; payment is not definitively resolved. Check your payment history and contact support before retrying." };
     return { status: "pending" as const };
   });

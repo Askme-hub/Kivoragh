@@ -496,7 +496,7 @@ function Checkout() {
       if (stop) return;
       try {
         const r = await checkMomo({ data: { order_id: momoOrder } });
-        if (r.status === "paid" || r.status === "failed") {
+        if (r.status === "paid" || r.status === "failed" || r.status === "review") {
           if (r.status === "paid") clearCart();
           router.navigate({ to: "/payment/callback", search: { ref: "", provider: "moolre", order: momoOrder } });
           return;

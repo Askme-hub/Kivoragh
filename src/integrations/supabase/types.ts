@@ -1971,6 +1971,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      finalize_verified_order_payment: {
+        Args: {
+          _order_id: string
+          _reference: string | null
+          _external_amount: number
+        }
+        Returns: string
+      }
       finalize_moolre_seller_withdrawal: {
         Args: {
           _moolre_code?: string

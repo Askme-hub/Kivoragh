@@ -24,21 +24,23 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           return new Response("Invalid signature", { status: 401 });
         }
 
-        const event = JSON.parse(body);
+        let event: any;
+        try { event = JSON.parse(body); } catch { return new Response("Invalid body", { status: 400 }); }
         if (event.event === "charge.success") {
           const reference = event.data?.reference as string | undefined;
           const amount = event.data?.amount as number | undefined;
           if (reference) {
             const { data: order } = await supabaseAdmin
               .from("orders")
-              .select("id, total, payment_status, user_id, item_count, order_number")
+              .select("id, total, store_credit_applied, payment_status, user_id, item_count, order_number")
               .eq("payment_reference", reference)
               .maybeSingle();
             if (order && order.payment_status !== "paid") {
-              const amountMatches = amount != null && Math.round(Number(order.total) * 100) === amount;
+              const amountMatches = event.data?.currency === "GHS" && amount != null && Math.round((Number(order.total) - Number(order.store_credit_applied ?? 0)) * 100) === amount;
               if (amountMatches) {
                 const { finalizePaidOrder } = await import("@/lib/paid-order.server");
-                await finalizePaidOrder(order.id, amount! / 100);
+                const outcome = await finalizePaidOrder(order.id, reference, amount! / 100);
+                if (outcome === "blocked") return new Response("Payment requires review", { status: 409 });
               }
             }
           }
