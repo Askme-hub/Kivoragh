@@ -592,10 +592,10 @@ function Checkout() {
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" checked={useStoreCredit} onChange={(e) => setUseStoreCredit(e.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2 text-sm font-semibold"><Wallet size={16} className="text-primary" /> Use Kivora Store Credit</span>
+                <span className="flex items-center gap-2 break-words text-sm font-semibold"><Wallet size={16} className="text-primary" /> Use Kivora Store Credit</span>
                 <span className="mt-1 block text-xs text-muted-foreground">Available balance: {formatGHC(storeCreditBalance)} · Cannot be withdrawn or transferred.</span>
             {useStoreCredit && (
-              <span className="mt-3 block space-y-1.5">
+              <span className="mt-3 block min-w-0 space-y-1.5">
                 <span className="block text-xs font-semibold text-foreground">Amount to use (GH₵)</span>
                 <input
                   type="number"
@@ -605,7 +605,7 @@ function Checkout() {
                   step="0.01"
                   value={Math.min(Number(storeCreditAmount) || 0, maxStoreCredit)}
                   onChange={(e) => setStoreCreditAmount(Math.max(0, Number(e.target.value) || 0))}
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-semibold outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  className="min-h-12 w-full rounded-lg border border-input bg-background px-3 text-base font-semibold outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                   aria-label="Store Credit amount to use in Ghana cedis"
                 />
                 <span className="block text-[11px] text-muted-foreground">You can use any amount up to {formatGHC(maxStoreCredit)}.</span>
@@ -979,9 +979,9 @@ function Checkout() {
                   </button>
                   {paymentMethod === "online" && (
                     <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">
-                      <div className="grid min-w-0 grid-cols-1 min-[400px]:grid-cols-3 gap-2">
+                      <div className="grid min-w-0 grid-cols-1 gap-2 min-[480px]:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
                         {MOMO_NETS.map((n) => (
-                          <button key={n.id} type="button" aria-pressed={momoNet === n.id} onClick={() => setMomoNet(n.id)} className={cn("flex min-h-14 min-w-0 flex-row items-center justify-start gap-2 rounded-xl border-2 px-2 py-2 text-xs min-[400px]:min-h-[84px] min-[400px]:flex-col min-[400px]:justify-center min-[400px]:text-[11px] font-semibold transition", momoNet === n.id ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-background hover:border-primary/40")}>
+                          <button key={n.id} type="button" aria-pressed={momoNet === n.id} onClick={() => setMomoNet(n.id)} className={cn("flex min-h-14 min-w-0 flex-row items-center justify-start gap-2 rounded-xl border-2 px-2 py-2 text-xs min-[480px]:min-h-[84px] min-[480px]:flex-col min-[480px]:justify-center min-[480px]:text-[11px] md:min-h-14 md:flex-row md:justify-start md:text-xs lg:min-h-[84px] lg:flex-col lg:justify-center lg:text-[11px] font-semibold transition", momoNet === n.id ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-background hover:border-primary/40")}>
                             <NetworkLogo network={n.id} />
                             <span className="min-w-0 break-words text-foreground">{n.label}</span>
                             {momoNet === n.id && <span className="text-[9px] font-bold uppercase tracking-wide text-primary">Selected</span>}
@@ -1185,7 +1185,7 @@ function Checkout() {
             setMobileStep("payment"); window.scrollTo({ top: 0, behavior: "instant" });
           }}>Continue to Payment<ChevronRight size={16} /></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
-            <Button onClick={pay} disabled={paying || !!blocker} className="h-12 w-full rounded-xl text-base font-bold shadow-md">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
+            <Button onClick={pay} disabled={paying || !!blocker} className="min-h-12 h-auto w-full whitespace-normal rounded-xl px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}
         </div>
       </div>
