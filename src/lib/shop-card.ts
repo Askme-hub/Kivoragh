@@ -132,9 +132,9 @@ export async function renderShopCard(shop: CardShop, format: CardFormat, theme: 
   if (format === "card") {
     // 3.5 x 2 inch finished size. 2100 x 1200 px export, with 36px design safe margins.
     // Phone strip stays white with near-black text in every theme for print legibility.
-    const accent = theme === "orange" ? "#C2410C" : theme === "slate" ? "#27272A" : "#C2410C";
+    const accent = theme === "orange" ? "#C2410C" : theme === "slate" ? "#27272A" : "#18181B";
     const ink = "#18181B";
-    const pale = theme === "slate" ? "#F4F4F5" : "#FFF7ED";
+    const pale = theme === "orange" ? "#FFF7ED" : theme === "slate" ? "#E4E4E7" : "#FAFAFA";
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = accent;
