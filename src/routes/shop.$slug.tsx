@@ -311,7 +311,7 @@ function StorePage() {
                   className="w-full min-h-12 rounded-xl border border-border bg-card py-3 pl-10 pr-4 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <ArrowUpDown size={14} className="text-muted-foreground" />
                 <select
                   aria-label="Sort store products"
@@ -334,6 +334,7 @@ function StorePage() {
                 <button
                   type="button"
                   onClick={() => setCat(null)}
+                  aria-pressed={!cat}
                   className={`min-h-11 max-w-[220px] shrink-0 truncate rounded-full px-4 py-2 text-xs font-bold transition ${
                     !cat
                       ? "gradient-primary text-primary-foreground"
@@ -347,6 +348,7 @@ function StorePage() {
                     key={c}
                     type="button"
                     onClick={() => setCat(c === cat ? null : c)}
+                    aria-pressed={cat === c}
                     className={`min-h-11 max-w-[220px] shrink-0 truncate rounded-full px-4 py-2 text-xs font-bold transition ${
                       cat === c
                         ? "gradient-primary text-primary-foreground"
@@ -531,7 +533,7 @@ function StorePage() {
                 Delivery & buyer protection
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Delivery across Ghana with fees shown at checkout. Available payment methods and delivery options are shown during checkout.
+                Delivery options, fees and available payment methods are shown during checkout.
               </p>
               <div className="mt-3 flex flex-wrap gap-3 text-xs font-bold">
                 <Link to="/shipping" className="text-primary hover:underline">
