@@ -1,14 +1,14 @@
-import { useSiteContent, telHref, waNumber } from "@/lib/site-content";
+import { useSiteContent, telHref } from "@/lib/site-content";
 import { ClientOnly, createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { Minus, Plus, Trash2, Truck, ShoppingBag, ChevronRight, Phone, ShoppingCart } from "lucide-react";
+import { Minus, Plus, Trash2, Truck, ShoppingBag, ChevronRight, Phone, ShoppingCart, ArrowLeft, Store, Heart, ImageOff, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { formatGHC, useShop, type Product } from "@/lib/store";
+import { useShop, type Product } from "@/lib/store";
 import { useProducts } from "@/lib/products";
+import { useSellerBadge } from "@/lib/stores";
 import { ProductCard } from "@/components/ProductCard";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/cart")({
   component: () => <ClientOnly fallback={<PageHeader title="Cart" />}><Cart /></ClientOnly>,
@@ -25,170 +25,167 @@ export const Route = createFileRoute("/cart")({
   }),
 });
 
+
+const money = (value: number) => `GH₵ ${Number(value).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+type CartItem = { product: Product; qty: number };
+
+function SellerHeading({ sellerId }: { sellerId?: string }) {
+  const { data: seller } = useSellerBadge(sellerId);
+  return (
+    <div className="flex min-w-0 items-center gap-2 border-b border-border bg-muted/30 px-3 py-3 sm:px-4">
+      <Store size={17} className="shrink-0 text-primary"/>
+      {seller?.slug ? <Link to="/shop/$slug" params={{ slug: seller.slug }} className="flex min-h-9 min-w-0 flex-1 items-center gap-1 text-sm font-semibold hover:text-primary"><span className="min-w-0 break-words">{seller.shop_name}</span><ChevronRight size={15} className="shrink-0"/></Link> : <span className="min-w-0 flex-1 break-words text-sm font-semibold">{seller?.shop_name || (sellerId ? "Marketplace seller" : "Other items")}</span>}
+    </div>
+  );
+}
+
 function Cart() {
   const site = useSiteContent();
   const router = useRouter();
-  const cart = useShop((s) => s.cart);
-  const updateQty = useShop((s) => s.updateQty);
-  const removeFromCart = useShop((s) => s.removeFromCart);
-  const wishlist = useShop((s) => s.wishlist);
-  const addToCart = useShop((s) => s.addToCart);
-  const toggleWishlist = useShop((s) => s.toggleWishlist);
-  const total = useShop((s) => s.cartTotal());
-  const { data: products = [] } = useProducts();
+  const cart = useShop(s => s.cart);
+  const updateQty = useShop(s => s.updateQty);
+  const removeFromCart = useShop(s => s.removeFromCart);
+  const wishlist = useShop(s => s.wishlist);
+  const addToCart = useShop(s => s.addToCart);
+  const toggleWishlist = useShop(s => s.toggleWishlist);
+  const total = useShop(s => s.cartTotal());
+  const { data: products = [], isLoading: loadingProducts } = useProducts();
   const [going, setGoing] = useState(false);
   const itemCount = cart.reduce((a, c) => a + c.qty, 0);
-  const inCart = new Set(cart.map((c) => c.product.id));
-  const suggestions = products.filter((p: Product) => !inCart.has(p.id) && (p.stock ?? 0) > 0).slice(0, 6);
-
+  const inCart = new Set(cart.map(c => c.product.id));
+  const saved = wishlist.filter(p => !inCart.has(p.id));
+  const suggestions = products.filter(p => !inCart.has(p.id) && (p.stock ?? 0) > 0).slice(0, 6);
+  const groups = new Map<string | undefined, CartItem[]>();
+  for (const item of cart) {
+    const key = item.product.sellerId;
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  const unavailable = cart.some(({product, qty}) => product.stock != null && qty > product.stock);
   const checkout = async () => {
-    if (cart.length === 0) return;
+    if (!cart.length || going || unavailable) return;
     setGoing(true);
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      toast.error("Please log in to checkout");
-      router.navigate({ to: "/login" });
+    try {
+      const { data, error } = await supabase.auth.getUser();
+      if (error && !data.user && error.name !== "AuthSessionMissingError") throw error;
+      if (!data.user) {
+        toast.info("Log in to complete your order");
+        await router.navigate({ to: "/login" });
+        return;
+      }
+      await router.navigate({ to: "/checkout" });
+    } catch {
+      toast.error("Unable to open checkout. Check your connection and try again.");
+    } finally {
       setGoing(false);
-      return;
     }
-    router.navigate({ to: "/checkout" });
   };
+  const save = (product: Product) => {
+    if (!useShop.getState().wishlist.some(p => p.id === product.id)) toggleWishlist(product);
+    removeFromCart(product.id);
+    toast.success("Saved for later");
+  };
+  const checkoutButton = (mobile = false) => (
+    <button type="button" onClick={checkout} disabled={going || unavailable} className={`flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground hover:brightness-95 disabled:opacity-50 ${mobile ? "flex-1" : "w-full"}`}>
+      {going ? <><Loader2 size={17} className="animate-spin"/> Loading…</> : <>Continue to checkout <ChevronRight size={16} className="shrink-0"/></>}
+    </button>
+  );
 
   return (
-    <div className="pb-56 md:pb-10">
-      <PageHeader title="Cart" />
-
-      <div className="mx-auto max-w-2xl px-0 pt-3 md:px-4">
-        {cart.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-y border-border bg-card px-4 py-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Cart summary · Subtotal</span>
-            <span className="text-lg font-extrabold text-foreground">{formatGHC(total)}</span>
-          </div>
-        )}
-        <Link to="/shipping" className="flex items-center gap-3 bg-muted px-4 py-3">
-          <Truck size={18} className="shrink-0 text-primary" />
-          <span className="flex-1 text-sm font-medium text-foreground">Delivery fees are calculated by region at checkout</span>
-          <ChevronRight size={16} className="text-muted-foreground" />
-        </Link>
-
-        {cart.length === 0 ? (
-          <div className="py-16 text-center">
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-              <ShoppingBag size={26} className="text-muted-foreground" />
-            </span>
-            <p className="mt-4 text-lg font-bold text-foreground">Your cart is empty</p>
-            <p className="mt-1 text-sm text-muted-foreground">Browse products and add your favourites here.</p>
-            <Button asChild className="mt-5"><Link to="/">Start shopping</Link></Button>
-          </div>
-        ) : (
-          <div className="mt-4 bg-card p-2">
-            <p className="px-2 pb-1 pt-2 text-sm font-semibold text-muted-foreground">
-              {itemCount} item{itemCount === 1 ? "" : "s"}
-            </p>
-            {cart.map(({ product, qty }, i) => {
-              const atMax = product.stock != null && qty >= product.stock;
-              return (
-                <div key={product.id} className={`flex gap-3 p-2 py-3 ${i > 0 ? "border-t border-border" : ""}`}>
-                  <Link to="/products/$id" params={{ id: product.id }} className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    <img src={product.image} alt={product.name} loading="lazy" className="h-full w-full object-contain p-2 mix-blend-multiply dark:mix-blend-normal" />
-                  </Link>
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex items-start gap-2">
-                      <p className="line-clamp-2 flex-1 text-sm font-medium leading-snug text-foreground">{product.name}</p>
-                      <Button variant="ghost"
-                        onClick={() => removeFromCart(product.id)}
-                        className="-mr-1 -mt-1 h-9 shrink-0 gap-1 px-2 text-primary"
-                        aria-label={`Remove ${product.name}`}
-                      >
-                        <Trash2 size={15} /><span className="text-xs">Remove</span>
-                      </Button>
-                    </div>
-                    {product.stock != null && product.stock > 5 && <p className="mt-1 text-[11px] text-success-ink">In stock</p>}
-                    {product.stock != null && product.stock <= 5 && (
-                      <p className="mt-0.5 text-[11px] font-semibold text-flash">Only {product.stock} left</p>
-                    )}
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-                      <div>
-                        <p className="font-extrabold text-foreground">{formatGHC(product.price)}</p>
-                        {product.oldPrice ? (
-                          <div className="flex flex-wrap items-center gap-2"><p className="text-[11px] text-muted-foreground line-through">{formatGHC(product.oldPrice)}</p>{product.oldPrice > product.price && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent-foreground">−{Math.round((1 - product.price / product.oldPrice) * 100)}%</span>}</div>
-                        ) : null}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button variant="ghost"
-                          onClick={() => updateQty(product.id, qty - 1)}
-                          className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground active:scale-95"
-                          aria-label={`Decrease quantity of ${product.name}`}
-                        >
-                          <Minus size={14} />
-                        </Button>
-                        <span className="w-5 text-center text-sm font-semibold text-foreground">{qty}</span>
-                        <Button variant="ghost"
-                          disabled={atMax}
-                          onClick={() => {
-                            const ok = updateQty(product.id, qty + 1);
-                            if (!ok) toast.error(`Only ${product.stock} in stock`);
-                          }}
-                          className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground active:scale-95 disabled:opacity-40"
-                          aria-label={`Increase quantity of ${product.name}`}
-                        >
-                          <Plus size={14} />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {wishlist.length > 0 && <section className="mt-6 border-y border-border bg-card py-4">
-          <div className="mb-3 flex items-center justify-between px-4"><h2 className="text-base font-bold">Saved for later</h2><Link to="/wishlist" className="text-xs text-primary">See all</Link></div>
-          <div className="flex gap-3 overflow-x-auto px-4 pb-2 scrollbar-none">{wishlist.filter((product) => !inCart.has(product.id)).map((saved) => {
-            const product = products.find((item) => item.id === saved.id);
-            const available = !!product && (product.stock ?? 0) > 0;
-            return <div key={saved.id} className="w-40 shrink-0"><Link to="/products/$id" params={{ id: saved.id }}><img src={saved.image} alt={saved.name} className="h-32 w-full object-contain" loading="lazy" /><p className="mt-2 line-clamp-2 h-10 text-sm">{saved.name}</p></Link><p className="my-2 font-bold">{formatGHC(product?.price ?? saved.price)}</p><Button variant="outline" className="w-full text-xs" disabled={!available} onClick={() => { if (!product) return; if (addToCart(product)) { toggleWishlist(saved); toast.success("Moved to cart"); } else toast.error("Not enough stock"); }}><ShoppingCart size={14} />{available ? "Move to Cart" : "Unavailable"}</Button></div>;
-          })}</div>
-        </section>}
-
-        {suggestions.length > 0 && (
-          <section className="mt-8 px-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-foreground">You may also like</h2>
-              <Link to="/wishlist" className="text-xs font-medium text-muted-foreground">Wishlist</Link>
-            </div>
-            <div className="-mx-4 overflow-x-auto scrollbar-none">
-              <div className="flex gap-3 px-4 pb-2">
-                {suggestions.map((p: Product) => (
-                  <div key={p.id} className="w-[150px] shrink-0"><ProductCard product={p} /></div>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
+    <div className={`mx-auto w-full min-w-0 max-w-6xl px-3 pt-4 sm:px-6 sm:pt-6 ${cart.length ? "pb-[calc(180px+env(safe-area-inset-bottom))] md:pb-8" : "pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-8"}`}>
+      <div className="mb-4 flex items-center gap-3">
+        <button type="button" aria-label="Go back" onClick={() => { if (router.history.canGoBack()) router.history.back(); else void router.navigate({ to: "/" }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={21}/></button>
+        <div className="min-w-0 flex-1"><h1 className="font-display text-xl min-[360px]:text-2xl font-bold tracking-tight sm:text-3xl">Shopping cart</h1><p className="text-xs text-muted-foreground">{itemCount} item{itemCount === 1 ? "" : "s"}</p></div>
+        <Link to="/categories" className="inline-flex min-h-11 items-center text-right text-xs font-semibold text-primary">Keep shopping</Link>
       </div>
-
-      {cart.length > 0 && (
-        <div className="fixed bottom-[calc(56px+env(safe-area-inset-bottom))] left-0 right-0 z-40 border-t border-border bg-card px-4 py-3 md:static md:mx-auto md:mt-6 md:max-w-2xl md:border">
-          <div className="mx-auto max-w-2xl">
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Subtotal</span>
-              <span className="text-lg font-extrabold text-foreground">{formatGHC(total)}</span>
-            </div>
-            <div className="flex gap-3">
-            <Button asChild variant="outline" size="icon" className="h-12 w-12 shrink-0"><a href={telHref(site.phone_primary)} aria-label="Call Kivora to order"><Phone size={20} /></a></Button>
-            <Button variant="ghost"
-              onClick={checkout}
-              disabled={going}
-              className="h-12 min-w-0 flex-1 btn-hot py-3.5 font-bold  transition active:scale-[0.98] disabled:opacity-60"
-            >
-              {going ? "Loading…" : `Checkout (${formatGHC(total)})`}
-            </Button>
-            </div>
+      {cart.length === 0 ? (
+        <div className="rounded-3xl border border-border bg-card px-4 py-12 text-center">
+          <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-primary-soft text-primary"><ShoppingBag size={34}/></div>
+          <h2 className="mt-4 text-xl font-bold">Your cart is empty</h2>
+          <p className="mx-auto mt-2 max-w-xs text-sm text-muted-foreground">Find something you love and add it to your cart.</p>
+          <Link to="/categories" className="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground">Start shopping</Link>
+        </div>
+      ) : (
+        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(250px,320px)] md:items-start">
+          <div className="min-w-0 space-y-3">
+            <Link to="/shipping" className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-card p-3 text-sm">
+              <Truck size={21} className="shrink-0 text-primary"/><span className="min-w-0 flex-1">Delivery fees are calculated at checkout.</span><ChevronRight size={16} className="shrink-0 text-muted-foreground"/>
+            </Link>
+            {Array.from(groups.entries()).map(([sellerId, items]) => (
+              <section key={sellerId ?? "unknown-seller"} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+                <SellerHeading sellerId={sellerId}/>
+                <div className="divide-y divide-border">
+                  {items.map(({product, qty}) => {
+                    const atMax = product.stock != null && qty >= product.stock;
+                    return (
+                      <article key={product.id} className="min-w-0 p-3 sm:p-4">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <Link to="/products/$id" params={{id:product.id}} className="grid h-[76px] w-[76px] shrink-0 place-items-center overflow-hidden rounded-xl bg-product-backdrop sm:h-24 sm:w-24">
+                            {product.image ? <img src={product.image} alt={product.name} loading="lazy" decoding="async" className="h-full w-full object-contain p-1"/> : <ImageOff size={22} className="text-muted-foreground"/>}
+                          </Link>
+                          <div className="min-w-0 flex-1">
+                            <Link to="/products/$id" params={{id:product.id}} className="line-clamp-2 break-words text-sm font-semibold leading-snug hover:text-primary sm:text-base">{product.name}</Link>
+                            <p className="mt-1 text-sm font-bold">{money(product.price)} <span className="text-xs font-normal text-muted-foreground">each</span></p>
+                            {product.oldPrice != null && product.oldPrice > product.price && <p className="text-xs text-muted-foreground line-through">{money(product.oldPrice)}</p>}
+                            {product.stock != null && <p className={`mt-1 text-xs font-medium ${product.stock < qty ? "text-destructive" : product.stock <= 5 ? "text-warning-ink" : "text-success-ink"}`}>{product.stock <= 0 ? "Out of stock" : qty > product.stock ? `Only ${product.stock} available — reduce quantity` : product.stock <= 5 ? `Only ${product.stock} left` : "In stock"}</p>}
+                          </div>
+                          <button type="button" onClick={() => { removeFromCart(product.id); toast.success("Item removed"); }} aria-label={`Remove ${product.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 size={18}/></button>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          <div className="inline-flex items-center rounded-xl border border-border bg-background">
+                            <button type="button" onClick={() => updateQty(product.id, qty - 1)} aria-label={`Decrease quantity of ${product.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-l-xl hover:bg-muted"><Minus size={17}/></button>
+                            <span className="min-w-8 px-1 text-center text-sm font-bold" aria-live="polite">{qty}</span>
+                            <button type="button" disabled={atMax} onClick={() => { if (!updateQty(product.id, qty + 1)) toast.error("Not enough stock available"); }} aria-label={`Increase quantity of ${product.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-r-xl hover:bg-muted disabled:opacity-35"><Plus size={17}/></button>
+                          </div>
+                          <div className="min-w-0 text-right"><p className="text-[11px] text-muted-foreground">Item total</p><p className="break-words text-sm font-bold sm:text-base">{money(product.price * qty)}</p></div>
+                        </div>
+                        <button type="button" onClick={() => save(product)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary"><Heart size={15}/> Save for later</button>
+                      </article>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 border-t border-border px-3 py-3 text-xs font-semibold text-muted-foreground sm:px-4"><span>Seller subtotal</span><span className="text-foreground">{money(items.reduce((sum, item) => sum + item.product.price * item.qty, 0))}</span></div>
+              </section>
+            ))}
           </div>
+          <aside className="min-w-0 rounded-2xl border border-border bg-card p-4">
+            <h2 className="text-lg font-bold">Order summary</h2>
+            <div className="mt-4 space-y-3 text-sm">
+              <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Items ({itemCount})</span><span className="font-semibold">{money(total)}</span></div>
+              <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Delivery</span><span className="text-xs font-medium">At checkout</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><span className="font-semibold">Subtotal</span><span className="text-xl font-bold">{money(total)}</span></div>
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Final amount includes any applicable delivery fees and discounts at checkout.</p>
+            {unavailable && <p role="alert" className="mt-3 text-sm font-medium text-destructive">Adjust quantities for unavailable items before checkout.</p>}
+            <div className="mt-4 hidden md:block">{checkoutButton()}</div>
+            {site.phone_primary && <a href={telHref(site.phone_primary)} className="mt-2 flex min-h-11 items-center justify-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"><Phone size={16}/> Need help ordering?</a>}
+          </aside>
         </div>
       )}
+
+      {saved.length > 0 && <section className="mt-6 min-w-0">
+        <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Saved for later</h2><Link to="/wishlist" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">See wishlist</Link></div>
+        <div className="flex min-w-0 gap-2 overflow-x-auto pb-2 scrollbar-none">
+          {saved.map(item => {
+            const product = products.find(p => p.id === item.id);
+            const available = !!product && (product.stock ?? 0) > 0;
+            return <article key={item.id} className="flex w-40 shrink-0 flex-col rounded-2xl border border-border bg-card p-2">
+              <Link to="/products/$id" params={{id:item.id}}><div className="grid aspect-square place-items-center rounded-xl bg-product-backdrop">{item.image ? <img src={item.image} alt={item.name} loading="lazy" className="h-full w-full object-contain p-2"/> : <ImageOff size={22}/>}</div><p className="mt-2 line-clamp-2 min-h-10 break-words text-sm font-medium">{item.name}</p></Link>
+              <p className="my-2 text-sm font-bold">{money(product?.price ?? item.price)}</p>
+              <button type="button" disabled={!available} onClick={() => { if (!product) return; if (addToCart(product)) { if (useShop.getState().wishlist.some(p => p.id === item.id)) toggleWishlist(item); toast.success("Moved to cart"); } else toast.error("Not enough stock"); }} className="mt-auto flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border px-1 text-xs font-semibold hover:border-primary disabled:opacity-50"><ShoppingCart size={14}/>{loadingProducts ? "Checking…" : available ? "Move to cart" : "Unavailable"}</button>
+            </article>;
+          })}
+        </div>
+      </section>}
+      {suggestions.length > 0 && <section className="mt-6 min-w-0"><h2 className="mb-3 text-lg font-bold">You may also like</h2><div className="flex min-w-0 gap-2 overflow-x-auto pb-2 scrollbar-none">{suggestions.map(p => <div key={p.id} className="w-[150px] shrink-0 sm:w-[190px]"><ProductCard product={p}/></div>)}</div></section>}
+
+      {cart.length > 0 && <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-border bg-card/95 px-3 py-3 backdrop-blur md:hidden">
+        <div className="mx-auto flex max-w-xl flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-1"><span className="text-xs text-muted-foreground">Subtotal · {itemCount} items</span><span className="text-lg font-bold">{money(total)}</span></div>
+          {checkoutButton(true)}
+        </div>
+      </div>}
     </div>
   );
 }
