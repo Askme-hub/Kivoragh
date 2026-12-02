@@ -97,4 +97,4 @@ export const useShop = create<Store>()(
 );
 
 export const formatGHC = (n: number) =>
-  `GH₵ ${Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  `GH₵ ${Number(n).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
