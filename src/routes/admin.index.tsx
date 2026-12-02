@@ -57,7 +57,7 @@ function AdminOverview() {
 
   const metric = (n: number | null | undefined) => isPending ? "…" : isError || n == null ? "—" : n.toLocaleString("en-GH");
   const stats = [
-    { label: "Customer profiles", value: data?.profileCount, detail: "Registered profiles", icon: Users, to: "/admin/users" as const },
+    { label: "User profiles", value: data?.profileCount, detail: "Registered profiles", icon: Users, to: "/admin/users" as const },
     { label: "Seller accounts", value: data?.sellerCount, detail: `${metric(data?.approvedSellers)} approved`, icon: Store, to: "/admin/sellers" as const },
     { label: "Products", value: data?.productCount, detail: `${metric(data?.pendingProducts)} awaiting approval`, icon: Box, to: "/admin/products" as const },
     { label: "Total orders", value: data?.orderCount, detail: "Across the marketplace", icon: ShoppingBag, to: "/admin/orders" as const },
@@ -82,7 +82,7 @@ function AdminOverview() {
     { to: "/admin/messages" as const, label: "Messages", icon: Mail },
     { to: "/admin/users" as const, label: "Users & roles", icon: Users },
   ];
-  const unavailable = isError || [...stats.map(s=>s.value), ...tasks.map(t=>t.n)].some(n=>n==null) || data?.recentOrdersError || data?.recentSellersError;
+  const unavailable = isError || data?.approvedSellers == null || [...stats.map(s=>s.value), ...tasks.map(t=>t.n)].some(n=>n==null) || data?.recentOrdersError || data?.recentSellersError;
   return (
     <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 pb-8 pt-4 sm:px-5 lg:px-6">
       <section className="relative isolate overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-6">
