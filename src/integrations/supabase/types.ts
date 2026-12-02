@@ -2194,6 +2194,12 @@ export type Database = {
       get_my_staff_stores: { Args: never; Returns: Json }
       get_staff_pos_context: { Args: { _seller_id: string }; Returns: Json }
       get_staff_pos_catalog: { Args: { _seller_id: string; _after?: string }; Returns: Json }
+      open_staff_pos_shift: { Args: { _seller_id: string; _shift_id: string; _opening_cash: number }; Returns: Json }
+      close_staff_pos_shift: { Args: { _shift_id: string; _closing_cash: number; _note?: string }; Returns: Json }
+      record_staff_shift_sale: { Args: { _seller_id: string; _shift_id: string; _request_id: string; _items: Json; _payment_method: string }; Returns: Json }
+      get_my_staff_pos_shifts: { Args: { _seller_id: string; _page?: number }; Returns: Json }
+      get_store_pos_shifts: { Args: { _page?: number }; Returns: Json }
+      review_staff_pos_shift: { Args: { _shift_id: string; _note?: string }; Returns: Json }
       record_staff_pos_sale: { Args: { _seller_id: string; _request_id: string; _items: Json; _payment_method: string; _customer_name?: string; _customer_phone?: string }; Returns: Json }
       get_my_staff_pos_sales: { Args: { _seller_id: string; _page?: number }; Returns: Json }
       record_pos_sale: {
