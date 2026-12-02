@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Share2, Copy, Check, X } from "lucide-react";
 import { toast } from "sonner";
 
-export function ShareStore({ shopName, url }: { shopName: string; url: string }) {
+export function ShareStore({ shopName, url, className }: { shopName: string; url: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -13,8 +13,8 @@ export function ShareStore({ shopName, url }: { shopName: string; url: string })
       try {
         await navigator.share({ title: `${shopName} — Kivora Ghana`, text: message, url });
         return;
-      } catch {
-        /* user cancelled — fall through to the sheet */
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
       }
     }
     setOpen(true);
@@ -35,22 +35,22 @@ export function ShareStore({ shopName, url }: { shopName: string; url: string })
     <>
       <button
         onClick={share}
-        className="inline-flex items-center gap-2 rounded-full gradient-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-soft transition active:scale-95"
+        className={className ?? "inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition active:scale-95"}
       >
         <Share2 size={16} /> Share store
       </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-t-3xl bg-card p-5 shadow-elevated sm:rounded-3xl"
+            className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-elevated sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-base font-bold text-foreground">Share {shopName}</h3>
+              <h3 className="min-w-0 break-words text-base font-bold text-foreground">Share {shopName}</h3>
               <button onClick={() => setOpen(false)} aria-label="Close" className="rounded-full p-1 text-muted-foreground hover:bg-muted">
                 <X size={18} />
               </button>
