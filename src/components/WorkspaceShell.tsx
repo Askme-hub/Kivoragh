@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Menu, Search, X, LayoutDashboard } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/NotificationBell";
 import { cn } from "@/lib/utils";
@@ -35,10 +35,17 @@ export function WorkspaceShell({
   const [open, setOpen] = useState(false);
   const path = useRouterState({ select: (state) => state.location.pathname });
   const active = (item: WorkspaceItem) =>
-    item.exact ? path === item.to || path === `${item.to}/` : path.startsWith(item.to);
+    item.exact ? path === item.to || path === `${item.to}/` : path === item.to || path.startsWith(`${item.to}/`);
+  useEffect(() => { setOpen(false); }, [path]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [open]);
 
   const activeItem = useMemo(
-    () => items.find((item) => active(item)),
+    () => items.filter(active).sort((a,b)=>b.to.length-a.to.length)[0],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, path],
   );
@@ -72,7 +79,7 @@ export function WorkspaceShell({
         {items.map((item, i) => {
           const Icon = item.icon;
           const showGroup = item.group && item.group !== items[i - 1]?.group;
-          const isActive = active(item);
+          const isActive = activeItem?.to === item.to;
           return (
             <div key={item.to}>
               {showGroup && (
@@ -82,9 +89,10 @@ export function WorkspaceShell({
               )}
               <Link
                 to={item.to}
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => setOpen(false)}
                 className={cn(
-                  "group flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-all",
+                  "group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-all",
                   isActive
                     ? tone === "seller"
                       ? "bg-primary text-primary-foreground shadow-sm"
@@ -120,7 +128,8 @@ export function WorkspaceShell({
       <div className="border-t border-sidebar-border/60 px-3 py-3">
         <Link
           to="/"
-          className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 transition hover:bg-sidebar-accent hover:opacity-100"
+          onClick={() => setOpen(false)}
+          className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 transition hover:bg-sidebar-accent hover:opacity-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to marketplace
@@ -132,24 +141,24 @@ export function WorkspaceShell({
   return (
     <div
       className={cn(
-        "workspace-shell flex min-h-[calc(100vh-4rem)] flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)]",
-        tone === "admin" && "workspace-admin",
+        "workspace-shell flex min-h-dvh flex-col",
+        tone === "admin" ? "workspace-admin md:grid md:grid-cols-[240px_minmax(0,1fr)]" : "lg:grid lg:grid-cols-[232px_minmax(0,1fr)]",
       )}
     >
       {/* Desktop sidebar – full height sticky */}
-      <aside className="sticky top-0 hidden h-screen max-h-screen flex-col overflow-hidden border-r border-border/60 bg-sidebar text-sidebar-foreground md:flex">
+      <aside className={cn("sticky top-0 hidden h-dvh max-h-dvh flex-col overflow-hidden border-r border-border/60 bg-sidebar text-sidebar-foreground", tone === "seller" ? "lg:flex" : "md:flex")}>
         {navigation}
       </aside>
 
       {/* Mobile drawer */}
       {open && (
-        <div className="fixed inset-0 z-[80] md:hidden">
+        <div className={cn("fixed inset-0 z-[80]", tone === "seller" ? "lg:hidden" : "md:hidden")}>
           <button
             className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           />
-          <aside className="relative flex h-full w-[86%] max-w-[300px] flex-col overflow-hidden bg-sidebar text-sidebar-foreground shadow-2xl">
+          <aside className="relative flex h-full w-[86%] max-w-[300px] flex-col overflow-hidden bg-sidebar pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-sidebar-foreground shadow-2xl">
             <Button
               variant="ghost"
               size="icon"
@@ -172,9 +181,10 @@ export function WorkspaceShell({
             <Button
               variant="outline"
               size="icon"
-              className="h-9 w-9 shrink-0 rounded-xl md:hidden"
+              className={cn("h-11 w-11 shrink-0 rounded-xl", tone === "seller" ? "lg:hidden" : "md:hidden")}
               onClick={() => setOpen(true)}
               aria-label="Open menu"
+              aria-expanded={open}
             >
               <Menu className="h-4 w-4" />
             </Button>
@@ -195,7 +205,7 @@ export function WorkspaceShell({
 
             <div className="flex shrink-0 items-center gap-1.5">
               <NotificationBell />
-              <Button asChild variant="outline" size="icon" className="h-9 w-9 rounded-xl">
+              <Button asChild variant="outline" size="icon" className="h-11 w-11 rounded-xl">
                 <Link to="/search" search={{ q: "" }} aria-label="Search marketplace">
                   <Search className="h-4 w-4" />
                 </Link>
@@ -204,7 +214,7 @@ export function WorkspaceShell({
           </div>
 
           {/* Mobile quick navigate strip — larger touch targets */}
-          {quickItems.length > 0 && (
+          {tone === "admin" && quickItems.length > 0 && (
             <div className="flex gap-2 overflow-x-auto border-t border-border/60 px-3 py-2.5 scrollbar-none md:hidden">
               {quickItems.map((item) => {
                 const Icon = item.icon;
@@ -235,7 +245,8 @@ export function WorkspaceShell({
         </header>
 
         {/* Page content */}
-        <div className="min-w-0 flex-1 overflow-x-hidden">{children}</div>
+        <div className={cn("min-w-0 flex-1 overflow-x-hidden", tone === "seller" && quickItems.length > 0 && "pb-[calc(72px+env(safe-area-inset-bottom))] lg:pb-0")}>{children}</div>
+        {tone === "seller" && quickItems.length > 0 && <nav aria-label="Seller quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"><div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 py-1">{quickItems.map(item=>{const Icon=item.icon;const selected=activeItem?.to===item.to || (activeItem?.to==="/seller/products/new" && item.to==="/seller/products");return <Link key={item.to} to={item.to} aria-current={selected?"page":undefined} className={cn("flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold",selected?"bg-primary-soft text-primary":"text-muted-foreground hover:bg-muted")}><Icon size={21} strokeWidth={selected?2.5:1.8}/><span className="max-w-full truncate">{item.label}</span>{!!item.badge&&<span className="sr-only">{item.badge} updates</span>}</Link>})}</div></nav>}
       </div>
     </div>
   );
