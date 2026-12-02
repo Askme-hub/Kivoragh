@@ -152,7 +152,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const path = useRouterState({ select: state => state.location.pathname });
   const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
-  const workspace = path.startsWith("/seller") || path.startsWith("/admin");
+  const workspace = path.startsWith("/seller") || path.startsWith("/admin") || path.replace(/\/$/, "") === "/staff-invite";
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
 
   useEffect(() => {
