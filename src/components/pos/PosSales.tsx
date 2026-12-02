@@ -79,7 +79,7 @@ export function PosSales() {
   }, [filtered]);
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="min-w-0 space-y-4 px-3 py-4 sm:p-6">
       <div className="flex flex-wrap gap-2">
         {(
           [
@@ -93,7 +93,7 @@ export function PosSales() {
             key={k}
             type="button"
             onClick={() => setRange(k)}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+            className={`min-h-11 rounded-full px-3 py-1.5 text-xs font-semibold ${
               range === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
             }`}
           >
@@ -113,7 +113,7 @@ export function PosSales() {
             key={k}
             type="button"
             onClick={() => setPay(k)}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+            className={`min-h-11 rounded-full px-3 py-1.5 text-xs font-semibold ${
               pay === k ? "bg-foreground text-background" : "bg-muted text-muted-foreground"
             }`}
           >
@@ -122,7 +122,7 @@ export function PosSales() {
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
         <Card label="Revenue" value={formatGHC(summary.total)} />
         <Card label="Sales" value={String(summary.count)} />
         <Card label="Units sold" value={String(summary.units)} />
@@ -175,7 +175,7 @@ export function PosSales() {
         ) : (
           <div className="divide-y divide-border">
             {filtered.map((s) => (
-              <div key={s.id} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
+              <div key={s.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-3 text-sm">
                 <div className="min-w-0">
                   <p className="font-semibold">{s.receipt_number}</p>
                   <p className="text-xs text-muted-foreground">
@@ -200,7 +200,7 @@ function Card({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-3">
       <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="mt-0.5 font-display text-lg font-bold">{value}</p>
+      <p className="mt-0.5 break-words font-display text-base font-bold sm:text-lg">{value}</p>
     </div>
   );
 }
