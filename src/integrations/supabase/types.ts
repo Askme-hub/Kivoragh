@@ -2161,6 +2161,23 @@ export type Database = {
           value: number
         }[]
       }
+      create_pos_scanner_session: {
+        Args: { _token: string; _desktop_key: string }
+        Returns: Json
+      }
+      pos_scanner_action: {
+        Args: {
+          _token: string
+          _device_key: string
+          _action: string
+          _pin?: string
+          _scan_id?: string
+          _barcode?: string
+          _ok?: boolean
+          _message?: string
+        }
+        Returns: Json
+      }
       record_pos_sale: {
         Args: {
           _customer_name?: string
