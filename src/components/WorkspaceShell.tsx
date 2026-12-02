@@ -33,10 +33,12 @@ export function WorkspaceShell({
   tone?: "seller" | "admin";
 }) {
   const [open, setOpen] = useState(false);
+  const [navFilter, setNavFilter] = useState("");
+  const visibleItems = items.filter(item => tone !== "admin" || !navFilter.trim() || (item.label+" "+(item.group??"")).toLowerCase().includes(navFilter.trim().toLowerCase()));
   const path = useRouterState({ select: (state) => state.location.pathname });
   const active = (item: WorkspaceItem) =>
     item.exact ? path === item.to || path === `${item.to}/` : path === item.to || path.startsWith(`${item.to}/`);
-  useEffect(() => { setOpen(false); }, [path]);
+  useEffect(() => { setOpen(false); setNavFilter(""); }, [path]);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
@@ -72,13 +74,15 @@ export function WorkspaceShell({
         </div>
       </div>
 
+      {tone === "admin" && <div className="px-3 pt-3"><div className="flex min-w-0 items-center gap-2 rounded-xl border border-sidebar-border bg-sidebar-accent px-3"><Search size={16} className="shrink-0"/><input aria-label="Find an admin section" value={navFilter} onChange={e=>setNavFilter(e.target.value)} placeholder="Find a section" className="min-h-11 w-full min-w-0 bg-transparent text-sm outline-none"/></div></div>}
       <nav
         className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3"
         aria-label={`${role} navigation`}
       >
-        {items.map((item, i) => {
+        {visibleItems.length===0 && <p className="p-3 text-xs opacity-70">No matching sections</p>}
+        {visibleItems.map((item, i) => {
           const Icon = item.icon;
-          const showGroup = item.group && item.group !== items[i - 1]?.group;
+          const showGroup = item.group && item.group !== visibleItems[i - 1]?.group;
           const isActive = activeItem?.to === item.to;
           return (
             <div key={item.to}>
@@ -142,17 +146,17 @@ export function WorkspaceShell({
     <div
       className={cn(
         "workspace-shell flex min-h-dvh flex-col",
-        tone === "admin" ? "workspace-admin md:grid md:grid-cols-[240px_minmax(0,1fr)]" : "lg:grid lg:grid-cols-[232px_minmax(0,1fr)]",
+        tone === "admin" ? "workspace-admin lg:grid lg:grid-cols-[240px_minmax(0,1fr)]" : "lg:grid lg:grid-cols-[232px_minmax(0,1fr)]",
       )}
     >
       {/* Desktop sidebar – full height sticky */}
-      <aside className={cn("sticky top-0 hidden h-dvh max-h-dvh flex-col overflow-hidden border-r border-border/60 bg-sidebar text-sidebar-foreground", tone === "seller" ? "lg:flex" : "md:flex")}>
+      <aside className={cn("sticky top-0 hidden h-dvh max-h-dvh flex-col overflow-hidden border-r border-border/60 bg-sidebar text-sidebar-foreground", "lg:flex")}>
         {navigation}
       </aside>
 
       {/* Mobile drawer */}
       {open && (
-        <div className={cn("fixed inset-0 z-[80]", tone === "seller" ? "lg:hidden" : "md:hidden")}>
+        <div className={cn("fixed inset-0 z-[80]", "lg:hidden")}>
           <button
             className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"
             aria-label="Close menu"
@@ -162,7 +166,7 @@ export function WorkspaceShell({
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-2.5 top-3 z-10"
+              className="absolute right-2 top-[calc(12px+env(safe-area-inset-top))] z-10 h-11 w-11"
               onClick={() => setOpen(false)}
               aria-label="Close menu"
             >
@@ -176,12 +180,12 @@ export function WorkspaceShell({
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky header */}
-        <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
+        <header className="sticky top-0 z-40 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
           <div className="flex items-center gap-3 px-3 py-2.5 md:px-5 md:py-3">
             <Button
               variant="outline"
               size="icon"
-              className={cn("h-11 w-11 shrink-0 rounded-xl", tone === "seller" ? "lg:hidden" : "md:hidden")}
+              className={cn("h-11 w-11 shrink-0 rounded-xl", "lg:hidden")}
               onClick={() => setOpen(true)}
               aria-label="Open menu"
               aria-expanded={open}
@@ -215,16 +219,17 @@ export function WorkspaceShell({
 
           {/* Mobile quick navigate strip — larger touch targets */}
           {tone === "admin" && quickItems.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto border-t border-border/60 px-3 py-2.5 scrollbar-none md:hidden">
+            <div className="flex min-w-0 gap-2 overflow-x-auto border-t border-border/60 px-3 py-2 scrollbar-none lg:hidden">
               {quickItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = active(item);
+                const isActive = activeItem?.to === item.to;
                 return (
                   <Link
                     key={item.to}
                     to={item.to}
+                    aria-current={isActive?"page":undefined}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition active:scale-95",
+                      "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition active:scale-95",
                       isActive
                         ? "bg-primary text-primary-foreground shadow-sm"
                         : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground",
