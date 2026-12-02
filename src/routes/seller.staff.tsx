@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { OwnerShiftPanel } from "@/components/pos/StaffShifts";
+import { StaffPerformance } from "@/components/pos/StaffPerformance";
 
 export const Route = createFileRoute("/seller/staff")({
   component: StaffPage,
@@ -111,6 +112,7 @@ function StaffPage() {
           </div></article>)}
         </div>}
       </section>
+      {user && <StaffPerformance key={"performance:"+user.id} userId={user.id} members={rows}/>}
       {user && <OwnerShiftPanel key={user.id} userId={user.id}/>}
       <section className="rounded-2xl border border-border bg-card p-4"><h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={20} className="text-primary"/> Cashier access</h2><p className="mt-2 text-sm text-muted-foreground">The cashier workspace is limited to sales, barcode scanning, receipts and the employee's own transactions. No store wallet, withdrawals, subscriptions, product price changes or staff management privileges are granted by a membership.</p></section>
     </div>
