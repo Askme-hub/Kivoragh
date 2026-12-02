@@ -21,6 +21,61 @@ const groups = [
   ] },
 ] as const;
 
+/** Official-style Google Play badge (dark) */
+function GooglePlayBadge({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 160 48"
+      className={className}
+      role="img"
+      aria-hidden="true"
+    >
+      <rect width="160" height="48" rx="6" fill="#000" />
+      <rect x="0.5" y="0.5" width="159" height="47" rx="5.5" fill="none" stroke="#a6a6a6" strokeWidth="1" />
+      {/* Play triangle */}
+      <path
+        d="M18.5 12.2c-.7-.4-1.5-.4-2.2 0L10 15.8V32.2l6.3 3.6c.7.4 1.5.4 2.2 0l13.2-7.6c.8-.5.8-1.6 0-2.1l-13.2-7.9z"
+        fill="#00F076"
+      />
+      <path d="M10 15.8l15.4 8.9L10 32.2V15.8z" fill="#00D4FF" opacity="0.9" />
+      <path d="M10 15.8l6.3-3.6c.7-.4 1.5-.4 2.2 0l13.2 7.9-6.3 3.6L10 15.8z" fill="#FFD400" />
+      <path d="M10 32.2l15.4-7.5 6.3 3.6c.8.5.8 1.6 0 2.1l-13.2 7.6c-.7.4-1.5.4-2.2 0L10 32.2z" fill="#FF3A44" />
+      <text x="42" y="18" fill="#fff" fontFamily="Arial, sans-serif" fontSize="8" opacity="0.85">
+        COMING SOON ON
+      </text>
+      <text x="42" y="34" fill="#fff" fontFamily="Arial, sans-serif" fontSize="16" fontWeight="700">
+        Google Play
+      </text>
+    </svg>
+  );
+}
+
+/** Official-style App Store badge (dark) */
+function AppStoreBadge({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 160 48"
+      className={className}
+      role="img"
+      aria-hidden="true"
+    >
+      <rect width="160" height="48" rx="6" fill="#000" />
+      <rect x="0.5" y="0.5" width="159" height="47" rx="5.5" fill="none" stroke="#a6a6a6" strokeWidth="1" />
+      {/* Apple logo */}
+      <path
+        d="M28.2 24.8c0-3.2 2.6-4.7 2.7-4.8-1.5-2.2-3.8-2.5-4.6-2.5-1.9-.2-3.8 1.2-4.8 1.2-1 0-2.5-1.1-4.1-1.1-2.1 0-4.1 1.2-5.2 3.1-2.2 3.9-.6 9.6 1.6 12.7 1.1 1.5 2.4 3.2 4.1 3.1 1.6-.1 2.3-1.1 4.2-1.1s2.5 1.1 4.2 1c1.8 0 2.9-1.5 4-3 1.2-1.7 1.7-3.4 1.7-3.5-.1 0-3.3-1.3-3.3-5.1zm-3.1-9.1c.9-1.1 1.5-2.6 1.3-4.1-1.3.1-2.8.9-3.7 1.9-.8.9-1.5 2.4-1.3 3.8 1.4.1 2.8-.7 3.7-1.6z"
+        fill="#fff"
+      />
+      <text x="42" y="18" fill="#fff" fontFamily="Arial, sans-serif" fontSize="8" opacity="0.85">
+        Coming soon on the
+      </text>
+      <text x="42" y="34" fill="#fff" fontFamily="Arial, sans-serif" fontSize="15" fontWeight="700">
+        App Store
+      </text>
+    </svg>
+  );
+}
+
 export function Footer() {
   const site = useSiteContent();
   const path = useRouterState({ select: s => s.location.pathname });
@@ -45,14 +100,20 @@ export function Footer() {
   return (
     <footer className={`mt-auto min-w-0 border-t border-white/10 bg-[#24201e] text-white ${productPage ? "pb-[calc(144px+env(safe-area-inset-bottom))] md:pb-20 lg:pb-0" : "pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0"}`}>
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">
-        <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.05] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.05] p-4 lg:flex-row lg:items-center lg:justify-between sm:p-5">
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-[#ffb76c]"><Smartphone size={23}/></span>
             <div className="min-w-0"><h2 className="font-bold">Kivora in your pocket</h2><p className="mt-1 text-xs leading-relaxed text-white/70">{installed ? "Kivora is installed on this device." : "Install the web app on your home screen. App Store and Google Play coming soon."}</p></div>
           </div>
-          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:flex sm:shrink-0">
+          <div className="flex min-w-0 flex-col gap-3 lg:shrink-0">
+            <div className="grid w-full max-w-[340px] grid-cols-2 gap-2 self-center lg:self-end">
+              <button type="button" aria-label="Google Play — coming soon" onClick={() => toast.info("Google Play — Coming soon", { description: "You can install the Kivora web app in the meantime." })} className="min-h-11 min-w-0 rounded-lg transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#ffb76c]"><GooglePlayBadge className="h-auto w-full"/></button>
+              <button type="button" aria-label="App Store — coming soon" onClick={() => toast.info("App Store — Coming soon", { description: "You can install the Kivora web app in the meantime." })} className="min-h-11 min-w-0 rounded-lg transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#ffb76c]"><AppStoreBadge className="h-auto w-full"/></button>
+            </div>
+            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
             {!installed && <button type="button" onClick={install} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#ff7a00] px-3 text-sm font-bold text-[#24201e] hover:bg-[#ff9a42]"><Download size={17}/>{available || isIOS ? "Install app" : "Install web app"}</button>}
             <button type="button" onClick={share} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 px-3 text-sm font-semibold text-white hover:bg-white/10"><Share2 size={17}/> Share Kivora</button>
+            </div>
           </div>
         </div>
 
