@@ -118,8 +118,8 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
 
     if (success) {
       const { finalizePaidOrder } = await import("./paid-order.server");
-      await finalizePaidOrder(order.id, tx.amount / 100);
-      return { status: "paid", order_id: order.id };
+      const outcome = await finalizePaidOrder(order.id, data.reference, tx.amount / 100);
+      return { status: outcome === "finalized" || outcome === "already_paid" ? "paid" as const : "review" as const, order_id: order.id };
     }
 
     if (tx.status === "success" || tx.reference !== data.reference || tx.currency !== "GHS") return { status: "review" as const, order_id: order.id };
