@@ -5,7 +5,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { useCategories } from "@/lib/categories";
-import { useProducts } from "@/lib/products";
+import { useCataloguePages, type CatalogueSort } from "@/lib/products";
 import { trackProductView } from "@/lib/popup-campaigns";
 
 export const Route = createFileRoute("/categories")({
@@ -32,8 +32,7 @@ export const Route = createFileRoute("/categories")({
 });
 
 
-type Sort = "newest" | "price-low" | "price-high" | "name";
-const PAGE_SIZE = 24;
+type Sort = CatalogueSort;
 
 function Categories() {
   const { data: categories = [], isLoading: loadingCategories, isError: categoriesError, refetch: retryCategories } = useCategories();
@@ -42,26 +41,18 @@ function Categories() {
   const active = c || "";
   const [sort, setSort] = useState<Sort>("newest");
   const [inStock, setInStock] = useState(false);
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const { data: products = [], isLoading: loadingProducts, isError: productsError, refetch: retryProducts } = useProducts(active || undefined);
+  const { data, isLoading: loadingProducts, isError: productsError, refetch: retryProducts, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = useCataloguePages(active, sort, inStock);
 
   useEffect(() => { if (c) trackProductView(c); }, [c]);
-  useEffect(() => { setLimit(PAGE_SIZE); }, [active, sort, inStock]);
+
 
   const visibleProducts = useMemo(() => {
-    const items = inStock ? products.filter(p => (p.stock ?? 0) > 0) : [...products];
-    switch (sort) {
-      case "price-low": return items.sort((a, b) => a.price - b.price);
-      case "price-high": return items.sort((a, b) => b.price - a.price);
-      case "name": return items.sort((a, b) => a.name.localeCompare(b.name));
-      default: return items;
-    }
-  }, [products, sort, inStock]);
-
-  const chooseCategory = (name: string) => {
-    setLimit(PAGE_SIZE);
-    navigate({ search: name ? { c: name } : {} });
-  };
+    const items = new Map<string, NonNullable<typeof data>["pages"][number]["items"][number]>();
+    for (const page of data?.pages ?? []) for (const product of page.items) items.set(product.id,product);
+    return [...items.values()];
+  }, [data]);
+  const total = data?.pages[0]?.total;
+  const chooseCategory = (name: string) => { navigate({ search: name ? { c: name } : {} }); };
 
   const choices = [{ id: "all-products", name: "", image_url: null }, ...categories];
   return (
@@ -107,7 +98,7 @@ function Categories() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{active || "All products"}</h2>
-                <p aria-live="polite" className="mt-0.5 text-xs text-muted-foreground">{loadingProducts ? "Loading products…" : productsError ? "Unable to load products" : `${visibleProducts.length} product${visibleProducts.length === 1 ? "" : "s"}`}</p>
+                <p aria-live="polite" className="mt-0.5 text-xs text-muted-foreground">{loadingProducts ? "Loading products…" : productsError && !data ? "Unable to load products" : total == null ? `${visibleProducts.length} loaded` : `${total} product${total === 1 ? "" : "s"}`}</p>
               </div>
               {active && <button type="button" onClick={() => chooseCategory("")} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary"><X size={15}/> Clear category</button>}
             </div>
@@ -127,7 +118,7 @@ function Categories() {
           </div>
           {loadingProducts ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i}/>)}</div>
-          ) : productsError ? (
+          ) : productsError && !data ? (
             <div className="rounded-2xl border border-border bg-card p-6 text-center"><p className="font-semibold">Products could not be loaded.</p><button type="button" onClick={() => retryProducts()} className="mt-3 min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">Try again</button></div>
           ) : visibleProducts.length === 0 ? (
             <><EmptyState icon={PackageOpen} title={inStock ? "No in-stock products" : "No products yet"} description={inStock ? "Try turning off the stock filter to see more products." : "Explore another category or check back soon."}/>
@@ -135,9 +126,9 @@ function Categories() {
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                {visibleProducts.slice(0, limit).map(p => <ProductCard key={p.id} product={p}/>)}
+                {visibleProducts.map(p => <ProductCard key={p.id} product={p}/>)}
               </div>
-              {visibleProducts.length > limit && <div className="mt-6 text-center"><p className="mb-3 text-xs text-muted-foreground">Showing {limit} of {visibleProducts.length} products</p><button type="button" onClick={() => setLimit(n => n + PAGE_SIZE)} className="min-h-11 rounded-xl border border-border bg-card px-6 text-sm font-bold hover:border-primary">Load more products</button></div>}
+              {(hasNextPage || isFetchNextPageError) && <div className="mt-6 text-center"><p className="mb-3 text-xs text-muted-foreground">Showing {visibleProducts.length}{total != null ? ` of ${total}` : ""} products</p><button type="button" disabled={isFetchingNextPage} onClick={() => fetchNextPage()} className="min-h-11 rounded-xl border border-border bg-card px-6 text-sm font-bold hover:border-primary disabled:opacity-50">{isFetchingNextPage ? "Loading…" : isFetchNextPageError ? "Retry loading more" : "Load more products"}</button></div>}
             </>
           )}
         </section>
