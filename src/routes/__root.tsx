@@ -21,6 +21,7 @@ import { PromoPopup } from "@/components/PromoPopup";
 import { themeInitScript } from "@/lib/theme";
 import { registerServiceWorker } from "@/lib/register-sw";
 import { useEffect } from "react";
+import { AuthProvider } from "@/hooks/use-auth";
 import { OfflineScreen } from "@/components/OfflineScreen";
 import { InstallSheet, InstalledNotificationPrompt } from "@/components/InstallSheet";
 import { CompleteAccountPrompt } from "@/components/CompleteAccountPrompt";
@@ -159,6 +160,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <AuthProvider>
       <LiveStockSync />
       <Preloader />
       <RouteProgress />
@@ -175,10 +177,11 @@ function RootComponent() {
 
       <OfflineBanner />
       {!workspace && <InstallSheet />}
-      <InstalledNotificationPrompt />
-      <CompleteAccountPrompt />
+      {!workspace && <InstalledNotificationPrompt />}
+      {!workspace && <CompleteAccountPrompt />}
       <Toaster position="top-center" />
-      <PromoPopup />
+      {!workspace && <PromoPopup />}
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
