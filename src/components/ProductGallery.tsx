@@ -1,77 +1,60 @@
 import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export function ProductGallery({ images, alt, overlay }: { images: string[]; alt: string; overlay?: React.ReactNode }) {
-  const [i, setI] = useState(0);
-  const [open, setOpen] = useState(false);
-  const startX = useRef<number | null>(null);
+  const [index, setIndex] = useState(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const n = images.length;
-  const go = (d: number) => setI((v) => (v + d + n) % n);
+  const i = Math.min(index, Math.max(0, n - 1));
+  const go = (delta: number) => { if (n > 1) setIndex((i + delta + n) % n); };
   const swipe = {
-    onTouchStart: (e: React.TouchEvent) => { startX.current = e.touches[0].clientX; },
+    onTouchStart: (e: React.TouchEvent) => { swiped.current = false; start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; },
     onTouchEnd: (e: React.TouchEvent) => {
-      if (startX.current == null || n < 2) return;
-      const dx = e.changedTouches[0].clientX - startX.current;
-      if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
-      startX.current = null;
+      if (!start.current) return;
+      const dx = e.changedTouches[0].clientX - start.current.x;
+      const dy = e.changedTouches[0].clientY - start.current.y;
+      start.current = null;
+      if (n > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swiped.current = true; go(dx < 0 ? 1 : -1); }
     },
+    onTouchCancel: () => { start.current = null; swiped.current = false; },
   };
-  if (!n) return <div className="aspect-square bg-muted" />;
+
+  const arrows = n > 1 && <>
+    <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className="absolute left-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-border bg-card/95 text-foreground shadow-sm"><ChevronLeft size={21}/></button>
+    <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-border bg-card/95 text-foreground shadow-sm"><ChevronRight size={21}/></button>
+  </>;
+  const thumbnails = n > 1 && <div className="flex gap-2 overflow-x-auto px-3 py-3 scrollbar-none">
+    {images.map((img, k) => <button key={k} type="button" aria-label={`View photo ${k + 1}`} aria-pressed={i === k} onClick={() => setIndex(k)} className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-product-backdrop ${i === k ? "border-primary" : "border-border"}`}>
+      <img src={img} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-1"/>
+    </button>)}
+  </div>;
+
+  if (!n) return <div className="relative grid aspect-square place-items-center bg-product-backdrop text-muted-foreground"><div className="flex flex-col items-center gap-2"><ImageOff size={36}/><span className="text-sm">No product photo</span></div>{overlay}</div>;
+
   return (
-    <>
-      <div className="relative aspect-square bg-muted lg:aspect-[4/3]" {...swipe}>
-        <button type="button" onClick={() => setOpen(true)} className="h-full w-full" aria-label="View full screen">
-          <img src={images[i]} alt={alt} className="h-full w-full object-contain p-8 mix-blend-multiply dark:mix-blend-normal" />
-        </button>
-        {n > 1 && (
-          <>
-            <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className="absolute left-2 top-1/2 hidden -translate-y-1/2 rounded-full bg-card/90 p-2 shadow md:block"><ChevronLeft size={18} /></button>
-            <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-full bg-card/90 p-2 shadow md:block"><ChevronRight size={18} /></button>
-            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
-              {images.map((_, k) => (
-                <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-5 bg-primary" : "w-1.5 bg-foreground/30"}`} />
-              ))}
-            </div>
-            <span className="absolute bottom-3 right-3 rounded-full bg-card/90 px-2 py-0.5 text-[11px] font-semibold">{i + 1}/{n}</span>
-          </>
-        )}
+    <Dialog>
+      <div className="relative aspect-square bg-product-backdrop lg:aspect-[4/3]" {...swipe}>
+        <DialogTrigger asChild>
+          <button type="button" aria-label="Enlarge product photo" onClick={e => { if (swiped.current) { e.preventDefault(); swiped.current = false; } }} className="h-full w-full">
+            <img src={images[i]} alt={alt} fetchPriority="high" decoding="async" className="h-full w-full object-contain p-5 sm:p-8"/>
+            <span className="absolute bottom-3 left-3 grid h-9 w-9 place-items-center rounded-full bg-card/95 text-foreground shadow-sm"><Maximize2 size={17}/></span>
+          </button>
+        </DialogTrigger>
+        {arrows}
+        <span aria-live="polite" className="absolute bottom-3 right-3 rounded-full bg-card/95 px-3 py-1.5 text-xs font-semibold">{i + 1} / {n}</span>
         {overlay}
       </div>
-      {n > 1 && (
-        <div className="flex gap-2 overflow-x-auto px-3 py-2">
-          {images.map((img, k) => (
-            <button key={k} type="button" onClick={() => setI(k)} className={`h-16 w-16 shrink-0 overflow-hidden rounded border-2 bg-muted ${k === i ? "border-primary" : "border-border"}`}>
-              <img src={img} alt="" className="h-full w-full object-contain" />
-            </button>
-          ))}
+      {thumbnails}
+      <DialogContent aria-describedby={undefined} className="max-h-[92dvh] w-[calc(100%-1rem)] max-w-4xl overflow-y-auto rounded-2xl p-3 sm:p-5">
+        <DialogTitle className="mr-10 text-sm">{alt} · {i + 1} / {n}</DialogTitle>
+        <div className="relative flex h-[min(60dvh,600px)] items-center justify-center rounded-xl bg-product-backdrop" {...swipe}>
+          <img src={images[i]} alt={alt} className="max-h-full max-w-full object-contain"/>
+          {arrows}
         </div>
-      )}
-      {open && (
-        <div className="fixed inset-0 z-[100] flex flex-col bg-foreground/95" {...swipe}>
-          <div className="flex items-center justify-between p-4 text-background">
-            <span className="text-sm font-semibold">{i + 1} / {n}</span>
-            <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="rounded-full bg-background/15 p-2"><X size={20} /></button>
-          </div>
-          <div className="relative flex flex-1 items-center justify-center overflow-auto">
-            <img src={images[i]} alt={alt} className="max-h-full max-w-full object-contain" />
-            {n > 1 && (
-              <>
-                <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className="absolute left-3 rounded-full bg-background/20 p-3 text-background"><ChevronLeft /></button>
-                <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-3 rounded-full bg-background/20 p-3 text-background"><ChevronRight /></button>
-              </>
-            )}
-          </div>
-          {n > 1 && (
-            <div className="flex justify-center gap-2 overflow-x-auto p-3">
-              {images.map((img, k) => (
-                <button key={k} type="button" onClick={() => setI(k)} className={`h-14 w-14 shrink-0 overflow-hidden rounded border-2 bg-background ${k === i ? "border-primary" : "border-transparent opacity-60"}`}>
-                  <img src={img} alt="" className="h-full w-full object-contain" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </>
+        {thumbnails}
+      </DialogContent>
+    </Dialog>
   );
 }
