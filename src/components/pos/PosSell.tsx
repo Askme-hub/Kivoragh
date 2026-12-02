@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { PhonePair } from "./PhoneScanner";
+import { CashierShiftPanel, useStaffShifts } from "./StaffShifts";
 import {
   Search,
   Minus,
@@ -56,11 +57,16 @@ const PAY_LABEL: Record<string, string> = {
 };
 
 export type StaffPosContext = { membership_id: string; seller_id: string; shop_name: string; logo_url: string | null; location: string | null; employee_name: string; role: string; can_discount: boolean };
-type StaffPendingSale = { requestId: string; items: { product_id: string; qty: number }[]; method: "cash" | "momo" | "card" };
+type StaffPendingSale = { shiftId?: string; requestId: string; items: { product_id: string; qty: number }[]; method: "cash" | "momo" | "card" };
 export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const sellerId = staff?.seller_id ?? user?.id;
+  const shifts = useStaffShifts(staff ? user?.id : undefined, staff?.seller_id);
+  const activeShift = staff && !shifts.isError ? shifts.data?.find(s=>s.status==="open"&&s.membership_id===staff.membership_id) : undefined;
+  const activeShiftId = activeShift?.id;
+  const previousShift = useRef<string|undefined>(undefined);
+  const [shiftClosing,setShiftClosing]=useState(false);
   const [salesPage,setSalesPage] = useState(0);
   const pendingKey = staff && user ? "pos-staff-pending:" + user.id + ":" + staff.membership_id : null;
   const [pendingSale,setPendingSale] = useState<StaffPendingSale|null>(null);
@@ -96,7 +102,18 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const [scanOpen, setScanOpen] = useState(false);
   const [held, setHeld] = useState<{ id: string; at: string; label: string; cart: Record<string, Line> }[]>([]);
   const [heldOpen, setHeldOpen] = useState(false);
-  const heldKey = user?.id ? (staff ? "pos-held:" + user.id + ":" + staff.membership_id : "pos-held:" + user.id) : null;
+  const heldKey = user?.id ? (staff ? activeShiftId ? "pos-held:" + user.id + ":" + staff.membership_id + ":" + activeShiftId : null : "pos-held:" + user.id) : null;
+  useEffect(()=>{
+    if(!staff || !shifts.isSuccess)return;
+    if(previousShift.current!==activeShiftId){
+      if(previousShift.current!==undefined){
+        cartRef.current={};setCart({});setCashTendered("");setCartOpen(false);setScanOpen(false);setHeldOpen(false);
+        toast.info("Shift changed. Previous cart cleared.");
+      }
+      previousShift.current=activeShiftId;
+      setShiftClosing(false);
+    }
+  },[activeShiftId,staff?.membership_id,shifts.isSuccess]);
   useEffect(() => {
     setHeld([]);
     if (!heldKey) return;
@@ -219,6 +236,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const todayTotal = todaySales.reduce((a, s) => a + Number(s.total), 0);
 
   const add = (p: Product, silent = false) => {
+    if(staff && (!activeShiftId || shiftClosing || pendingRef.current || checkoutLock.current || productsError))return false;
     const current = cartRef.current;
     const qty = current[p.id]?.qty ?? 0;
     if (qty >= p.stock) {
@@ -260,6 +278,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   };
 
   const setQty = (id: string, qty: number) => {
+    if(staff && (shiftClosing || pendingRef.current || checkoutLock.current))return;
     const p = products.find((x) => x.id === id);
     if (p && qty > p.stock) return toast.error(`Only ${p.stock} in stock`);
     const next = { ...cartRef.current };
@@ -306,7 +325,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   }, [sellable, scanOpen, receipt, cart, heldOpen]);
 
   const holdSale = () => {
-    if (!lines.length) return;
+    if (!lines.length || (staff && (shiftClosing || checkoutLock.current))) return;
     const label = custName.trim() || `Customer ${held.length + 1}`;
     if (!saveHeld([...held, { id: String(Date.now()), at: new Date().toISOString(), label, cart }])) return;
     clearCart();
@@ -314,6 +333,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
     toast.success(`Sale held for ${label}`);
   };
   const resumeSale = (id: string) => {
+    if(staff && (shiftClosing || checkoutLock.current || !activeShiftId))return;
     const h = held.find((x) => x.id === id);
     if (!h) return;
     if (lines.length) {
@@ -347,15 +367,17 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
             pendingRef.current=other;setPendingSale(other);
             throw new Error("Another checkout is awaiting confirmation. Recover it before starting a new sale.");
           }
+          if (!activeShiftId || shiftClosing || shifts.isError) throw new Error("Open shift required");
           if (!lines.length) throw new Error("Cart is empty");
           if (pay==="cash" && tendered<total) throw new Error("Enter the full cash amount received");
-          saved={requestId:crypto.randomUUID(),items:lines.map(l=>({product_id:l.product_id,qty:l.qty})),method:pay};
+          saved={shiftId:activeShiftId,requestId:crypto.randomUUID(),items:lines.map(l=>({product_id:l.product_id,qty:l.qty})),method:pay};
           localStorage.setItem(pendingKey,JSON.stringify(saved));
           pendingRef.current=saved;setPendingSale(saved);
         }
-        const {data,error}=await supabase.rpc("record_staff_pos_sale",{
-          _seller_id:staff.seller_id,_request_id:saved.requestId,_items:saved.items,_payment_method:saved.method
-        });
+        const args={_seller_id:staff.seller_id,_request_id:saved.requestId,_items:saved.items,_payment_method:saved.method};
+        const {data,error}=saved.shiftId
+          ? await supabase.rpc("record_staff_shift_sale",{...args,_shift_id:saved.shiftId})
+          : await supabase.rpc("record_staff_pos_sale",args);
         if(error){
           // These explicit database rejections happen after the existing-request lookup.
           // The transaction rolled back, so the cashier may correct stock and retry a new sale.
@@ -396,6 +418,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
       qc.invalidateQueries({ queryKey: ["pos-products"] });
       qc.invalidateQueries({ queryKey: ["pos-sales"] });
       qc.invalidateQueries({ queryKey: ["seller-products-summary"] });
+      if(staff){void qc.invalidateQueries({queryKey:["staff-shifts",user?.id,staff.seller_id]});void qc.invalidateQueries({queryKey:["staff-shifts-history",user?.id,staff.seller_id]});}
     },
     onError: (e: Error) => toast.error(e.message),
     onSettled: () => { checkoutLock.current=false; },
@@ -403,7 +426,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const submitCheckout=()=>{if(checkoutLock.current)return;checkoutLock.current=true;checkout.mutate();};
 
   const receivePhoneCode = (code: string) => {
-    if (checkoutLock.current || checkout.isPending || pendingRef.current || receipt || scanOpen || heldOpen) return {ok:false,message:"POS is busy. Finish the current action and scan again."};
+    if (checkoutLock.current || checkout.isPending || pendingRef.current || receipt || scanOpen || heldOpen || (staff && (!activeShiftId || shiftClosing))) return {ok:false,message:"POS is busy. Finish the current action and scan again."};
     if (productsError) return {ok:false,message:"Product access unavailable. Check the terminal."};
     if (isLoading) return {ok:false,message:"Products are still loading. Try again."};
     const product = findByCode(code);
@@ -600,7 +623,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
 
         <button
           type="button"
-          disabled={!lines.length || checkout.isPending || (!!staff && (!pendingReady || productsError || (pay==="cash" && tendered<total)))}
+          disabled={!lines.length || checkout.isPending || (!!staff && (!activeShiftId || shiftClosing || !pendingReady || productsError || (pay==="cash" && tendered<total)))}
           onClick={submitCheckout}
           className="flex w-full items-center justify-center gap-2 btn-hot py-3.5 text-sm font-bold  disabled:opacity-50"
         >
@@ -616,9 +639,13 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   );
 
   const receiptShop = staff ? { shop_name:staff.shop_name, logo_url:staff.logo_url, location:staff.location, phone:null, whatsapp_number:null, slug:null } : shop ?? null;
-  if(staff && (!pendingReady || pendingSale)) return <section className="mx-auto max-w-xl space-y-3 p-4"><h2 className="text-lg font-bold">Checkout recovery</h2><p role="status" className="text-sm text-muted-foreground">{pendingError || (pendingSale ? "A previous checkout is awaiting confirmation. Retry the original request only; do not collect payment again." : "Checking for unfinished checkout…")}</p>{pendingSale && <><p className="break-all text-xs text-muted-foreground">Request: {pendingSale.requestId}</p><p className="text-sm">{pendingSale.items.length} product lines · {pendingSale.method}</p><button type="button" disabled={checkout.isPending} onClick={submitCheckout} className="min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">{checkout.isPending?"Verifying checkout…":"Retry original checkout"}</button><p className="text-xs text-muted-foreground">If the store denies this request, ask the owner to reconcile it before starting another sale.</p></>}</section>;
+  if(staff && (!pendingReady || pendingSale)) return <section className="mx-auto max-w-xl space-y-3 p-4"><h2 className="text-lg font-bold">Checkout recovery</h2><p role="status" className="text-sm text-muted-foreground">{pendingError || (pendingSale ? "A previous checkout is awaiting confirmation. Retry the original request only; do not collect payment again." : "Checking for unfinished checkout…")}</p>{pendingSale && <><p className="break-all text-xs text-muted-foreground">Request: {pendingSale.requestId}</p><p className="text-sm">{pendingSale.items.length} product lines · {pendingSale.method}</p>{!pendingSale.shiftId&&<p className="text-xs text-muted-foreground">Legacy checkout from before shift management. Confirm its payment and shift attribution with the owner before retrying.</p>}<button type="button" disabled={checkout.isPending} onClick={submitCheckout} className="min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">{checkout.isPending?"Verifying checkout…":"Retry original checkout"}</button><p className="text-xs text-muted-foreground">If the store denies this request, ask the owner to reconcile it before starting another sale.</p></>}</section>;
+  const shiftPanel = staff && user ? <CashierShiftPanel userId={user.id} sellerId={staff.seller_id} shifts={(shifts.data??[]).filter(s=>s.membership_id===staff.membership_id)} busySale={!!lines.length||!!held.length||checkout.isPending||!!receipt||!!pendingSale} onClosingChange={setShiftClosing} onChanged={()=>{void shifts.refetch();}}/> : null;
+  if(staff && (shifts.isError || !shifts.data))return <section className="p-4 space-y-3"><p role="status" className="text-sm">{shifts.isError?"Shift access unavailable. No new sales can be recorded until access is confirmed.":"Checking shift…"}</p><button className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold" onClick={()=>void shifts.refetch()}>Retry shift check</button>{receipt&&<ReceiptDialog sale={receipt} shop={receiptShop} onClose={()=>setReceipt(null)}/>}</section>;
+  if(staff && !activeShiftId)return <div className="mx-auto max-w-xl space-y-4 p-4">{shiftPanel}{receipt&&<ReceiptDialog sale={receipt} shop={receiptShop} onClose={()=>setReceipt(null)}/>}</div>;
   return (
     <div className="w-full min-w-0 space-y-4 px-3 pb-[calc(100px+env(safe-area-inset-bottom))] pt-4 sm:px-5 xl:pb-6">
+      {shiftPanel}
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -656,7 +683,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
         {/* Products */}
         <div className="min-w-0 space-y-3">
-          {user && <PhonePair key={user.id + ":" + (staff?.membership_id ?? "owner")} userId={user.id} staffSellerId={staff?.seller_id} onCode={receivePhoneCode}/>}
+          {user && !shiftClosing && <PhonePair key={user.id + ":" + (staff?.membership_id ?? "owner") + ":" + (activeShiftId ?? "")} userId={user.id} staffSellerId={staff?.seller_id} onCode={receivePhoneCode}/>}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -682,7 +709,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
             />
             <button
               type="button"
-              onClick={() => setScanOpen(true)}
+              onClick={() => {if(!shiftClosing)setScanOpen(true);}}
               className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-primary hover:bg-primary/10"
               aria-label="Scan barcode with camera"
               title="Camera barcode scan"
@@ -737,7 +764,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
                     key={p.id}
                     type="button"
                     onClick={() => add(p)}
-                    disabled={out}
+                    disabled={out || (!!staff && shiftClosing)}
                     className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-left transition active:scale-[0.98] hover:border-primary disabled:opacity-45"
                   >
                     {inCart > 0 && (
