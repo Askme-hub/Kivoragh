@@ -1962,6 +1962,15 @@ export type Database = {
         }
         Returns: string
       }
+      decide_manual_withdrawal: {
+        Args: {
+          _withdrawal_id: string
+          _admin_id: string
+          _decision: string
+          _admin_note?: string
+        }
+        Returns: boolean
+      }
       finalize_moolre_seller_withdrawal: {
         Args: {
           _moolre_code?: string
