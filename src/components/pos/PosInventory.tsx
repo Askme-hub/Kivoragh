@@ -153,8 +153,8 @@ export function PosInventory() {
   };
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="min-w-0 space-y-4 px-3 py-4 sm:p-6">
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="SKUs" value={String(stats.totalSku)} />
         <Stat label="Units in stock" value={String(stats.units)} />
         <Stat label="Stock value" value={formatGHC(stats.value)} />
@@ -184,7 +184,7 @@ export function PosInventory() {
               key={k}
               type="button"
               onClick={() => setFilter(k)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+              className={`min-h-11 rounded-full px-3 py-1.5 text-xs font-semibold ${
                 filter === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
               }`}
             >
@@ -193,11 +193,11 @@ export function PosInventory() {
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <button type="button" disabled={genMissing.isPending} onClick={() => genMissing.mutate()} className="inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <button type="button" disabled={genMissing.isPending} onClick={() => genMissing.mutate()} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">
             <Wand2 className="h-4 w-4" /> {genMissing.isPending ? "Creating…" : "Auto barcodes"}
           </button>
-          <button type="button" onClick={() => printLabels(filtered)} className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-2 text-xs font-bold">
+          <button type="button" onClick={() => printLabels(filtered)} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 py-2 text-xs font-bold">
             <Printer className="h-4 w-4" /> Print labels
           </button>
         </div>
@@ -221,14 +221,14 @@ export function PosInventory() {
               const editing = editId === p.id;
               return (
                 <div key={p.id} className="p-3 sm:p-4">
-                  <div className="flex gap-3">
+                  <div className="flex min-w-0 flex-wrap gap-3 sm:flex-nowrap">
                     <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted">
                       {p.image_url && (
                         <img src={p.image_url} alt="" className="h-full w-full object-cover" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{p.name}</p>
+                      <p className="break-words text-sm font-semibold">{p.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {formatGHC(Number(p.price))}
                         {p.barcode ? ` · ${p.barcode}` : " · No barcode"}
@@ -249,11 +249,11 @@ export function PosInventory() {
                       </div>
                     </div>
                     {!editing && (
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:shrink-0">
                         <button
                           type="button"
                           onClick={() => bump.mutate({ id: p.id, delta: -1 })}
-                          className="grid h-9 w-9 place-items-center rounded-xl border border-border"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border"
                           aria-label="Decrease stock"
                         >
                           <Minus className="h-4 w-4" />
@@ -261,7 +261,7 @@ export function PosInventory() {
                         <button
                           type="button"
                           onClick={() => bump.mutate({ id: p.id, delta: 1 })}
-                          className="grid h-9 w-9 place-items-center rounded-xl border border-border"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border"
                           aria-label="Increase stock"
                         >
                           <Plus className="h-4 w-4" />
@@ -269,7 +269,7 @@ export function PosInventory() {
                         <button
                           type="button"
                           onClick={() => printLabels([p])}
-                          className="grid h-9 w-9 place-items-center rounded-xl border border-border"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border"
                           aria-label="Print barcode label"
                         >
                           <Printer className="h-4 w-4" />
@@ -293,18 +293,18 @@ export function PosInventory() {
                         min={0}
                         step={1}
                         placeholder="Stock"
-                        className="rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                        className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2 text-base"
                       />
                       <input
                         value={editBarcode}
                         onChange={(e) => setEditBarcode(e.target.value)}
                         placeholder="Barcode / SKU"
-                        className="rounded-xl border border-input bg-background px-3 py-2 font-mono text-sm"
+                        className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2 font-mono text-base"
                       />
                       <button type="button" onClick={() => setEditBarcode(generateBarcode(allCodes()))} className="inline-flex items-center justify-center gap-1 rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary">
                         <Wand2 className="h-4 w-4" /> Generate
                       </button>
-                      <div className="flex gap-2">
+                      <div className="flex min-w-0 flex-wrap gap-2">
                         <button
                           type="button"
                           disabled={saveRow.isPending}
