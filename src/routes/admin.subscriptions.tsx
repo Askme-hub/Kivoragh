@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { listSubscriptionIntents, reconcileSubscriptionIntent } from "@/lib/admin-subscription.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Crown, Save, Users, Wallet, CalendarPlus, Ban, Gift } from "lucide-react";
@@ -71,6 +73,8 @@ function AdminSubscriptions() {
         <p className="text-xs text-muted-foreground mt-2">Commission changes apply to orders delivered after saving. Price changes apply to the next payment.</p>
       </section>
 
+      <PaymentReconciliation onDone={() => refetch()} />
+
       <GiftPlan plans={plans} onDone={() => refetch()} />
 
       <section className="dashboard-panel rounded-2xl border border-border bg-card">
@@ -117,6 +121,78 @@ function AdminSubscriptions() {
         )}
       </section>
     </div>
+  );
+}
+
+function PaymentReconciliation({ onDone }: { onDone: () => void }) {
+  const list = useServerFn(listSubscriptionIntents);
+  const reconcile = useServerFn(reconcileSubscriptionIntent);
+  const [filter, setFilter] = useState<"unresolved" | "failed" | "paid" | "all">("unresolved");
+  const [page, setPage] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [result, setResult] = useState<{ reference: string; message: string } | null>(null);
+  const query = useQuery({
+    queryKey: ["admin-subscription-intents", filter, page],
+    queryFn: () => list({ data: { filter, page } }),
+  });
+  const check = async (reference: string) => {
+    if (busy) return;
+    setBusy(reference);
+    setResult(null);
+    try {
+      const r = await reconcile({ data: { reference } });
+      setResult({ reference, message: r.message });
+      if (r.status === "paid") toast.success(r.message);
+      else toast.info(r.message);
+      await query.refetch();
+      onDone();
+    } catch (e: any) {
+      setResult({ reference, message: e?.message ?? "Verification unavailable. Do not retry payment." });
+      toast.error("Could not confirm payment status");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const rows = query.data?.rows ?? [];
+  const total = query.data?.total ?? 0;
+  return (
+    <section className="dashboard-panel rounded-2xl border border-border bg-card p-4 space-y-4 min-w-0">
+      <div>
+        <h2 className="font-display text-lg font-bold">Payment reconciliation</h2>
+        <p className="text-xs text-muted-foreground mt-1">Verify saved payment intents directly with the provider. A matching successful payment can activate a plan atomically; uncertain payments stay unresolved. This never sends money.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(["unresolved", "failed", "paid", "all"] as const).map(f => (
+          <button key={f} disabled={!!busy} onClick={() => { setFilter(f); setPage(0); setResult(null); }} className={`min-h-11 rounded-xl px-3 text-xs font-bold capitalize border ${filter === f ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background"}`}>{f}</button>
+        ))}
+      </div>
+      {result && <div role="status" className="rounded-xl bg-muted p-3 text-sm break-words"><p className="font-semibold">{result.message}</p><p className="text-xs text-muted-foreground mt-1 break-all">{result.reference}</p></div>}
+      {query.isError ? <p role="alert" className="text-sm text-destructive">Could not load payment records. <button onClick={() => query.refetch()} className="font-bold underline">Retry</button></p> : query.isLoading ? <p className="text-sm text-muted-foreground">Loading payments…</p> : !rows.length ? <p className="text-sm text-muted-foreground">No records on this page.</p> : (
+        <div className="divide-y divide-border">
+          {rows.map(row => (
+            <article key={row.reference} className="py-4 space-y-2">
+              <div className="flex flex-wrap justify-between gap-2">
+                <div><p className="font-semibold">{row.shop_name}</p><p className="text-sm text-muted-foreground capitalize">{row.plan} · {row.provider} · {new Date(row.created_at).toLocaleString()}</p></div>
+                <div className="text-right"><p className="font-bold">{ghs(Number(row.amount))}</p><span className="text-xs capitalize text-muted-foreground">{row.status}</span></div>
+              </div>
+              <p className="text-xs text-muted-foreground break-all">Reference: {row.reference}</p>
+              {row.verified_amount != null && <p className="text-xs">Verified amount: {ghs(Number(row.verified_amount))}</p>}
+              {row.period_end && <p className="text-xs">Period ends: {new Date(row.period_end).toLocaleString()}</p>}
+              {row.review_reason && <p className="text-xs text-warning-ink">{row.review_reason}</p>}
+              {row.status !== "paid" && <button disabled={!!busy} onClick={() => void check(row.reference)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60">{busy === row.reference ? "Verifying…" : "Check provider status"}</button>}
+            </article>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{total} matching records · Page {page + 1}</span>
+        <div className="flex gap-2">
+          <button disabled={page === 0 || !!busy} onClick={() => setPage(p => p - 1)} className="min-h-11 px-3 border border-border rounded-lg disabled:opacity-40">Previous</button>
+          <button disabled={!query.data || (page + 1) * query.data.pageSize >= total || !!busy} onClick={() => setPage(p => p + 1)} className="min-h-11 px-3 border border-border rounded-lg disabled:opacity-40">Next</button>
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">Legacy payments without a saved intent and verified payments held for review require separate manual reconciliation. Existing free-plan gifts are not payment confirmations.</p>
+    </section>
   );
 }
 
