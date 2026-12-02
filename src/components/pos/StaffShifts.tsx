@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -78,12 +78,14 @@ export function ShiftCloseForm({shift,onDone,disabled=false,owner=false}:{shift:
   </form>;
 }
 
-export function CashierShiftPanel({userId,sellerId,shifts,busySale,onChanged}:{userId:string;sellerId:string;shifts:Shift[];busySale:boolean;onChanged:()=>void}) {
+export function CashierShiftPanel({userId,sellerId,shifts,busySale,onChanged,onClosingChange}:{userId:string;sellerId:string;shifts:Shift[];busySale:boolean;onChanged:()=>void;onClosingChange:(value:boolean)=>void}) {
   const active=shifts.find(s=>s.status==="open");
   const [opening,setOpening]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [closing,setClosing]=useState(false);
+  useEffect(()=>()=>onClosingChange(false),[onClosingChange]);
+  useEffect(()=>{setClosing(false);onClosingChange(false);},[active?.id,onClosingChange]);
   const [history,setHistory]=useState(false);
   const request=useRef<{id:string;cash:number}|null>(null);
   const lock=useRef(false);
@@ -112,10 +114,10 @@ export function CashierShiftPanel({userId,sellerId,shifts,busySale,onChanged}:{u
       return data as unknown as Shift[];
     },
   });
-  const changed=()=>{setClosing(false);request.current=null;void qc.invalidateQueries({queryKey:["staff-shifts-history",userId,sellerId]});onChanged();};
+  const changed=()=>{setClosing(false);onClosingChange(false);request.current=null;void qc.invalidateQueries({queryKey:["staff-shifts-history",userId,sellerId]});onChanged();};
   return <section className="space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-bold"><Clock size={20} className="text-primary"/> Cashier shift</h2><button type="button" className={btn} onClick={onChanged}><RefreshCw size={15} className="mr-1 inline"/>Refresh</button></div>
-    {active?<><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">Open · {new Date(active.opened_at).toLocaleString("en-GH",{timeZone:"Africa/Accra"})}</p><span className="text-xs font-bold text-primary">{active.sales_count} sales</span></div><Totals shift={active}/><button type="button" className={btn} disabled={busySale} onClick={()=>setClosing(v=>!v)}>{closing?"Cancel closing":"Count and close shift"}</button>{busySale&&<p className="text-xs text-muted-foreground">Finish the cart, held sales and pending checkout before closing.</p>}{closing&&<ShiftCloseForm key={active.id} shift={active} disabled={busySale} onDone={changed}/>}</>:<form onSubmit={e=>{e.preventDefault();void open();}} className="space-y-2"><p className="text-sm text-muted-foreground">Count the starting cash before you begin selling.</p><label className="block text-xs font-semibold">Opening cash (GH₵)<input value={opening} disabled={busy||busySale} onChange={e=>setOpening(e.target.value)} inputMode="decimal" className={field} placeholder="0.00" required/></label><button disabled={busy||busySale||!validMoney(opening)} className="min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-40">{busy?"Opening…":"Open shift"}</button></form>}
+    {active?<><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">Open · {new Date(active.opened_at).toLocaleString("en-GH",{timeZone:"Africa/Accra"})}</p><span className="text-xs font-bold text-primary">{active.sales_count} sales</span></div><Totals shift={active}/><button type="button" className={btn} disabled={busySale} onClick={()=>{setClosing(!closing);onClosingChange(!closing);}}>{closing?"Cancel closing":"Count and close shift"}</button>{busySale&&<p className="text-xs text-muted-foreground">Finish the cart, held sales and pending checkout before closing.</p>}{closing&&<ShiftCloseForm key={active.id} shift={active} disabled={busySale} onDone={changed}/>}</>:<form onSubmit={e=>{e.preventDefault();void open();}} className="space-y-2"><p className="text-sm text-muted-foreground">Count the starting cash before you begin selling.</p><label className="block text-xs font-semibold">Opening cash (GH₵)<input value={opening} disabled={busy||busySale} onChange={e=>setOpening(e.target.value)} inputMode="decimal" className={field} placeholder="0.00" required/></label><button disabled={busy||busySale||!validMoney(opening)} className="min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-40">{busy?"Opening…":"Open shift"}</button></form>}
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     <p className="text-xs text-muted-foreground">Drawer cash = opening cash + recorded cash sales. MoMo and card are recorded tender only. Cash movements and refunds are not included.</p>
     <button type="button" onClick={()=>setHistory(v=>!v)} className="min-h-11 text-sm font-bold text-primary">{history?"Hide shift history":"My shift history"}</button>
