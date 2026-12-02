@@ -164,8 +164,8 @@ function RootComponent() {
       <RouteProgress />
       <div className="min-h-screen flex flex-col bg-background">
         {!workspace && <MobileTopBar />}
-        {!workspace && <TopNav />}
-        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${showFooter || path === "/cart" ? "" : "pb-24 md:pb-0"}`}>
+        {!workspace && path !== "/checkout" && <TopNav />}
+        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${showFooter || path === "/cart" || path === "/checkout" ? "" : "pb-24 md:pb-0"}`}>
           <Outlet />
         </main>
         {showFooter && <Footer />}
