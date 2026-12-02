@@ -18,7 +18,7 @@ import {
   Tag,
   MessageCircle,
 
-  Zap,
+  UtensilsCrossed,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -98,6 +98,8 @@ export function AppDrawer() {
   }) => (
     <Link
       to={to}
+      onClick={() => setOpen(false)}
+      aria-current={active ? "page" : undefined}
       className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition ${
         active
           ? "bg-primary-soft text-primary"
@@ -126,10 +128,9 @@ export function AppDrawer() {
       <SheetTrigger asChild>
         <Button variant="ghost"
           aria-label="Open menu"
-          className="flex h-10 items-center gap-1 rounded-full bg-background pl-2.5 pr-3 text-primary shadow-elevated ring-2 ring-primary-foreground/60 transition active:scale-95"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card p-0 text-foreground transition hover:bg-muted active:scale-95"
         >
-          <Menu size={22} strokeWidth={2.75} />
-          <span className="text-[11px] font-black uppercase">Menu</span>
+          <Menu size={22} strokeWidth={2} />
         </Button>
       </SheetTrigger>
 
@@ -157,6 +158,7 @@ export function AppDrawer() {
           <div className="px-2 space-y-0.5">
             <NavLink to="/" label="Home" icon={Home} active={path === "/"} />
             <NavLink to="/categories" label="Shop Products" icon={LayoutGrid} active={path.startsWith("/categories")} />
+            <NavLink to="/food" label="Food & groceries" icon={UtensilsCrossed} active={path.startsWith("/food")} />
             <NavLink to="/account" label="Account & Settings" icon={UserCircle2} active={path.startsWith("/account")} />
           </div>
           <SectionLabel>My Orders & Lists</SectionLabel>
@@ -168,7 +170,7 @@ export function AppDrawer() {
 
           <SectionLabel
             action={
-              <Link to="/categories" className="text-xs font-semibold text-primary">
+              <Link to="/categories" onClick={() => setOpen(false)} className="text-xs font-semibold text-primary">
                 See All
               </Link>
             }
@@ -184,6 +186,7 @@ export function AppDrawer() {
                   key={c.id}
                   to="/categories"
                   search={{ c: c.name }}
+                  onClick={() => setOpen(false)}
                   className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/80 hover:bg-muted transition"
                 >
                   <Tag size={18} className="text-muted-foreground" />
@@ -200,7 +203,7 @@ export function AppDrawer() {
           <SectionLabel>Our Services</SectionLabel>
           <div className="px-2 space-y-0.5">
             <NavLink to="/seller" label="Sell on Kivora" icon={Store} active={path.startsWith("/seller")} />
-            <NavLink to="/inbox" label="Help Center" icon={HelpCircle} active={false} />
+            <NavLink to="/help" label="Help Center" icon={HelpCircle} active={path.startsWith("/help")} />
           </div>
 
           {isSeller && (
@@ -258,38 +261,28 @@ export function AppDrawer() {
   );
 }
 
-/** Minimal mobile shopping header: search first, categories directly below. */
+/** Compact mobile storefront header with direct access to the full drawer. */
 export function MobileTopBar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const router = useRouter();
   const { user } = useAuth();
-
-  if (path === "/login" || path === "/search") return null;
-
+  if (path === "/login" || path === "/search" || path === "/checkout") return null;
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 shadow-sm backdrop-blur md:hidden">
-      <div className="flex items-center gap-2 px-3 pt-2.5 pb-2">
-        <Button variant="ghost"
-          type="button"
-          onClick={() => router.navigate({ to: "/search", search: { q: "" } })}
-          aria-label="Search products on Kivora"
-          className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border border-primary/25 bg-card px-3.5 text-left shadow-soft transition hover:border-primary/50 active:scale-[0.99]"
-        >
-          <Search size={22} strokeWidth={2.3} className="shrink-0 text-primary" />
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-muted-foreground">
-            Search products, brands and categories
-          </span>
-          <span className="rounded-full bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">
-            Search
-          </span>
-        </Button>
-        {user && (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/5">
-            <MessageBell variant="mobile" />
-          </div>
-        )}
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:hidden">
+      <div className="flex items-center gap-3 px-4 pb-2 pt-2">
+        <AppDrawer />
+        <Link to="/" aria-label="Kivora home" className="flex min-w-0 flex-1 items-center gap-2">
+          <img src={kivoraIcon} alt="" className="h-8 w-8 shrink-0 rounded-lg object-contain"/>
+          <span className="font-display text-2xl font-bold tracking-tight">Kivora<span className="text-primary">.</span></span>
+        </Link>
+        <Link to="/wishlist" aria-label="Wishlist" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-foreground hover:bg-muted"><Heart size={22}/></Link>
+        {user && <div className="grid h-11 w-11 shrink-0 place-items-center"><MessageBell variant="mobile"/></div>}
       </div>
-      <HeaderChips />
+      <div className="px-4 pb-3">
+        <Link to="/search" search={{ q: "" }} aria-label="Search products on Kivora" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 transition hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary">
+          <Search size={20} className="shrink-0 text-primary"/>
+          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Search products, brands and more</span>
+        </Link>
+      </div>
     </header>
   );
 }
@@ -305,9 +298,7 @@ export function HeaderChips({ desktop = false }: { desktop?: boolean }) {
     <div className="overflow-x-auto scrollbar-none">
       <div className={`flex gap-2 ${desktop ? "py-2.5" : "px-3 pb-2.5"}`}>
 {desktop && (
-          <a href="/#flash-sales" className={`${base} bg-flash text-flash-foreground`}>
-            <Zap size={13} fill="currentColor" /> Flash Sale
-          </a>
+          <Link to="/food" className={`${base} ${soft}`}><UtensilsCrossed size={15}/> Food & groceries</Link>
         )}
         <Link to="/categories" className={`${base} bg-primary text-primary-foreground`}>
           <LayoutGrid size={13} /> All
