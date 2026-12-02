@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCatalogueRealtime } from "./catalogue-realtime";
 import { supabase } from "@/integrations/supabase/client";
 
 export type Banner = {
@@ -28,22 +28,11 @@ async function fetchBanners(activeOnly: boolean): Promise<Banner[]> {
 }
 
 export function useBanners(activeOnly = true) {
-  const qc = useQueryClient();
-
-  useEffect(() => {
-    const channel = supabase
-      .channel(`banners-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "banners" }, () => {
-        qc.invalidateQueries({ queryKey: BANNERS_KEY });
-      })
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [qc]);
+  useCatalogueRealtime("banners");
 
   return useQuery({
     queryKey: [...BANNERS_KEY, activeOnly],
+    staleTime: 2 * 60_000,
     queryFn: () => fetchBanners(activeOnly),
   });
 }
