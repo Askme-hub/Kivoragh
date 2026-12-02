@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { toProduct, type DbProduct } from "./products";
+import { PRODUCT_FIELDS, toProduct, type DbProduct } from "./products";
 
 export type PublicStore = {
   user_id: string;
@@ -59,7 +59,7 @@ export function useStoreProducts(sellerId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
-        .select("*")
+        .select(PRODUCT_FIELDS)
         .eq("seller_id", sellerId!)
         .eq("approval_status", "approved")
         .order("created_at", { ascending: false });
