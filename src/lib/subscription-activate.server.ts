@@ -1,51 +1,59 @@
-// Shared, idempotent seller-plan activation used by Moolre polling and the signed webhook.
+// Server-only subscription intents and atomic activation.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 export type PaidPlan = "starter" | "premium";
+export type SubscriptionProvider = "moolre" | "paystack";
 
-export function subscriptionRef(plan: PaidPlan, userId: string) {
-  return `SUB-${plan}-${userId.replace(/-/g, "")}-${Date.now()}`;
+export function subscriptionRef(provider: SubscriptionProvider) {
+  return (provider === "moolre" ? "SUB-" : "SUB_") + crypto.randomUUID();
 }
 
-export function parseSubscriptionRef(ref: string): { plan: PaidPlan; userId: string } | null {
-  const m = /^SUB-(starter|premium)-([0-9a-f]{32})-\d+$/.exec(ref);
-  if (!m) return null;
-  const h = m[2];
-  return { plan: m[1] as PaidPlan, userId: `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` };
+export async function loadSubscriptionIntent(reference: string, provider: SubscriptionProvider, userId?: string) {
+  const { data, error } = await supabaseAdmin.from("subscription_payment_intents")
+    .select("*").eq("reference", reference).eq("provider", provider).maybeSingle();
+  if (error) throw new Error("Could not verify subscription intent");
+  if (data && userId && data.user_id !== userId) throw new Error("Subscription mismatch");
+  return data;
 }
 
-export async function activateSubscription(userId: string, plan: PaidPlan, reference: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: already } = await supabaseAdmin.from("subscription_payments").select("id").eq("reference", reference).maybeSingle();
-  if (already) return;
-  const { data: planRow } = await supabaseAdmin.from("subscription_plans").select("price").eq("id", plan).maybeSingle();
-  const amount = Number(planRow?.price ?? 0);
-
-  const now = new Date();
-  const { data: existing } = await supabaseAdmin.from("seller_subscriptions")
-    .select("plan, status, expires_at, started_at").eq("user_id", userId).maybeSingle();
-  const stillActive = existing?.status === "active" && existing.plan === plan && existing.expires_at && new Date(existing.expires_at) > now;
-  const base = stillActive ? new Date(existing!.expires_at!) : now;
-  const expires = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-  // Record payment first so a concurrent webhook + poll can't double-extend.
-  const { error: payErr } = await supabaseAdmin.from("subscription_payments").insert({
-    user_id: userId, plan, amount, reference, period_end: expires.toISOString(),
+export async function createSubscriptionIntent(userId: string, plan: PaidPlan, reference: string, provider: SubscriptionProvider, channel?: string, payer?: string) {
+  const { data, error } = await supabaseAdmin.rpc("create_subscription_payment_intent", {
+    _user_id: userId, _plan: plan, _reference: reference, _provider: provider,
+    _channel: channel, _payer: payer,
   });
-  if (payErr) { const { data: dup } = await supabaseAdmin.from("subscription_payments").select("id").eq("reference", reference).maybeSingle(); if (dup) return; throw new Error(payErr.message); }
-
-  const { error } = await supabaseAdmin.from("seller_subscriptions").upsert({
-    user_id: userId, plan, status: "active",
-    started_at: stillActive ? existing!.started_at : now.toISOString(),
-    expires_at: expires.toISOString(), payment_reference: reference,
-  }, { onConflict: "user_id" });
   if (error) throw new Error(error.message);
+  const amount = Number(data);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Invalid subscription price");
+  return amount;
+}
 
-  try {
-    const { trySendSMS } = await import("./sms.server");
-    const { data: sp } = await supabaseAdmin.from("seller_profiles").select("phone").eq("user_id", userId).maybeSingle();
-    if (sp?.phone) await trySendSMS(sp.phone, `Kivora: Your ${plan.toUpperCase()} plan is now active until ${expires.toDateString()}. Thank you!`);
-    await supabaseAdmin.from("inbox_messages").insert({
-      user_id: userId, title: `${plan[0].toUpperCase()}${plan.slice(1)} plan activated`,
-      body: `Your Kivora ${plan} subscription is active until ${expires.toDateString()}. Thank you for upgrading!`,
-    });
-  } catch { /* best-effort */ }
+export async function recordSubscriptionFailure(reference: string, provider: SubscriptionProvider) {
+  const { error } = await supabaseAdmin.from("subscription_payment_intents")
+    .update({ status: "failed", updated_at: new Date().toISOString() })
+    .eq("reference", reference).eq("provider", provider).eq("status", "pending");
+  if (error) throw new Error("Could not record payment failure");
+}
+
+export async function activateSubscription(reference: string, provider: SubscriptionProvider, amount: number) {
+  const intent = await loadSubscriptionIntent(reference, provider);
+  if (!intent) return { status: "review" as const, reason: "Missing original payment intent. Contact support before paying again." };
+  const { data, error } = await supabaseAdmin.rpc("finalize_verified_subscription_payment", {
+    _reference: reference, _provider: provider, _amount: amount,
+  });
+  if (error) throw new Error("Subscription reconciliation failed: " + error.message);
+  const result = data as { status?: string; period_end?: string; reason?: string } | null;
+  if (result?.status === "review") return { status: "review" as const, reason: result.reason ?? "Payment requires review" };
+  if (result?.status !== "activated" && result?.status !== "already_paid") throw new Error("Unexpected subscription reconciliation result");
+  if (result.status === "activated") {
+    try {
+      const expires = new Date(result.period_end!);
+      const { trySendSMS } = await import("./sms.server");
+      const { data: sp } = await supabaseAdmin.from("seller_profiles").select("phone").eq("user_id", intent.user_id).maybeSingle();
+      if (sp?.phone) await trySendSMS(sp.phone, `Kivora: Your ${intent.plan.toUpperCase()} plan is now active until ${expires.toDateString()}. Thank you!`);
+      await supabaseAdmin.from("inbox_messages").insert({
+        user_id: intent.user_id, title: `${intent.plan} plan activated`,
+        body: `Your Kivora subscription is active until ${expires.toDateString()}.`,
+      });
+    } catch (e) { console.warn("Subscription notification failed", e); }
+  }
+  return { status: "paid" as const };
 }
