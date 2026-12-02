@@ -48,9 +48,9 @@ export const initiatePaystackCheckout = createServerFn({ method: "POST" })
     const { createPendingOnlineOrder } = await import("./online-order.server");
     const { order, total, email } = await createPendingOnlineOrder(userId, data as any);
 
-    // init paystack
-    // init paystack
-const reference = `KV_${order.id.replace(/-/g, "").slice(0, 16)}_${Date.now()}`;
+    const reference = `KV_${order.id.replace(/-/g, "").slice(0, 16)}_${Date.now()}`;
+    const { data: prepared, error: prepareError } = await supabaseAdmin.from("orders").update({ payment_reference: reference, payment_method: "online" }).eq("id", order.id).eq("status", "pending_payment").eq("payment_status", "pending").eq("store_credit_applied", 0).is("payment_reference", null).select("id").maybeSingle();
+    if (prepareError || !prepared) throw new Error("Could not prepare payment. Contact support or cancel this order before retrying.");
     const res = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
       headers: {
@@ -68,14 +68,13 @@ const reference = `KV_${order.id.replace(/-/g, "").slice(0, 16)}_${Date.now()}`;
     });
     const json: any = await res.json();
     if (!res.ok || !json.status) {
-      await supabaseAdmin.from("orders").update({ payment_status: "failed" }).eq("id", order.id);
+      await supabaseAdmin.from("orders").update({ payment_status: "failed" }).eq("id", order.id).eq("payment_status", "pending");
       throw new Error(json.message ?? "Paystack init failed");
     }
 
     await supabaseAdmin
       .from("orders")
       .update({
-        payment_reference: reference,
         paystack_access_code: json.data.access_code,
       })
       .eq("id", order.id);
@@ -105,7 +104,7 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
     if (!order) throw new Error("Order not found");
 
     if (order.payment_status === "paid") {
-      return { status: "paid", order_id: order.id };
+      return { status: order.status === "cancelled" ? "review" as const : "paid" as const, order_id: order.id };
     }
 
     const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, {
@@ -115,7 +114,7 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
     if (!res.ok || !json.status) throw new Error(json.message ?? "Verify failed");
 
     const tx = json.data;
-    const success = tx.status === "success" && Math.round(Number(order.total) * 100) === tx.amount;
+    const success = tx.status === "success" && tx.reference === data.reference && tx.currency === "GHS" && Math.round((Number(order.total) - Number(order.store_credit_applied ?? 0)) * 100) === tx.amount;
 
     if (success) {
       const { finalizePaidOrder } = await import("./paid-order.server");
@@ -123,9 +122,10 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
       return { status: "paid", order_id: order.id };
     }
 
-    await supabaseAdmin
-      .from("orders")
-      .update({ payment_status: "failed" })
-      .eq("id", order.id);
-    return { status: "failed", order_id: order.id };
+    if (tx.status === "success" || tx.reference !== data.reference || tx.currency !== "GHS") return { status: "review" as const, order_id: order.id };
+    if (!["failed", "abandoned"].includes(tx.status)) return { status: "review" as const, order_id: order.id };
+    const { data: changed, error } = await supabaseAdmin.from("orders").update({ payment_status: "failed" }).eq("id", order.id).eq("payment_status", "pending").select("id").maybeSingle();
+    if (error) throw new Error("Could not record failed payment");
+    if (!changed) return { status: "review" as const, order_id: order.id };
+    return { status: "failed" as const, order_id: order.id };
   });
