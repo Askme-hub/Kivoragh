@@ -2198,6 +2198,8 @@ export type Database = {
       get_store_staff_sales_report: { Args: { _from: string; _to: string; _membership_id?: string; _page?: number }; Returns: Json }
       open_staff_pos_shift: { Args: { _seller_id: string; _shift_id: string; _opening_cash: number }; Returns: Json }
       close_staff_pos_shift: { Args: { _shift_id: string; _closing_cash: number; _note?: string }; Returns: Json }
+      record_staff_shift_sale_checked: { Args: { _seller_id: string; _shift_id: string; _request_id: string; _items: Json; _payment_method: string }; Returns: Json }
+      recover_staff_pos_sale: { Args: { _seller_id: string; _request_id: string }; Returns: Json }
       record_staff_shift_sale: { Args: { _seller_id: string; _shift_id: string; _request_id: string; _items: Json; _payment_method: string }; Returns: Json }
       get_my_staff_pos_shifts: { Args: { _seller_id: string; _page?: number }; Returns: Json }
       get_store_pos_shifts: { Args: { _page?: number }; Returns: Json }
