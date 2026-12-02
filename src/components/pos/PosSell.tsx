@@ -128,7 +128,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   });
 
   const { data: products = [], isLoading, isError: productsError, refetch: refetchProducts } = useQuery({
-    queryKey: ["pos-products", user?.id, sellerId],
+    queryKey: staff ? ["pos-products", user?.id, sellerId] : ["pos-products", user?.id],
     enabled: !!user,
     queryFn: async () => {
       if(staff){
@@ -156,7 +156,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   });
 
   const { data: sales = [], isError: salesError, isLoading: salesLoading } = useQuery({
-    queryKey: ["pos-sales", user?.id, sellerId, salesPage],
+    queryKey: staff ? ["pos-sales", user?.id, sellerId, salesPage] : ["pos-sales", user?.id],
     enabled: !!user,
     queryFn: async () => {
       if(staff){
@@ -341,6 +341,12 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
         if (!pendingReady || !pendingKey) throw new Error("Checkout recovery is unavailable");
         let saved = pendingRef.current;
         if (!saved) {
+          const existing=localStorage.getItem(pendingKey);
+          if(existing){
+            const other=JSON.parse(existing) as StaffPendingSale;
+            pendingRef.current=other;setPendingSale(other);
+            throw new Error("Another checkout is awaiting confirmation. Recover it before starting a new sale.");
+          }
           if (!lines.length) throw new Error("Cart is empty");
           if (pay==="cash" && tendered<total) throw new Error("Enter the full cash amount received");
           saved={requestId:crypto.randomUUID(),items:lines.map(l=>({product_id:l.product_id,qty:l.qty})),method:pay};
@@ -350,7 +356,15 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
         const {data,error}=await supabase.rpc("record_staff_pos_sale",{
           _seller_id:staff.seller_id,_request_id:saved.requestId,_items:saved.items,_payment_method:saved.method
         });
-        if(error)throw error;
+        if(error){
+          // These explicit database rejections happen after the existing-request lookup.
+          // The transaction rolled back, so the cashier may correct stock and retry a new sale.
+          if(error.code==="P0001" && /^(Product unavailable in this store|Insufficient stock for |Invalid product price)/.test(error.message)){
+            localStorage.removeItem(pendingKey);pendingRef.current=null;setPendingSale(null);
+            void qc.invalidateQueries({queryKey:["pos-products"]});
+          }
+          throw error;
+        }
         if(!data||typeof data!=="object"||Array.isArray(data)||typeof data.id!=="string")throw new Error("Sale confirmation unavailable");
         localStorage.removeItem(pendingKey);
         pendingRef.current=null;setPendingSale(null);
@@ -921,7 +935,7 @@ function ReceiptDialog({
           `<tr><td>${esc(i.name)}<br><small>${i.qty} × ${formatGHC(Number(i.price))}</small></td><td style="text-align:right">${formatGHC(Number(i.price) * i.qty)}</td></tr>`
       )
       .join("");
-    w.document.write(`<!doctype html><html><head><title>${sale.receipt_number}</title><style>
+    w.document.write(`<!doctype html><html><head><title>${esc(sale.receipt_number)}</title><style>
       @page{size:${width} auto;margin:4mm}body{font-family:Arial,sans-serif;width:${width === "80mm" ? "72mm" : "136mm"};margin:0 auto;color:#111;font-size:12px}
       h1{font-size:18px;margin:0;text-align:center}.c{text-align:center}.m{color:#555;font-size:11px}table{width:100%;border-collapse:collapse}td{padding:4px 0;border-bottom:1px dashed #ccc;vertical-align:top}
       .t{display:flex;justify-content:space-between}.big{font-size:16px;font-weight:bold}hr{border:0;border-top:1px dashed #999}.brand{color:#F97316;font-weight:bold}
