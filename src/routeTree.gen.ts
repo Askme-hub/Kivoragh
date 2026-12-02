@@ -66,6 +66,8 @@ import { Route as SellerCouponsRouteImport } from './routes/seller.coupons'
 import { Route as SellerMessagesRouteImport } from './routes/seller.messages'
 import { Route as SellerPosRouteImport } from './routes/seller.pos'
 import { Route as SellerProfileRouteImport } from './routes/seller.profile'
+import { Route as SellerStaffRouteImport } from './routes/seller.staff'
+import { Route as StaffInviteRouteImport } from './routes/staff-invite'
 import { Route as SellerReviewsRouteImport } from './routes/seller.reviews'
 import { Route as SellerSubscriptionRouteImport } from './routes/seller.subscription'
 import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
@@ -364,6 +366,16 @@ const SellerPosRoute = SellerPosRouteImport.update({
   path: '/pos',
   getParentRoute: () => SellerRoute,
 } as any)
+const StaffInviteRoute = StaffInviteRouteImport.update({
+  id: '/staff-invite',
+  path: '/staff-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SellerStaffRoute = SellerStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => SellerRoute,
+} as any)
 const SellerProfileRoute = SellerProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -511,6 +523,8 @@ export interface FileRoutesByFullPath {
   '/seller/messages': typeof SellerMessagesRoute
   '/seller/pos': typeof SellerPosRouteWithChildren
   '/seller/profile': typeof SellerProfileRoute
+  '/seller/staff': typeof SellerStaffRoute
+  '/staff-invite': typeof StaffInviteRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
@@ -583,6 +597,8 @@ export interface FileRoutesByTo {
   '/seller/coupons': typeof SellerCouponsRoute
   '/seller/messages': typeof SellerMessagesRoute
   '/seller/profile': typeof SellerProfileRoute
+  '/seller/staff': typeof SellerStaffRoute
+  '/staff-invite': typeof StaffInviteRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
@@ -660,6 +676,8 @@ export interface FileRoutesById {
   '/seller/messages': typeof SellerMessagesRoute
   '/seller/pos': typeof SellerPosRouteWithChildren
   '/seller/profile': typeof SellerProfileRoute
+  '/seller/staff': typeof SellerStaffRoute
+  '/staff-invite': typeof StaffInviteRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
@@ -738,6 +756,8 @@ export interface FileRouteTypes {
     | '/seller/messages'
     | '/seller/pos'
     | '/seller/profile'
+    | '/seller/staff'
+    | '/staff-invite'
     | '/seller/reviews'
     | '/seller/subscription'
     | '/seller/wallet'
@@ -810,6 +830,8 @@ export interface FileRouteTypes {
     | '/seller/coupons'
     | '/seller/messages'
     | '/seller/profile'
+    | '/seller/staff'
+    | '/staff-invite'
     | '/seller/reviews'
     | '/seller/subscription'
     | '/seller/wallet'
@@ -886,6 +908,8 @@ export interface FileRouteTypes {
     | '/seller/messages'
     | '/seller/pos'
     | '/seller/profile'
+    | '/seller/staff'
+    | '/staff-invite'
     | '/seller/reviews'
     | '/seller/subscription'
     | '/seller/wallet'
@@ -911,6 +935,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
+  StaffInviteRoute: typeof StaffInviteRoute
   AdminRoute: typeof AdminRouteWithChildren
   CartRoute: typeof CartRoute
   CategoriesRoute: typeof CategoriesRoute
@@ -1341,6 +1366,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerPosRouteImport
       parentRoute: typeof SellerRoute
     }
+    '/staff-invite': {
+      id: '/staff-invite'
+      path: '/staff-invite'
+      fullPath: '/staff-invite'
+      preLoaderRoute: typeof StaffInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/seller/staff': {
+      id: '/seller/staff'
+      path: '/staff'
+      fullPath: '/seller/staff'
+      preLoaderRoute: typeof SellerStaffRouteImport
+      parentRoute: typeof SellerRoute
+    }
     '/seller/profile': {
       id: '/seller/profile'
       path: '/profile'
@@ -1549,6 +1588,7 @@ interface SellerRouteChildren {
   SellerMessagesRoute: typeof SellerMessagesRoute
   SellerPosRoute: typeof SellerPosRouteWithChildren
   SellerProfileRoute: typeof SellerProfileRoute
+  SellerStaffRoute: typeof SellerStaffRoute
   SellerReviewsRoute: typeof SellerReviewsRoute
   SellerSubscriptionRoute: typeof SellerSubscriptionRoute
   SellerWalletRoute: typeof SellerWalletRoute
@@ -1567,6 +1607,7 @@ const SellerRouteChildren: SellerRouteChildren = {
   SellerMessagesRoute: SellerMessagesRoute,
   SellerPosRoute: SellerPosRouteWithChildren,
   SellerProfileRoute: SellerProfileRoute,
+  SellerStaffRoute: SellerStaffRoute,
   SellerReviewsRoute: SellerReviewsRoute,
   SellerSubscriptionRoute: SellerSubscriptionRoute,
   SellerWalletRoute: SellerWalletRoute,
@@ -1585,6 +1626,7 @@ const SellerRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
+  StaffInviteRoute: StaffInviteRoute,
   AdminRoute: AdminRouteWithChildren,
   CartRoute: CartRoute,
   CategoriesRoute: CategoriesRoute,
