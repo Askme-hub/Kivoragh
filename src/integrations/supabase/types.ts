@@ -1741,6 +1741,66 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_payment_intents: {
+        Row: {
+          reference: string
+          user_id: string
+          plan: Database["public"]["Enums"]["subscription_plan"]
+          amount: number
+          currency: string
+          provider: string
+          channel: string | null
+          payer: string | null
+          status: string
+          duration_days: number
+          verified_amount: number | null
+          verified_at: string | null
+          activated_at: string | null
+          period_end: string | null
+          review_reason: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          reference: string
+          user_id: string
+          plan: Database["public"]["Enums"]["subscription_plan"]
+          amount: number
+          currency?: string
+          provider: string
+          channel?: string | null
+          payer?: string | null
+          status?: string
+          duration_days?: number
+          verified_amount?: number | null
+          verified_at?: string | null
+          activated_at?: string | null
+          period_end?: string | null
+          review_reason?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          reference?: string
+          user_id?: string
+          plan?: Database["public"]["Enums"]["subscription_plan"]
+          amount?: number
+          currency?: string
+          provider?: string
+          channel?: string | null
+          payer?: string | null
+          status?: string
+          duration_days?: number
+          verified_amount?: number | null
+          verified_at?: string | null
+          activated_at?: string | null
+          period_end?: string | null
+          review_reason?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       subscription_payments: {
         Row: {
           amount: number
@@ -1970,6 +2030,21 @@ export type Database = {
           _admin_note?: string
         }
         Returns: boolean
+      }
+      create_subscription_payment_intent: {
+        Args: {
+          _user_id: string
+          _plan: Database["public"]["Enums"]["subscription_plan"]
+          _reference: string
+          _provider: string
+          _channel?: string
+          _payer?: string
+        }
+        Returns: number
+      }
+      finalize_verified_subscription_payment: {
+        Args: { _reference: string; _provider: string; _amount: number }
+        Returns: Json
       }
       finalize_verified_order_payment: {
         Args: {
