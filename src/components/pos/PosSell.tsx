@@ -37,6 +37,7 @@ type Product = {
 type Line = { product_id: string; name: string; price: number; qty: number };
 type Sale = {
   id: string;
+  cashier_name?: string | null;
   receipt_number: string;
   subtotal: number;
   discount: number;
@@ -54,9 +55,29 @@ const PAY_LABEL: Record<string, string> = {
   card: "Card",
 };
 
-export function PosSell() {
+export type StaffPosContext = { membership_id: string; seller_id: string; shop_name: string; logo_url: string | null; location: string | null; employee_name: string; role: string; can_discount: boolean };
+type StaffPendingSale = { requestId: string; items: { product_id: string; qty: number }[]; method: "cash" | "momo" | "card" };
+export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const sellerId = staff?.seller_id ?? user?.id;
+  const [salesPage,setSalesPage] = useState(0);
+  const pendingKey = staff && user ? "pos-staff-pending:" + user.id + ":" + staff.membership_id : null;
+  const [pendingSale,setPendingSale] = useState<StaffPendingSale|null>(null);
+  const pendingRef = useRef<StaffPendingSale|null>(null);
+  const [pendingReady,setPendingReady] = useState(!staff);
+  const [pendingError,setPendingError] = useState("");
+  const checkoutLock = useRef(false);
+  useEffect(()=>{
+    if (!staff || !pendingKey) return;
+    setPendingReady(false);setPendingError("");
+    try {
+      const raw=localStorage.getItem(pendingKey);
+      const value=raw?JSON.parse(raw):null;
+      if(value && (typeof value.requestId!=="string" || !Array.isArray(value.items) || !["cash","momo","card"].includes(value.method)))throw new Error("Invalid saved request");
+      pendingRef.current=value;setPendingSale(value);setPendingReady(true);
+    }catch{setPendingError("Cannot read the saved checkout request. Ask the store owner to reconcile recent sales before continuing.");}
+  },[pendingKey,staff?.membership_id]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [q, setQ] = useState("");
@@ -75,7 +96,7 @@ export function PosSell() {
   const [scanOpen, setScanOpen] = useState(false);
   const [held, setHeld] = useState<{ id: string; at: string; label: string; cart: Record<string, Line> }[]>([]);
   const [heldOpen, setHeldOpen] = useState(false);
-  const heldKey = user?.id ? "pos-held:" + user.id : null;
+  const heldKey = user?.id ? (staff ? "pos-held:" + user.id + ":" + staff.membership_id : "pos-held:" + user.id) : null;
   useEffect(() => {
     setHeld([]);
     if (!heldKey) return;
@@ -95,7 +116,7 @@ export function PosSell() {
 
   const { data: shop } = useQuery({
     queryKey: ["pos-shop", user?.id],
-    enabled: !!user,
+    enabled: !!user && !staff,
     queryFn: async () => {
       const { data } = await supabase
         .from("seller_profiles")
@@ -106,10 +127,24 @@ export function PosSell() {
     },
   });
 
-  const { data: products = [], isLoading } = useQuery({
-    queryKey: ["pos-products", user?.id],
+  const { data: products = [], isLoading, isError: productsError, refetch: refetchProducts } = useQuery({
+    queryKey: ["pos-products", user?.id, sellerId],
     enabled: !!user,
     queryFn: async () => {
+      if(staff){
+        const rows:Product[]=[];
+        let after:string|undefined;
+        for(let page=0;page<100;page++){
+          const {data,error}=await supabase.rpc("get_staff_pos_catalog",{_seller_id:staff.seller_id,_after:after});
+          if(error)throw error;
+          if(!Array.isArray(data))throw new Error("Invalid catalogue response");
+          const batch=data as unknown as Product[];
+          rows.push(...batch);
+          if(batch.length<200)return rows.sort((a,b)=>a.name.localeCompare(b.name));
+          after=batch[batch.length-1].id;
+        }
+        throw new Error("Catalogue is too large for this terminal. Contact support.");
+      }
       const { data, error } = await supabase
         .from("products")
         .select("id, name, price, stock, image_url, category, approval_status, barcode")
@@ -120,10 +155,16 @@ export function PosSell() {
     },
   });
 
-  const { data: sales = [] } = useQuery({
-    queryKey: ["pos-sales", user?.id],
+  const { data: sales = [], isError: salesError, isLoading: salesLoading } = useQuery({
+    queryKey: ["pos-sales", user?.id, sellerId, salesPage],
     enabled: !!user,
     queryFn: async () => {
+      if(staff){
+        const {data,error}=await supabase.rpc("get_my_staff_pos_sales",{_seller_id:staff.seller_id,_page:salesPage});
+        if(error)throw error;
+        if(!Array.isArray(data))throw new Error("Invalid sales response");
+        return data as unknown as Sale[];
+      }
       const { data, error } = await supabase
         .from("pos_sales")
         .select("*")
@@ -167,7 +208,7 @@ export function PosSell() {
   const lines = Object.values(cart);
   const itemCount = lines.reduce((a, l) => a + l.qty, 0);
   const subtotal = lines.reduce((a, l) => a + l.price * l.qty, 0);
-  const disc = Math.min(Math.max(Number(discount) || 0, 0), subtotal);
+  const disc = staff ? 0 : Math.min(Math.max(Number(discount) || 0, 0), subtotal);
   const total = subtotal - disc;
   const tendered = Number(cashTendered) || 0;
   const change = pay === "cash" && tendered > 0 ? Math.max(0, tendered - total) : 0;
@@ -296,6 +337,25 @@ export function PosSell() {
 
   const checkout = useMutation({
     mutationFn: async () => {
+      if (staff) {
+        if (!pendingReady || !pendingKey) throw new Error("Checkout recovery is unavailable");
+        let saved = pendingRef.current;
+        if (!saved) {
+          if (!lines.length) throw new Error("Cart is empty");
+          if (pay==="cash" && tendered<total) throw new Error("Enter the full cash amount received");
+          saved={requestId:crypto.randomUUID(),items:lines.map(l=>({product_id:l.product_id,qty:l.qty})),method:pay};
+          localStorage.setItem(pendingKey,JSON.stringify(saved));
+          pendingRef.current=saved;setPendingSale(saved);
+        }
+        const {data,error}=await supabase.rpc("record_staff_pos_sale",{
+          _seller_id:staff.seller_id,_request_id:saved.requestId,_items:saved.items,_payment_method:saved.method
+        });
+        if(error)throw error;
+        if(!data||typeof data!=="object"||Array.isArray(data)||typeof data.id!=="string")throw new Error("Sale confirmation unavailable");
+        localStorage.removeItem(pendingKey);
+        pendingRef.current=null;setPendingSale(null);
+        return data as unknown as Sale;
+      }
       if (!lines.length) throw new Error("Cart is empty");
       const { data: id, error } = await supabase.rpc("record_pos_sale", {
         _items: lines.map((l) => ({ product_id: l.product_id, qty: l.qty })),
@@ -318,15 +378,18 @@ export function PosSell() {
       clearCart();
       setCartOpen(false);
       setReceipt(sale);
+      setSalesPage(0);
       qc.invalidateQueries({ queryKey: ["pos-products"] });
       qc.invalidateQueries({ queryKey: ["pos-sales"] });
       qc.invalidateQueries({ queryKey: ["seller-products-summary"] });
     },
     onError: (e: Error) => toast.error(e.message),
+    onSettled: () => { checkoutLock.current=false; },
   });
+  const submitCheckout=()=>{if(checkoutLock.current)return;checkoutLock.current=true;checkout.mutate();};
 
   const receivePhoneCode = (code: string) => {
-    if (checkout.isPending || receipt || scanOpen || heldOpen) return {ok:false,message:"POS is busy. Finish the current action and scan again."};
+    if (checkout.isPending || pendingRef.current || receipt || scanOpen || heldOpen) return {ok:false,message:"POS is busy. Finish the current action and scan again."};
     if (isLoading) return {ok:false,message:"Products are still loading. Try again."};
     const product = findByCode(code);
     if (!product) { errorBuzz(); toast.error("Barcode not found: " + code); return {ok:false,message:"Barcode not found in this shop."}; }
@@ -435,13 +498,13 @@ export function PosSell() {
           ))}
         </div>
 
-        <input
+        {!staff && <input
           value={discount}
           onChange={(e) => setDiscount(e.target.value)}
           inputMode="decimal"
           placeholder="Discount (GH₵)"
           className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
-        />
+        />}
 
         {pay === "cash" && (
           <div className="space-y-1.5">
@@ -487,7 +550,7 @@ export function PosSell() {
           </div>
         )}
 
-        <div className="grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+        {!staff && <div className="grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2">
           <input
             value={custName}
             onChange={(e) => setCustName(e.target.value)}
@@ -501,7 +564,7 @@ export function PosSell() {
             placeholder="Phone"
             className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2.5 text-base"
           />
-        </div>
+        </div>}
 
         <div className="space-y-1 text-sm">
           <div className="flex justify-between">
@@ -522,8 +585,8 @@ export function PosSell() {
 
         <button
           type="button"
-          disabled={!lines.length || checkout.isPending}
-          onClick={() => checkout.mutate()}
+          disabled={!lines.length || checkout.isPending || (!!staff && (!pendingReady || productsError || (pay==="cash" && tendered<total)))}
+          onClick={submitCheckout}
           className="flex w-full items-center justify-center gap-2 btn-hot py-3.5 text-sm font-bold  disabled:opacity-50"
         >
           {checkout.isPending ? (
@@ -537,6 +600,8 @@ export function PosSell() {
     </div>
   );
 
+  const receiptShop = staff ? { shop_name:staff.shop_name, logo_url:staff.logo_url, location:staff.location, phone:null, whatsapp_number:null, slug:null } : shop ?? null;
+  if(staff && (!pendingReady || pendingSale)) return <section className="mx-auto max-w-xl space-y-3 p-4"><h2 className="text-lg font-bold">Checkout recovery</h2><p role="status" className="text-sm text-muted-foreground">{pendingError || (pendingSale ? "A previous checkout is awaiting confirmation. Retry the original request only; do not collect payment again." : "Checking for unfinished checkout…")}</p>{pendingSale && <><p className="break-all text-xs text-muted-foreground">Request: {pendingSale.requestId}</p><p className="text-sm">{pendingSale.items.length} product lines · {pendingSale.method}</p><button type="button" disabled={checkout.isPending} onClick={submitCheckout} className="min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">{checkout.isPending?"Verifying checkout…":"Retry original checkout"}</button><p className="text-xs text-muted-foreground">If the store denies this request, ask the owner to reconcile it before starting another sale.</p></>}</section>;
   return (
     <div className="w-full min-w-0 space-y-4 px-3 pb-[calc(100px+env(safe-area-inset-bottom))] pt-4 sm:px-5 xl:pb-6">
       {/* Header */}
@@ -544,7 +609,7 @@ export function PosSell() {
         <div>
           <h2 className="font-display text-lg font-bold tracking-tight">Ring up a sale</h2>
           <p className="text-sm text-muted-foreground">
-            No commission · stock updates instantly
+            {staff ? "Cashier mode · discounts disabled · record only payments received" : "No commission · stock updates instantly"}
           </p>
         </div>
         <div className="flex gap-2">
@@ -562,7 +627,7 @@ export function PosSell() {
             </button>
           )}
           <div className="rounded-2xl border border-border bg-card px-4 py-2 text-right">
-            <p className="text-[11px] text-muted-foreground">Today</p>
+            <p className="text-[11px] text-muted-foreground">{staff ? "Today on this page" : "Today"}</p>
             <p className="font-display text-lg font-bold text-primary">
               {formatGHC(todayTotal)}
             </p>
@@ -576,7 +641,7 @@ export function PosSell() {
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
         {/* Products */}
         <div className="min-w-0 space-y-3">
-          {user && <PhonePair userId={user.id} onCode={receivePhoneCode}/>}
+          {user && !staff && <PhonePair userId={user.id} onCode={receivePhoneCode}/>}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -641,7 +706,7 @@ export function PosSell() {
             </div>
           </div>
 
-          {isLoading ? (
+          {productsError ? <div role="alert" className="rounded-xl border p-4 text-sm">Product access unavailable. <button className="font-bold text-primary" onClick={()=>void refetchProducts()}>Retry</button></div> : isLoading ? (
             <div className="p-8 text-center text-sm text-muted-foreground">Loading products…</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
@@ -702,10 +767,10 @@ export function PosSell() {
       {/* Recent sales */}
       <section className="rounded-2xl border border-border bg-card p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-bold">Recent walk-in sales</h2>
+          <h2 className="font-bold">{staff ? "My sales" : "Recent walk-in sales"}</h2>
           <span className="text-xs text-muted-foreground">{sales.length} shown</span>
         </div>
-        {sales.length === 0 ? (
+        {salesError ? <p role="alert" className="text-sm text-destructive">Sales history unavailable.</p> : salesLoading ? <p className="text-sm text-muted-foreground">Loading sales…</p> : sales.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">No sales yet.</p>
         ) : (
           <div className="divide-y divide-border">
@@ -728,6 +793,7 @@ export function PosSell() {
             ))}
           </div>
         )}
+        {staff && <div className="mt-3 flex items-center justify-between gap-2 text-xs"><span>Page {salesPage+1}</span><button disabled={salesPage===0} onClick={()=>setSalesPage(p=>p-1)} className="min-h-11 rounded-lg border px-3 disabled:opacity-40">Previous</button><button disabled={sales.length<50} onClick={()=>setSalesPage(p=>p+1)} className="min-h-11 rounded-lg border px-3 disabled:opacity-40">Next</button></div>}
       </section>
 
       {/* Mobile sticky cart bar */}
@@ -809,7 +875,7 @@ export function PosSell() {
       )}
 
       {receipt && (
-        <ReceiptDialog sale={receipt} shop={shop ?? null} onClose={() => setReceipt(null)} />
+        <ReceiptDialog sale={receipt} shop={receiptShop} onClose={() => setReceipt(null)} />
       )}
     </div>
   );
@@ -862,7 +928,7 @@ function ReceiptDialog({
     </style></head><body>
       <h1>${esc(shop?.shop_name ?? "Kivora Seller")}</h1>
       <div class="c m">${esc(shop?.location ?? "")}${shop?.phone ? `<br>Tel: ${esc(shop.phone)}` : ""}</div>
-      <hr><div class="c"><b>OFFICIAL RECEIPT</b><br><span class="m">${sale.receipt_number} · ${esc(date)}</span></div>
+      <hr><div class="c"><b>OFFICIAL RECEIPT</b><br><span class="m">${esc(sale.receipt_number)} · ${esc(date)}</span></div>${sale.cashier_name ? `<div class="m">Cashier: ${esc(sale.cashier_name)}</div>` : ""}
       ${sale.customer_name || sale.customer_phone ? `<div class="m">Customer: ${esc(sale.customer_name ?? "")} ${esc(sale.customer_phone ?? "")}</div>` : ""}
       <hr><table>${rows}</table>
       <div class="t" style="margin-top:6px"><span>Subtotal</span><span>${formatGHC(Number(sale.subtotal))}</span></div>
@@ -903,6 +969,7 @@ function ReceiptDialog({
             <div className="text-xs text-muted-foreground">
               {sale.receipt_number} · {date}
             </div>
+            {sale.cashier_name && <p className="text-xs text-muted-foreground">Cashier: {sale.cashier_name}</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
