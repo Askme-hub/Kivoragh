@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCatalogueRealtime } from "./catalogue-realtime";
 import { supabase } from "@/integrations/supabase/client";
 import c0 from "@/assets/categories/automobile.jpg.asset.json";
 import c1 from "@/assets/categories/baby-products.jpg.asset.json";
@@ -58,21 +58,7 @@ async function fetchCategories(): Promise<Category[]> {
 
 /** Categories with live realtime updates (admin changes appear instantly). */
 export function useCategories() {
-  const qc = useQueryClient();
+  useCatalogueRealtime("categories");
 
-  useEffect(() => {
-    const channel = supabase
-      .channel(`categories-changes-${Math.random().toString(36).slice(2)}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "categories" },
-        () => qc.invalidateQueries({ queryKey: CATEGORIES_KEY })
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [qc]);
-
-  return useQuery({ queryKey: CATEGORIES_KEY, queryFn: fetchCategories });
+  return useQuery({ queryKey: CATEGORIES_KEY, staleTime: 5 * 60_000, queryFn: fetchCategories });
 }

@@ -160,10 +160,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-      <LiveStockSync />
       <Preloader />
       <RouteProgress />
+      <AuthProvider>
+      <LiveStockSync />
       <div className="min-h-screen flex flex-col bg-background">
         {!workspace && <MobileTopBar />}
         {!workspace && path !== "/checkout" && <TopNav />}

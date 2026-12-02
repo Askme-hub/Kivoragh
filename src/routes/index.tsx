@@ -1,13 +1,13 @@
 import { useSiteContent, telHref } from "@/lib/site-content";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, Grid2X2, PackageOpen, Phone, ShieldCheck, ShoppingBag, Truck, UtensilsCrossed, Zap } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductGridSkeleton } from "@/components/ProductCardSkeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { BannerSlider } from "@/components/BannerSlider";
-import { useProducts } from "@/lib/products";
-import { useCategories } from "@/lib/categories";
+import { useProductPreview, useProductsByIds } from "@/lib/products";
+import { useCategories, type Category } from "@/lib/categories";
 import { useBanners } from "@/lib/banners";
 import { useActiveFlashSale, flashPriceMap } from "@/lib/flash-sales";
 import type { Product } from "@/lib/store";
@@ -56,12 +56,13 @@ function Heading({ title, subtitle, category }: { title: string; subtitle?: stri
 
 function Home() {
   const site = useSiteContent();
-  const { data: products = [], isLoading } = useProducts();
+  const { data: products = [], isLoading, isError: productsError, refetch: retryProducts } = useProductPreview(undefined,12);
   const { data: categories = [] } = useCategories();
   const { data: activeBanners = [], isLoading: bannersLoading } = useBanners(true);
   const { data: flashSale } = useActiveFlashSale();
   const flashMap = flashPriceMap(flashSale);
-  const flashProducts: Product[] = flashSale ? products.filter(p => flashMap.has(p.id)).map(p => {
+  const { data: saleItems = [] } = useProductsByIds(Array.from(flashMap.keys()));
+  const flashProducts: Product[] = flashSale ? saleItems.filter(p => flashMap.has(p.id)).map(p => {
     const price = flashMap.get(p.id) ?? p.price;
     return { ...p, oldPrice: p.price, price, discount: p.price > 0 ? Math.round((p.price - price) / p.price * 100) : undefined };
   }) : [];
@@ -69,7 +70,7 @@ function Home() {
   return (
     <div className="marketplace-products mx-auto w-full max-w-[1440px] space-y-7 px-4 pb-10 pt-4 sm:space-y-9 sm:px-6 sm:pt-6">
       <section aria-label="Welcome to Kivora" className="overflow-hidden rounded-3xl">
-        {bannersLoading ? <div className="aspect-[16/10] animate-pulse rounded-3xl bg-muted sm:aspect-[5/2]"/> : activeBanners.length > 0 ? <div className="-mx-4 -mt-1"><BannerSlider/></div> : (
+        {bannersLoading ? <div className="aspect-[16/10] animate-pulse rounded-3xl bg-muted sm:aspect-[5/2]"/> : activeBanners.length > 0 ? <div className="-mx-4 -mt-1"><BannerSlider banners={activeBanners}/></div> : (
           <div className="relative isolate overflow-hidden rounded-3xl bg-[#24201e] px-6 py-7 text-white sm:px-10 sm:py-12">
             <div aria-hidden="true" className="absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-[#ff7a00]/25 sm:h-96 sm:w-96"/>
             <ShoppingBag aria-hidden="true" strokeWidth={1} className="absolute -right-4 bottom-3 -z-10 h-40 w-40 rotate-[-12deg] text-[#ff9a42]/40 sm:right-12 sm:h-56 sm:w-56"/>
@@ -122,23 +123,14 @@ function Home() {
 
       <section>
         <Heading title="Discover products" subtitle="Find something you love"/>
-        {isLoading ? <ProductGridSkeleton count={8}/> : products.length === 0 ? <EmptyState icon={PackageOpen} title="No products yet" description="Check back soon for new arrivals."/> : (
+        {isLoading ? <ProductGridSkeleton count={8}/> : productsError && products.length === 0 ? <div className="rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm font-semibold">Unable to load products.</p><button type="button" onClick={()=>retryProducts()} className="mt-2 min-h-11 font-semibold text-primary">Try again</button></div> : products.length === 0 ? <EmptyState icon={PackageOpen} title="No products yet" description="Check back soon for new arrivals."/> : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {products.slice(0, 12).map(p => <ProductCard key={p.id} product={p}/>)}
           </div>
         )}
       </section>
 
-      {categories.map(category => {
-        const items = products.filter(p => p.category === category.name);
-        if (!items.length) return null;
-        return <section key={category.id}>
-          <Heading title={category.name} category={category.name}/>
-          <div className="flex snap-x gap-3 overflow-x-auto pb-2 scrollbar-none">
-            {items.slice(0, 10).map(p => <div key={p.id} className="w-[158px] shrink-0 snap-start sm:w-[190px]"><ProductCard product={p}/></div>)}
-          </div>
-        </section>;
-      })}
+      {categories.map(category => <CategoryPreview key={category.id} category={category}/>)}
 
       <div className="grid gap-2 rounded-2xl border border-border bg-card p-3 sm:grid-cols-3 sm:p-4">
         <Link to="/shipping" className="flex min-h-11 items-center gap-3 rounded-xl p-2 hover:bg-muted"><Truck size={22} className="shrink-0 text-primary"/><span className="text-sm font-semibold">Delivery information</span></Link>
@@ -147,4 +139,24 @@ function Home() {
       </div>
     </div>
   );
+}
+
+/** Fetch each category preview as it approaches the viewport, never the whole catalogue at once. */
+function CategoryPreview({category}:{category:Category}) {
+  const ref=useRef<HTMLElement>(null);
+  const [enabled,setEnabled]=useState(false);
+  useEffect(()=>{
+    if(enabled)return;
+    if(!("IntersectionObserver" in window)){setEnabled(true);return;}
+    const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setEnabled(true);observer.disconnect();}},{rootMargin:"300px 0px"});
+    if(ref.current)observer.observe(ref.current);
+    return()=>observer.disconnect();
+  },[enabled]);
+  const {data:items,isPending,isError,refetch}=useProductPreview(category.name,10,enabled);
+  if(enabled && items?.length===0 && !isError)return null;
+  return <section ref={ref} className="min-w-0">
+    <Heading title={category.name} category={category.name}/>
+    {!enabled || isPending ? <div className="flex gap-3 overflow-hidden" aria-hidden="true">{[0,1,2].map(i=><div key={i} className="h-56 w-[158px] shrink-0 animate-pulse rounded-2xl bg-muted"/>)}</div> : isError && !items?.length ? <button type="button" onClick={()=>refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry loading {category.name}</button> :
+      <div className="flex snap-x gap-3 overflow-x-auto pb-2 scrollbar-none">{items?.map(p=><div key={p.id} className="w-[158px] shrink-0 snap-start sm:w-[190px]"><ProductCard product={p}/></div>)}</div>}
+  </section>;
 }

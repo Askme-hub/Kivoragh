@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useBanners } from "@/lib/banners";
+import { useBanners, type Banner } from "@/lib/banners";
 
-export function BannerSlider() {
-  const { data: banners = [], isLoading } = useBanners(true);
+export function BannerSlider({banners}: {banners?: Banner[]} = {}) {
+  return banners ? <BannerCarousel banners={banners}/> : <ConnectedBannerSlider/>;
+}
+function ConnectedBannerSlider(){
+  const {data:banners=[],isLoading}=useBanners(true);
+  return <BannerCarousel banners={banners} isLoading={isLoading}/>;
+}
+function BannerCarousel({banners,isLoading=false}:{banners:Banner[];isLoading?:boolean}){
   const [i, setI] = useState(0);
 
   const count = banners.length;
 
   useEffect(() => {
     if (count < 2) return;
-    const t = setInterval(() => setI((p) => (p + 1) % count), 5000);
+    const t = setInterval(() => {if(document.visibilityState==="visible")setI((p) => (p + 1) % count);}, 5000);
     return () => clearInterval(t);
   }, [count]);
 
@@ -37,14 +43,16 @@ export function BannerSlider() {
           className="flex transition-transform duration-500 ease-out"
           style={{ transform: `translateX(-${i * 100}%)` }}
         >
-          {banners.map((b) => {
+          {banners.map((b,idx) => {
             const content = (
               <div className="relative w-full shrink-0">
                 <img
                   src={b.image_url}
                   alt={b.title ?? "Promotional banner"}
                   className="aspect-[16/10] w-full object-cover sm:aspect-[5/2]"
-                  loading="lazy"
+                  loading={idx===0||idx===i?"eager":"lazy"}
+                  fetchPriority={idx===0?"high":"auto"}
+                  decoding="async"
                 />
                 {(b.title || b.subtitle || b.cta_label) && (
                   <div className="absolute inset-0 flex flex-col justify-center bg-gradient-to-r from-black/85 via-black/45 to-transparent p-5">

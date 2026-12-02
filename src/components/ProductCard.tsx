@@ -1,5 +1,6 @@
+import { memo, useCallback } from "react";
 import { Product, formatGHC, useShop } from "@/lib/store";
-import { Heart, Star, Minus, Plus, Flame, ShoppingCart, Truck, ArrowUpRight } from "lucide-react";
+import { Heart, Star, Minus, Plus, Flame, ShoppingCart, Truck, ArrowUpRight, ImageOff } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -16,7 +17,7 @@ function PriceTag({ value, className = "" }: { value: number; className?: string
   );
 }
 
-export function ProductCard({ product }: { product: Product }) {
+export const ProductCard = memo(function ProductCard({ product }: { product: Product }) {
   const addToCart = useShop((s) => s.addToCart);
   const updateQty = useShop((s) => s.updateQty);
   const toggleWishlist = useShop((s) => s.toggleWishlist);
@@ -26,8 +27,8 @@ export function ProductCard({ product }: { product: Product }) {
 
   const oldPrice = product.oldPrice ?? (product.discount ? product.price + (product.price * product.discount) / 100 : null);
   const discount = product.discount ?? (oldPrice && oldPrice > product.price ? Math.round(((oldPrice - product.price) / oldPrice) * 100) : 0);
-  const { data: ratings } = useProductRatingsMap();
-  const rating = ratings?.[product.id];
+  const selectRating = useCallback((ratings: Record<string,{avg:number;count:number}>) => ratings[product.id], [product.id]);
+  const { data: rating } = useProductRatingsMap(selectRating);
   const stock = product.stock ?? 0;
   const outOfStock = stock <= 0;
   const lowStock = !outOfStock && stock <= 5;
@@ -42,7 +43,7 @@ export function ProductCard({ product }: { product: Product }) {
     <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card text-card-foreground transition duration-200 hover:border-primary/40 hover:shadow-soft">
       <div className="relative p-1.5 sm:p-2">
         <Link to="/products/$id" params={{ id: product.id }} className="relative block aspect-square overflow-hidden rounded-xl bg-product-backdrop" aria-label={`View ${product.name}`}>
-          <img src={product.image} alt={product.name} loading="lazy" decoding="async" className={`h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-110 sm:p-4 ${outOfStock ? "opacity-40 grayscale" : ""}`} />
+          {product.image ? <img src={product.image} alt={product.name} width={320} height={320} loading="lazy" decoding="async" className={`h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-110 sm:p-4 ${outOfStock ? "opacity-40 grayscale" : ""}`} /> : <span className="grid h-full w-full place-items-center text-muted-foreground"><ImageOff size={26}/></span>}
           <span className="pointer-events-none absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-card/90 text-foreground opacity-0 shadow-sm transition group-hover:opacity-100" aria-hidden="true"><ArrowUpRight size={14} /></span>
         </Link>
 
@@ -81,4 +82,4 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
     </article>
   );
-}
+});

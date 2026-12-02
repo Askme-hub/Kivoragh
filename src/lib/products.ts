@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useShop, type Product } from "./store";
 
@@ -29,11 +29,13 @@ export const toProduct = (p: DbProduct): Product => ({
   description: p.description ?? undefined,
 });
 
+export const PRODUCT_FIELDS = "id,name,description,price,old_price,image_url,stock,discount,category,seller_id" as const;
+
 export function useProducts(category?: string) {
   return useQuery({
     queryKey: ["products", category ?? "all"],
     queryFn: async () => {
-      let q = supabase.from("products").select("*").eq("approval_status", "approved").order("created_at", { ascending: false });
+      let q = supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status", "approved").order("created_at", { ascending: false });
       if (category) q = q.eq("category", category);
       const { data, error } = await q;
       if (error) throw error;
@@ -42,44 +44,100 @@ export function useProducts(category?: string) {
   });
 }
 
-/**
- * Keeps product stock in sync in real time: listens to `products` table changes,
- * refreshes product queries and clamps cart quantities to what's still available.
- */
+export type CatalogueSort = "newest" | "price-low" | "price-high" | "name";
+
+export function useCataloguePages(category: string, sort: CatalogueSort, inStock: boolean) {
+  const size = 24;
+  return useInfiniteQuery({
+    queryKey: ["products", "catalogue-pages", category, sort, inStock],
+    initialPageParam: 0,
+    queryFn: async ({pageParam, signal}) => {
+      let q = supabase.from("products").select(PRODUCT_FIELDS, { count: "exact" }).eq("approval_status","approved");
+      if (category) q = q.eq("category",category);
+      if (inStock) q = q.gt("stock",0);
+      if (sort === "price-low" || sort === "price-high") q = q.order("price",{ascending:sort==="price-low"});
+      else if (sort === "name") q = q.order("name",{ascending:true});
+      else q = q.order("created_at",{ascending:false});
+      const {data,error,count} = await q.order("id",{ascending:true}).range(pageParam,pageParam+size-1).abortSignal(signal);
+      if (error) throw error;
+      return {items:(data??[]).map(p=>toProduct(p as DbProduct)), total:count, offset:pageParam};
+    },
+    getNextPageParam: last => last.items.length === size && (last.total == null || last.offset+size<last.total) ? last.offset+size : undefined,
+  });
+}
+
+/** Small, separately cached homepage sections; do not truncate the full catalogue query. */
+export function useProductPreview(category: string | undefined, limit: number, enabled = true) {
+  return useQuery({
+    queryKey: ["products","preview",category??"all",limit],
+    enabled,
+    queryFn: async ({signal}) => {
+      let q=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved");
+      if(category) q=q.eq("category",category);
+      const {data,error}=await q.order("created_at",{ascending:false}).order("id",{ascending:true}).limit(limit).abortSignal(signal);
+      if(error) throw error;
+      return (data??[]).map(p=>toProduct(p as DbProduct));
+    },
+  });
+}
+
+export function useProductsByIds(ids: string[]) {
+  const unique = [...new Set(ids)].sort();
+  return useQuery({
+    queryKey: ["products","by-ids",unique],
+    enabled: unique.length>0,
+    queryFn: async ({signal}) => {
+      const items: Product[]=[];
+      for(let i=0;i<unique.length;i+=100){
+        const {data,error}=await supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved").in("id",unique.slice(i,i+100)).abortSignal(signal);
+        if(error) throw error;
+        items.push(...(data??[]).map(p=>toProduct(p as DbProduct)));
+      }
+      return items;
+    },
+  });
+}
+
+/** Coalesce realtime bursts; keep cart stock refresh independent of catalogue queries. */
 export function useLiveStock() {
   const qc = useQueryClient();
-  const syncStock = useShop((s) => s.syncStock);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const refresh = async () => {
-      const ids = useShop.getState().cart.map((c) => c.product.id);
-      if (ids.length === 0) return;
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, stock")
-        .in("id", ids);
-      if (error || cancelled || !data) return;
-      const map: Record<string, number> = {};
-      for (const row of data as { id: string; stock: number }[]) map[row.id] = row.stock;
+  const syncStock = useShop(s=>s.syncStock);
+  useEffect(()=>{
+    let cancelled=false, timer: ReturnType<typeof setTimeout> | undefined;
+    let checkCart=false;
+    let revision=0;
+    const refreshCart=async()=>{
+      const current=++revision;
+      const ids=useShop.getState().cart.map(c=>c.product.id);
+      if(!ids.length)return;
+      const {data,error}=await supabase.from("products").select("id,stock").in("id",ids);
+      if(error||cancelled||current!==revision||!data)return;
+      const map: Record<string,number>={};
+      for(const row of data)map[row.id]=row.stock;
       syncStock(map);
     };
-
-    refresh();
-
-    const channel = supabase
-      .channel(`products-stock-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => {
-        qc.invalidateQueries({ queryKey: ["products"] });
-        qc.invalidateQueries({ queryKey: ["products-grouped"] });
-        refresh();
-      })
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
+    const schedule=(cartChanged:boolean)=>{
+      checkCart ||= cartChanged;
+      if(timer)return;
+      timer=setTimeout(()=>{
+        timer=undefined;
+        if(cancelled)return;
+        void qc.invalidateQueries({queryKey:["products"]});
+        void qc.invalidateQueries({queryKey:["products-grouped"]});
+        void qc.invalidateQueries({queryKey:["store-products"]});
+        void qc.invalidateQueries({queryKey:["pos-products"]});
+        if(checkCart){checkCart=false;void refreshCart();}
+      },350);
     };
-  }, [qc, syncStock]);
+    void refreshCart();
+    const channel=supabase.channel(`products-stock-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes",{event:"*",schema:"public",table:"products"},payload=>{
+        const id=(payload.new as {id?:string})?.id??(payload.old as {id?:string})?.id;
+        schedule(!id||useShop.getState().cart.some(c=>c.product.id===id));
+      }).subscribe(status=>{if(status==="SUBSCRIBED"&&!cancelled)schedule(true);});
+    const resume=()=>{if(document.visibilityState==="visible")schedule(true);};
+    document.addEventListener("visibilitychange",resume);
+    window.addEventListener("online",resume);
+    return()=>{cancelled=true;clearTimeout(timer);document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",resume);void supabase.removeChannel(channel);};
+  },[qc,syncStock]);
 }
