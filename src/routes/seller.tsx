@@ -41,13 +41,15 @@ export const Route = createFileRoute("/seller")({
 });
 
 function SellerLayout() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { data: isSeller, isLoading } = useIsSeller(user);
   const path = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, "") });
 
-  if (!user || isLoading) {
+  if (loading || (user && isLoading)) {
     return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   }
+
+  if (!user) return <Navigate to="/login" replace />;
 
   // Not an approved seller yet: only show the registration / application status screen.
   if (!isSeller) {

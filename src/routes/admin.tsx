@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
 import { Package, ShoppingBag, Mail, Store, ArrowDownToLine, LayoutGrid, Image as ImageIcon, Gauge, Wallet, TicketPercent, Zap , Crown, LifeBuoy, Truck, MessageSquareDot, Flag, Users, FileText, Gift } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { WorkspaceShell, type WorkspaceItem } from "@/components/WorkspaceShell";
 
 export const Route = createFileRoute("/admin")({
@@ -31,8 +32,11 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminLayout() {
+  const { user, loading } = useAuth();
+  const role = useIsAdmin(user);
   const { data: c } = useQuery({
-    queryKey: ["admin-nav-counts"],
+    queryKey: ["admin-nav-counts", user?.id],
+    enabled: !!user && role.data === true,
     refetchInterval: 60000,
     queryFn: async () => {
       const n = async (q: any) => { const result = await q; return result.error ? undefined : result.count ?? undefined; };
@@ -46,6 +50,10 @@ function AdminLayout() {
       return { products, sellers, payouts, issues, reports };
     },
   });
+  if (loading || (user && role.isPending)) return <div role="status" className="p-6 text-sm text-muted-foreground">Checking admin access…</div>;
+  if (!user) return <Navigate to="/login" replace/>;
+  if (role.isError) return <div className="p-6 text-sm">Could not verify admin access. <button type="button" onClick={()=>role.refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div>;
+  if (role.data !== true) return <Navigate to="/" replace/>;
   const tabs: WorkspaceItem[] = [
     { to: "/admin" as const, label: "Overview", icon: Gauge, exact: true, group: "Dashboard", quick: true },
     { to: "/admin/users" as const, label: "Users & Roles", icon: Users, group: "Dashboard" },
