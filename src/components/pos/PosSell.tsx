@@ -75,14 +75,16 @@ export function PosSell() {
   const [scanOpen, setScanOpen] = useState(false);
   const [held, setHeld] = useState<{ id: string; at: string; label: string; cart: Record<string, Line> }[]>([]);
   const [heldOpen, setHeldOpen] = useState(false);
+  const heldKey = user?.id ? "pos-held:" + user.id : null;
   useEffect(() => {
-    try {
-      setHeld(JSON.parse(localStorage.getItem("pos-held") || "[]"));
-    } catch {}
-  }, []);
+    setHeld([]);
+    if (!heldKey) return;
+    try { const saved = JSON.parse(localStorage.getItem(heldKey) || "[]"); if (Array.isArray(saved)) setHeld(saved); } catch {}
+  }, [heldKey]);
   const saveHeld = (h: typeof held) => {
-    setHeld(h);
-    localStorage.setItem("pos-held", JSON.stringify(h));
+    if (!heldKey) return;
+    try { localStorage.setItem(heldKey, JSON.stringify(h)); setHeld(h); return true; }
+    catch { toast.error("Unable to save held sales on this device"); return false; }
   };
   const scanBuffer = useRef("");
   const scanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -265,7 +267,7 @@ export function PosSell() {
   const holdSale = () => {
     if (!lines.length) return;
     const label = custName.trim() || `Customer ${held.length + 1}`;
-    saveHeld([...held, { id: String(Date.now()), at: new Date().toISOString(), label, cart }]);
+    if (!saveHeld([...held, { id: String(Date.now()), at: new Date().toISOString(), label, cart }])) return;
     clearCart();
     setCartOpen(false);
     toast.success(`Sale held for ${label}`);
@@ -277,10 +279,10 @@ export function PosSell() {
       toast.error("Finish or hold the current sale first");
       return;
     }
+    if (!saveHeld(held.filter((x) => x.id !== id))) return;
     cartRef.current = h.cart;
     setCart(h.cart);
     setCustName(h.label.startsWith("Customer ") ? "" : h.label);
-    saveHeld(held.filter((x) => x.id !== id));
     setHeldOpen(false);
   };
   const clearCart = () => {
