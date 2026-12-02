@@ -149,7 +149,9 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const workspace = useRouterState({ select: (state) => state.location.pathname.startsWith("/seller") || state.location.pathname.startsWith("/admin") });
+  const path = useRouterState({ select: state => state.location.pathname });
+  const workspace = path.startsWith("/seller") || path.startsWith("/admin");
+  const showFooter = !workspace && !["/login", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
 
   useEffect(() => {
     void registerServiceWorker();
@@ -163,10 +165,10 @@ function RootComponent() {
       <div className="min-h-screen flex flex-col bg-background">
         {!workspace && <MobileTopBar />}
         {!workspace && <TopNav />}
-        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : "flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 pb-24 md:pb-0"}>
+        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${showFooter ? "" : "pb-24 md:pb-0"}`}>
           <Outlet />
         </main>
-        {!workspace && <Footer />}
+        {showFooter && <Footer />}
         {!workspace && <MobileBottomNav />}
         {!workspace && <WhatsAppSupport />}
       </div>
