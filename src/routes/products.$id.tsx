@@ -145,13 +145,14 @@ function ProductDetails() {
 
   const wishlistButton = (
     <button
+      type="button"
       onClick={() => {
         toggleWishlist(product);
         toast.success(wished ? "Removed from wishlist" : "Added to wishlist");
       }}
       aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
       aria-pressed={wished}
-      className={`absolute right-3 top-3 rounded-full p-2.5 shadow-sm backdrop-blur transition ${
+      className={`absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full shadow-sm backdrop-blur transition ${
         wished
           ? "bg-primary text-primary-foreground"
           : "bg-background/90 text-foreground hover:bg-primary hover:text-primary-foreground"
@@ -254,11 +255,6 @@ function ProductDetails() {
                   <PackageCheck size={13} />
                   {data.stock > 0 ? `${data.stock} in stock` : "Out of stock"}
                 </span>
-                {product.discount ? (
-                  <span className="inline-flex items-center rounded-xl bg-flash px-2.5 py-1.5 text-xs font-bold text-flash-foreground">
-                    -{product.discount}%
-                  </span>
-                ) : null}
               </div>
 
               <div className="mt-5 border-y border-border py-4">
@@ -267,7 +263,7 @@ function ProductDetails() {
                   <span className="text-3xl font-bold tracking-tight text-foreground">{money(product.price)}</span>
                   {oldPrice && <span className="text-sm text-muted-foreground line-through">{money(oldPrice)}</span>}
                 </div>
-                {savings > 0 && <p className="mt-1 text-sm font-semibold text-success-ink">Save {money(savings)}{discount > 0 ? ` ( ${discount}% )` : ""}</p>}
+                {savings > 0 && <p className="mt-1 text-sm font-semibold text-success-ink">Save {money(savings)}{discount > 0 ? ` (${discount}%)` : ""}</p>}
               </div>
               {data.stock > 0 && data.stock <= 5 && <p className="mt-3 text-sm font-medium text-warning-ink">Only {data.stock} left in stock</p>}
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-muted-foreground">
