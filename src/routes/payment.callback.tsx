@@ -25,7 +25,7 @@ function PaymentCallback() {
   const router = useRouter();
   const verifyPaystack = useServerFn(verifyPaystackPayment);
   const verifyMoolre = useServerFn(checkMoolrePayment);
-  const [state, setState] = useState<"loading" | "paid" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "paid" | "failed" | "review">("loading");
   const [orderId, setOrderId] = useState<string | null>(order || null);
   const [message, setMessage] = useState("We're securely checking your payment. Please keep this page open.");
 
@@ -53,6 +53,12 @@ function PaymentCallback() {
               useShop.getState().clearCart();
               return;
             }
+            if (result.status === "review") {
+              setOrderId(order);
+              setMessage(result.reason ?? "Payment requires support review. Do not pay again.");
+              setState("review");
+              return;
+            }
             if (result.status === "failed") {
               setMessage(result.reason ?? "The payment was not completed. You can return to checkout and try another payment.");
               setState("failed");
@@ -64,7 +70,7 @@ function PaymentCallback() {
           if (!active) return;
           if (Date.now() - startedAt >= 180000) {
             setMessage("We haven't received a final confirmation yet. Your order has not been marked as paid. Please check your Mobile Money messages or contact Kivora support before trying again.");
-            setState("failed");
+            setState("review");
             return;
           }
           timer = setTimeout(poll, 4000);
@@ -81,16 +87,16 @@ function PaymentCallback() {
       try {
         const result = await verifyPaystack({ data: { reference: ref } });
         if (!active) return;
-        setState(result.status as "paid" | "failed");
+        setState(result.status);
         setOrderId(result.order_id ?? null);
         setMessage(result.status === "paid"
           ? "Your payment has been confirmed and your order is now being prepared."
-          : "We couldn't confirm this payment. You can return to checkout and try again.");
+          : result.status === "review" ? "Your payment needs further verification. Please check the order and contact Kivora support before paying again." : "The payment was not completed. Check your transaction history before trying again.");
         if (result.status === "paid") useShop.getState().clearCart();
       } catch {
         if (!active) return;
-        setMessage("We couldn't verify this payment right now. Please try again or contact Kivora support.");
-        setState("failed");
+        setMessage("We couldn't verify this payment right now. Please contact Kivora support before paying again.");
+        setState("review");
       }
     };
 
@@ -150,6 +156,21 @@ function PaymentCallback() {
               </>
             )}
 
+            {state === "review" && (
+              <>
+                <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-warning-soft text-warning-ink">
+                  <CircleHelp size={48} strokeWidth={1.8} />
+                </div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-warning-ink">Payment under review</p>
+                <h1 className="text-2xl font-extrabold tracking-tight">Check your payment status</h1>
+                <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{message}</p>
+                <p className="mt-4 text-sm font-semibold">Do not submit another payment until this is resolved.</p>
+                <div className="mt-7 space-y-3">
+                  {orderId && <button onClick={goToOrder} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground"><PackageCheck size={18} /> View my order</button>}
+                  <button onClick={() => router.navigate({ to: "/" })} className="h-11 w-full rounded-xl border border-border bg-background text-sm font-semibold">Back to Kivora</button>
+                </div>
+              </>
+            )}
             {state === "failed" && (
               <>
                 <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-destructive/10 text-destructive ring-8 ring-destructive/5">
