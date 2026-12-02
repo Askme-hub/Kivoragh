@@ -69,7 +69,8 @@ export const Route = createFileRoute("/api/public/moolre-webhook")({
             return new Response("Payment details mismatch", { status: 409 });
           }
           const { finalizePaidOrder } = await import("@/lib/paid-order.server");
-          await finalizePaidOrder(order.id, Number(order.total));
+          const outcome = await finalizePaidOrder(order.id, ref, Math.round(expectedAmount * 100) / 100);
+          if (outcome === "blocked") return new Response("Payment requires review", { status: 409 });
         } else if (s.txstatus === 2) {
           const { error: updateError } = await supabaseAdmin.from("orders")
             .update({ payment_status: "failed" })
