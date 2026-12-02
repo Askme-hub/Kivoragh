@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsSeller, useSellerProfile } from "@/hooks/use-seller";
 import { SellerVerification } from "@/components/SellerVerification";
-import { formatGHC } from "@/lib/store";
+const formatGHC = (value: number) => `GH₵ ${Number(value).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 import { getSellerOrders } from "@/lib/seller-orders.functions";
 import { getSellerAnalytics } from "@/lib/analytics.functions";
 import { Button } from "@/components/ui/button";
@@ -83,31 +83,32 @@ function SellerDashboard() {
 function Overview({ userId, shopName, slug }: { userId: string; shopName: string; slug: string | null }) {
   const [salesRange, setSalesRange] = useState<7 | 30>(7);
   const fetchOrders = useServerFn(getSellerOrders);
-  const { data: products } = useQuery({
+  const { data: products, isPending: productsLoading, isError: productsError } = useQuery({
     queryKey: ["seller-products-summary", userId],
     queryFn: async () => {
-      const { data } = await supabase.from("products").select("id, name, price, approval_status, stock").eq("seller_id", userId);
+      const { data, error } = await supabase.from("products").select("id, name, price, approval_status, stock").eq("seller_id", userId);
+      if (error) throw error;
       return data ?? [];
     },
   });
-  const { data: wallet } = useQuery({
+  const { data: wallet, isPending: walletLoading, isError: walletError } = useQuery({
     queryKey: ["seller-dashboard-wallet", userId],
     queryFn: async () => {
-      const { data } = await supabase.from("seller_wallets").select("balance, pending, total_earned").eq("user_id", userId).maybeSingle();
+      const { data, error } = await supabase.from("seller_wallets").select("balance, pending, total_earned").eq("user_id", userId).maybeSingle();
+      if (error) throw error;
       return data;
     },
   });
-  const { data: orders = [] } = useQuery({ queryKey: ["seller-dashboard-orders", userId], queryFn: () => fetchOrders() });
+  const { data: orders = [], isPending: ordersLoading, isError: ordersError } = useQuery({ queryKey: ["seller-dashboard-orders", userId], queryFn: () => fetchOrders() });
   const fetchAnalytics = useServerFn(getSellerAnalytics);
-  const { data: analytics } = useQuery({ queryKey: ["seller-analytics", userId], queryFn: () => fetchAnalytics() });
+  const { data: analytics, isPending: analyticsLoading, isError: analyticsError } = useQuery({ queryKey: ["seller-analytics", userId], queryFn: () => fetchAnalytics() });
 
   const approved = products?.filter((p) => p.approval_status === "approved").length ?? 0;
   const pendingProducts = products?.filter((p) => p.approval_status === "pending").length ?? 0;
   const lowStock = products?.filter((p) => p.approval_status === "approved" && (p.stock ?? 0) <= 3) ?? [];
-  const st = (o: any) => String(o.status).toLowerCase();
-  const toPack = orders.filter((o) => ["placed", "pending", "processing", "confirmed"].includes(st(o))).length;
-  const onTheWay = orders.filter((o) => ["shipped", "out_for_delivery", "in_transit"].includes(st(o))).length;
-  const delivered = orders.filter((o) => ["delivered", "completed"].includes(st(o))).length;
+  const toPack = orders.filter(o => o.status !== "cancelled" && (o.payment_status === "paid" || o.payment_method === "cod") && (o.food_order ? ["placed","accepted","preparing"].includes(o.food_order.status) : o.items.some(i => !["shipped","delivered","cancelled"].includes(i.fulfillment_status)))).length;
+  const onTheWay = orders.filter(o => o.status !== "cancelled" && (o.food_order ? ["out_for_delivery","ready_for_pickup"].includes(o.food_order.status) : o.items.some(i => i.fulfillment_status === "shipped"))).length;
+  const delivered = orders.filter(o => o.status !== "cancelled" && (o.food_order ? o.food_order.status === "completed" : o.items.length > 0 && o.items.every(i => i.fulfillment_status === "delivered"))).length;
   const recentOrders = orders.slice(0, 6);
   const salesPoints = (analytics?.daily ?? []).slice(-salesRange);
   const salesMax = Math.max(1, ...salesPoints.map((point) => point.revenue));
@@ -116,11 +117,12 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
+  const metric = (loading: boolean, error: boolean, value: string) => loading ? "Loading…" : error ? "Unavailable" : value;
   const kpis = [
-    { label: "Sales · 30 days", value: formatGHC(analytics?.totalRevenue ?? 0), icon: TrendingUp },
-    { label: "Orders · 30 days", value: String(analytics?.totalOrders ?? 0), icon: ShoppingBag },
-    { label: "Live products", value: String(approved), icon: Package },
-    { label: "Pending payout", value: formatGHC(Number(wallet?.pending ?? 0)), icon: Clock },
+    { label: "Sales · 30 days", value: metric(analyticsLoading, analyticsError, formatGHC(analytics?.totalRevenue ?? 0)), icon: TrendingUp },
+    { label: "Orders · 30 days", value: metric(analyticsLoading, analyticsError, String(analytics?.totalOrders ?? 0)), icon: ShoppingBag },
+    { label: "Live products", value: metric(productsLoading, productsError, String(approved)), icon: Package },
+    { label: "Pending payout", value: metric(walletLoading, walletError, formatGHC(Number(wallet?.pending ?? 0))), icon: Clock },
   ];
   const tools = [
     { to: "/seller/products/new" as const, label: "Add product", icon: Plus },
@@ -134,28 +136,28 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
     { to: "/seller/captions" as const, label: "AI captions", icon: Sparkles },
   ];
   const pipeline = [
-    { label: "To pack", value: toPack, tone: "bg-warning/15 text-warning-ink" },
-    { label: "On the way", value: onTheWay, tone: "bg-primary/10 text-primary" },
+    { label: "To prepare", value: toPack, tone: "bg-warning/15 text-warning-ink" },
+    { label: "Dispatched / ready", value: onTheWay, tone: "bg-primary/10 text-primary" },
     { label: "Delivered", value: delivered, tone: "bg-success/15 text-success" },
   ];
   const tasks = [
-    toPack > 0 && { to: "/seller/orders" as const, title: `${toPack} order${toPack === 1 ? "" : "s"} to pack`, hint: "Buyers are waiting — ship today", icon: ShoppingBag, warn: true },
+    toPack > 0 && { to: "/seller/orders" as const, title: `${toPack} order${toPack === 1 ? "" : "s"} to prepare`, hint: "Review your orders and prepare items", icon: ShoppingBag, warn: true },
     lowStock.length > 0 && { to: "/seller/products" as const, title: `${lowStock.length} item${lowStock.length === 1 ? "" : "s"} running low`, hint: lowStock.slice(0, 2).map((p) => p.name).join(", "), icon: AlertTriangle, warn: true },
     pendingProducts > 0 && { to: "/seller/products" as const, title: `${pendingProducts} product${pendingProducts === 1 ? "" : "s"} in review`, hint: "Admin is checking them", icon: Clock, warn: false },
-    approved === 0 && { to: "/seller/products/new" as const, title: "List your first product", hint: "Shops with 5+ products sell more", icon: Plus, warn: false },
+    !productsLoading && !productsError && approved === 0 && { to: "/seller/products/new" as const, title: "List your first product", hint: "Add a product to your shop", icon: Plus, warn: false },
   ].filter(Boolean) as { to: any; title: string; hint: string; icon: any; warn: boolean }[];
 
   return (
-    <div className="dashboard-canvas mx-auto max-w-7xl space-y-6 px-3 pb-10 pt-4 sm:px-5 md:space-y-7 md:pt-6 lg:px-8">
+    <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 pb-8 pt-4 sm:px-5 lg:px-6">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary via-primary to-primary/80 p-5 text-primary-foreground shadow-xl shadow-primary/10 md:p-7">
+      <section className="relative isolate min-w-0 overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-6">
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary-foreground/10" />
         <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-primary-foreground/10" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary-foreground/75">{greeting} · SELLER OVERVIEW</p>
-            <h1 className="mt-2 truncate font-display text-2xl font-extrabold tracking-tight md:text-4xl">{shopName}</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-primary-foreground/80">A clear view of your sales, orders and shop activity.</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/75">{greeting} · SELLER OVERVIEW</p>
+            <h1 className="mt-2 break-words font-display text-2xl font-bold tracking-tight md:text-4xl">{shopName}</h1>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/80">A clear view of your sales, orders and shop activity.</p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button asChild size="sm" variant="secondary">
                 <Link to="/seller/products/new"><Plus /> Add product</Link>
@@ -173,22 +175,22 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               <PushToggle />
             </div>
           </div>
-          <Link to="/seller/wallet" className="group shrink-0 rounded-2xl border border-primary-foreground/15 bg-primary-foreground/15 p-4 shadow-inner backdrop-blur transition hover:bg-primary-foreground/20 lg:min-w-64">
+          <Link to="/seller/wallet" className="group min-w-0 rounded-2xl border border-white/15 bg-white/10 p-4 transition hover:bg-white/15 lg:min-w-56">
             <p className="flex items-center gap-1.5 text-xs font-semibold opacity-85"><Wallet className="h-3.5 w-3.5" /> Available balance</p>
-            <p className="mt-1 font-display text-3xl font-extrabold tracking-tight">{formatGHC(Number(wallet?.balance ?? 0))}</p>
-            <p className="mt-1 flex items-center gap-1 text-xs font-bold">Withdraw to MoMo <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></p>
+            <p className="mt-1 font-display text-3xl font-extrabold tracking-tight">{metric(walletLoading,walletError,formatGHC(Number(wallet?.balance ?? 0)))}</p>
+            <p className="mt-1 flex items-center gap-1 text-xs font-bold">Manage payouts <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></p>
           </Link>
         </div>
       </section>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-4 sm:gap-3">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="group rounded-2xl border border-border bg-card p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+            <div key={k.label} className="group min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"><Icon className="h-5 w-5" /></span>
-              <p className="mt-3 truncate font-display text-xl font-extrabold tracking-tight md:text-2xl">{k.value}</p>
+              <p className="mt-3 break-words font-display text-lg font-bold tracking-tight sm:text-xl">{k.value}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">{k.label}</p>
             </div>
           );
@@ -214,16 +216,16 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
           <div className="grid grid-cols-2 gap-3 px-4 pt-4 sm:px-5">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Sales in this period</p>
-              <p className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">{formatGHC(selectedRevenue)}</p>
+              <p className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">{metric(analyticsLoading,analyticsError,formatGHC(selectedRevenue))}</p>
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Orders in this period</p>
-              <p className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">{selectedOrders}</p>
+              <p className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">{metric(analyticsLoading,analyticsError,String(selectedOrders))}</p>
             </div>
           </div>
           {salesPoints.length > 0 ? (
             <div className="px-3 pb-4 pt-5 sm:px-5">
-              <div className="flex h-36 items-end gap-1.5 sm:h-44 sm:gap-2">
+              <div className="flex h-36 min-w-0 items-end gap-1 sm:h-44 sm:gap-1.5">
                 {salesPoints.map((point) => {
                   const height = point.revenue > 0 ? Math.max(5, (point.revenue / salesMax) * 100) : 2;
                   return (
@@ -289,11 +291,11 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
       {/* Tools */}
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between px-1 pb-3"><h2 className="text-sm font-bold">Quick actions</h2><span className="text-[11px] font-medium text-muted-foreground">Manage your shop</span></div>
-        <div className="grid grid-cols-4 gap-1 sm:gap-2 lg:grid-cols-9">
+        <div className="grid min-w-0 grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2 2xl:grid-cols-9">
           {tools.map((t) => {
             const Icon = t.icon;
             return (
-              <Link key={t.to} to={t.to} className="group flex flex-col items-center gap-2 rounded-xl p-2.5 text-center transition hover:bg-muted/60 active:scale-95">
+              <Link key={t.to} to={t.to} className="group flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl p-2 text-center transition hover:bg-muted/60 active:scale-95">
                 <span className="grid h-11 w-11 place-items-center rounded-2xl border border-primary/10 bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground sm:h-12 sm:w-12"><Icon className="h-5 w-5" /></span>
                 <span className="text-[11px] font-semibold leading-tight sm:text-xs">{t.label}</span>
               </Link>
@@ -302,27 +304,27 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(250px,320px)] xl:items-start">
         {/* Orders */}
         <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2 className="text-sm font-bold">Orders</h2>
             <Link to="/seller/orders" className="text-xs font-semibold text-primary">See all</Link>
           </div>
-          <div className="grid grid-cols-3 gap-2 border-b border-border p-3">
+          <div className="grid min-w-0 grid-cols-3 gap-1.5 border-b border-border p-3">
             {pipeline.map((p) => (
-              <div key={p.label} className={`rounded-xl px-3 py-2.5 ${p.tone}`}>
-                <p className="font-display text-xl font-extrabold">{p.value}</p>
+              <div key={p.label} className={`min-w-0 rounded-xl px-2 py-2.5 ${p.tone}`}>
+                <p className="font-display text-xl font-extrabold">{metric(ordersLoading,ordersError,String(p.value))}</p>
                 <p className="text-[11px] font-semibold">{p.label}</p>
               </div>
             ))}
           </div>
           <div className="divide-y divide-border">
             {recentOrders.map((order) => (
-              <Link key={order.id} to="/seller/orders/$id" params={{ id: order.id }} className="flex items-center gap-3 px-4 py-3 transition hover:bg-muted/40">
+              <Link key={order.id} to="/seller/orders/$id" params={{ id: order.id }} className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-3 transition hover:bg-muted/40">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><ShoppingBag className="h-4.5 w-4.5" /></span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{order.items?.map((item: any) => item.name).join(", ") || "Order"}</p>
+                  <p className="line-clamp-2 break-words text-sm font-semibold">{order.items?.map((item: any) => item.name).join(", ") || "Order"}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">#{order.order_number} · {new Date(order.created_at).toLocaleDateString()}</p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -331,7 +333,8 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
                 </div>
               </Link>
             ))}
-            {recentOrders.length === 0 && (
+            {(ordersLoading || ordersError) && <p className="p-4 text-sm text-muted-foreground">{ordersLoading ? "Loading orders…" : "Unable to load orders."}</p>}
+            {!ordersLoading && !ordersError && recentOrders.length === 0 && (
               <div className="px-4 py-10 text-center">
                 <ShoppingBag className="mx-auto h-10 w-10 text-muted-foreground/50" />
                 <p className="mt-2 text-sm font-semibold">No orders yet</p>
@@ -344,7 +347,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
         {/* To-do */}
         <section className="space-y-3">
           <h2 className="px-1 text-sm font-bold">Needs your attention</h2>
-          {tasks.length === 0 ? (
+          {productsLoading || ordersLoading || productsError || ordersError ? <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Action summary {productsError || ordersError ? "unavailable" : "loading…"}</p> : tasks.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card p-5 text-center shadow-sm">
               <CheckCircle2 className="mx-auto h-9 w-9 text-success" />
               <p className="mt-2 text-sm font-bold">All caught up</p>
@@ -365,7 +368,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
           })}
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
             <p className="text-xs font-semibold text-muted-foreground">Total earned on Kivora</p>
-            <p className="mt-1 font-display text-2xl font-extrabold">{formatGHC(Number(wallet?.total_earned ?? 0))}</p>
+            <p className="mt-1 font-display text-2xl font-extrabold">{metric(walletLoading,walletError,formatGHC(Number(wallet?.total_earned ?? 0)))}</p>
           </div>
         </section>
       </div>
@@ -463,7 +466,7 @@ function ApplyForm({ userId, onApplied }: { userId: string; onApplied: () => voi
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-foreground text-primary"><Icon className="h-4.5 w-4.5" /></span>
                 <div className="min-w-0">
                   <p className="text-sm font-bold">{p.t}</p>
-                  <p className="text-xs leading-snug text-primary-foreground/80">{p.d}</p>
+                  <p className="text-xs leading-snug text-white/80">{p.d}</p>
                 </div>
               </li>
             );
