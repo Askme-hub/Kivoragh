@@ -6,9 +6,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
-import { formatGHC, useShop } from "@/lib/store";
+import { useShop } from "@/lib/store";
+import { toProduct, type DbProduct } from "@/lib/products";
+const formatGHC = (amount: number) => `GH₵ ${Number(amount).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 import {
   RefreshCw,
+  ArrowLeft,
   MapPin,
   CheckCircle2,
   Circle,
@@ -93,7 +96,6 @@ function StatusBadge({ status }: { status: string }) {
   const isSuccess = status === "delivered" || status === "completed";
   const isWarning = status === "pending_payment" || status === "pending_confirmation";
   const isDanger = status === "cancelled";
-  const isInfo = !isSuccess && !isWarning && !isDanger;
 
   const base = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold";
   const color = isSuccess
@@ -186,7 +188,7 @@ function OrderDetails() {
   const { id } = Route.useParams();
   const addToCart = useShop((s) => s.addToCart);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["order", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -201,7 +203,7 @@ function OrderDetails() {
     refetchOnWindowFocus: true,
   });
 
-  const { data: foodOrderDetails, isLoading: isFoodOrderDetailsLoading } = useQuery({
+  const { data: foodOrderDetails, isLoading: isFoodOrderDetailsLoading, isError: foodDetailsError } = useQuery({
     queryKey: ["food-order-details", id],
     enabled: Boolean(data),
     queryFn: async () => {
@@ -224,10 +226,10 @@ function OrderDetails() {
     queryFn: async () => {
       const { data: rows } = await supabase
         .from("products")
-        .select("id, stock, price")
+        .select("id, name, stock, price, old_price, image_url, seller_id, category, description, discount")
         .in("id", productIds)
         .eq("approval_status", "approved");
-      return Object.fromEntries((rows ?? []).map((r) => [r.id, { stock: r.stock, price: Number(r.price) }])) as Record<string, { stock: number; price: number }>;
+      return Object.fromEntries((rows ?? []).map(r => [r.id, toProduct(r as DbProduct)]));
     },
   });
 
@@ -245,17 +247,17 @@ function OrderDetails() {
     return (
       <div>
         <PageHeader title="Order Details" />
-        <p className="p-6 text-sm">Order not found.</p>
+        <div className="mx-auto max-w-lg p-6 text-center"><p className="text-sm font-semibold">{isError ? "Unable to load this order." : "Order not found."}</p><button type="button" onClick={() => refetch()} className="mt-3 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Try again</button><Link to="/orders" className="mt-3 block text-sm font-semibold text-primary">Back to orders</Link></div>
       </div>
     );
 
   const cancelled = data.status === "cancelled";
-  const displayStatus = data.status === "cancelled" ? "cancelled" : (foodOrderDetails?.status ?? data.status);
-  const activeStatusFlow = foodOrderDetails && data.status !== "cancelled"
+  const displayStatus = ["cancelled", "pending_payment"].includes(data.status) ? data.status : (foodOrderDetails?.status ?? data.status);
+  const activeStatusFlow = foodOrderDetails && !["cancelled", "pending_payment"].includes(data.status)
     ? foodOrderDetails.fulfillment_method === "pickup"
       ? ["placed", "accepted", "preparing", "ready_for_pickup", "completed"]
       : ["placed", "accepted", "preparing", "out_for_delivery", "completed"]
-    : STATUS_FLOW;
+    : STATUS_FLOW.filter(s => (s !== "pending_payment" || data.payment_method !== "cod" || data.status === "pending_payment") && (s !== "available_for_pickup" || data.delivery_type === "pickup"));
   const currentIdx = activeStatusFlow.indexOf(displayStatus);
   const history: { status: string; created_at: string }[] = (data.order_status_history ?? [])
     .slice()
@@ -278,41 +280,41 @@ function OrderDetails() {
   const subtotal = Number(data.total) - Number(data.shipping_fee ?? 0) + Number(data.discount ?? 0);
 
   return (
-    <div className="mx-auto max-w-4xl pb-8">
-      <PageHeader title="Order Details" />
+    <div className="mx-auto w-full min-w-0 max-w-4xl px-3 pb-8 pt-4 sm:px-6">
+      <div className="mb-4 flex items-center gap-3"><Link to="/orders" aria-label="Back to orders" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card"><ArrowLeft size={20}/></Link><div className="min-w-0 flex-1"><h1 className="font-display text-2xl font-bold">Order details</h1><p className="text-xs text-muted-foreground">Track your purchase</p></div><button type="button" aria-label="Refresh order" disabled={isFetching} onClick={() => refetch()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card"><RefreshCw size={17} className={isFetching ? "animate-spin" : ""}/></button></div>
 
       {/* Order header card */}
-      <div className="bg-marketplace-band text-marketplace-band-foreground">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card text-foreground">
         <div className="px-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
-              <p className="text-[10px] text-marketplace-band-foreground/65 uppercase">Order number</p>
-              <p className="font-display text-2xl font-extrabold">{data.order_number}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">Order number</p>
+              <p className="break-all font-display text-xl font-bold sm:text-2xl">{data.order_number}</p>
             </div>
             <StatusBadge status={displayStatus} />
           </div>
-          <p className="text-xs text-marketplace-band-foreground/65">
+          <p className="text-xs text-muted-foreground">
             Placed on {new Date(data.created_at).toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
           </p>
-          <p className="text-xs text-marketplace-band-foreground/65 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             {new Date(data.created_at).toLocaleTimeString("en-GB")}
           </p>
         </div>
 
         {/* Status description banner */}
         <div className={`px-4 py-3 text-sm ${cancelled ? "bg-destructive/5 text-destructive" : "bg-primary-soft/50 text-foreground"}`}>
-          {foodOrderDetails && data.status !== "cancelled" ? FOOD_STATUS_DESCRIPTIONS[foodOrderDetails.status] : STATUS_DESCRIPTIONS[data.status]}
+          {(displayStatus === foodOrderDetails?.status ? FOOD_STATUS_DESCRIPTIONS[displayStatus] : STATUS_DESCRIPTIONS[displayStatus]) ?? "Check the latest order updates below."}
         </div>
       </div>
 
-      {/* Status Timeline */}
-      <div className="mt-5 border-b border-border">
+      {/* Delivery progress */}
+      <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm">Status Timeline</span>
           <Link
             to="/orders/status/$id"
             params={{ id: data.id }}
-            className="text-xs text-primary font-semibold flex items-center gap-0.5"
+            className="inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-primary"
           >
             Full History <ChevronRight size={14} />
           </Link>
@@ -329,13 +331,13 @@ function OrderDetails() {
           ) : (
             <ol className="relative">
               {activeStatusFlow.map((s, i) => {
-                const reached = i <= currentIdx;
+                const reached = i === currentIdx || historyMap.has(s);
                 const isCurrent = i === currentIdx;
                 const at = historyMap.get(s);
                 const isLastStep = i === activeStatusFlow.length - 1;
 
                 return (
-                  <li key={s} className="flex gap-4 relative">
+                  <li key={s} aria-current={isCurrent ? "step" : undefined} className="relative flex min-w-0 gap-3">
                     {/* Timeline line + icon column */}
                     <div className="flex flex-col items-center shrink-0">
                       <div
@@ -347,7 +349,7 @@ function OrderDetails() {
                             : "border-border bg-card text-muted-foreground"
                         }`}
                       >
-                        {reached ? (
+                        {isCurrent ? (STATUS_ICONS[s] ?? <Clock size={16}/>) : reached ? (
                           <CheckCircle2 size={16} strokeWidth={2.5} />
                         ) : (
                           <Circle size={16} />
@@ -356,7 +358,7 @@ function OrderDetails() {
                       {!isLastStep && (
                         <div
                           className={`w-0.5 flex-1 mt-1 ${
-                            i < currentIdx ? "bg-success" : "bg-border"
+                            reached && i < currentIdx ? "bg-success" : "bg-border"
                           }`}
                           style={{ minHeight: 32 }}
                         />
@@ -364,13 +366,13 @@ function OrderDetails() {
                     </div>
 
                     {/* Step content */}
-                    <div className={`pb-5 ${isLastStep ? "" : ""}`}>
+                    <div className="min-w-0 pb-5">
                       <p
                         className={`text-sm font-bold ${
                           reached ? "text-foreground" : "text-muted-foreground"
                         }`}
                       >
-                        {STATUS_NAMES[s] ?? FOOD_STATUS_NAMES[s] ?? s.replaceAll("_", " ")}
+                        {(foodOrderDetails ? FOOD_STATUS_NAMES[s] : undefined) ?? STATUS_NAMES[s] ?? s.replaceAll("_", " ")}
                       </p>
                       {at && (
                         <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
@@ -399,7 +401,7 @@ function OrderDetails() {
       <OrderTracking orderId={data.id} userId={data.user_id} />
 
       {/* Delivery / Shipping Card */}
-      <div className="mt-5 border-b border-border">
+      <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
         <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
           <MapPin size={16} className="text-primary" />
           {data.delivery_type === "pickup" ? "Pickup Details" : "Shipping Details"}
@@ -427,7 +429,7 @@ function OrderDetails() {
           </div>
 
           {/* Address details */}
-          <div className="space-y-1 text-sm">
+          <div className="space-y-1 break-words text-sm">
             <p className="font-semibold text-foreground">{data.delivery_name}</p>
             <p className="text-muted-foreground">{data.delivery_phone}</p>
             {data.delivery_type === "pickup" && data.pickup_station && (
@@ -450,31 +452,31 @@ function OrderDetails() {
       </div>
 
       {foodOrderDetails && (
-        <div className="mt-5 border-b border-border">
+        <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
           <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
             <Clock size={16} className="text-primary" /> Food Order Details
           </div>
           <div className="px-4 py-4 space-y-2 text-sm">
-            <div className="flex justify-between gap-3"><span className="text-muted-foreground">Preparation</span><span className="font-semibold">{foodOrderDetails.preparation_minutes} minutes</span></div>
-            <div className="flex justify-between gap-3"><span className="text-muted-foreground">Order timing</span><span className="font-semibold text-right">{foodOrderDetails.requested_for ? new Date(foodOrderDetails.requested_for).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" }) : "As soon as possible"}</span></div>
-            <div className="flex justify-between gap-3"><span className="text-muted-foreground">Food order status</span><span className="font-semibold capitalize">{String(foodOrderDetails.status).replaceAll("_", " ")}</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Preparation</span><span className="font-semibold">{foodOrderDetails.preparation_minutes} minutes</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Order timing</span><span className="font-semibold text-right">{foodOrderDetails.requested_for ? new Date(foodOrderDetails.requested_for).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" }) : "As soon as possible"}</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Food order status</span><span className="font-semibold capitalize">{String(foodOrderDetails.status).replaceAll("_", " ")}</span></div>
             <p className="text-xs text-muted-foreground">The food seller will prepare your order for the selected time and fulfil it using your chosen pickup or delivery method.</p>
           </div>
         </div>
       )}
 
       {/* Payment summary */}
-      <div className="mt-5 border-b border-border">
+      <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
         <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
           <CreditCard size={16} className="text-primary" />
           Payment Summary
         </div>
         <div className="px-4 py-4 space-y-2 text-sm">
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-muted-foreground">Subtotal ({data.item_count} items)</span>
             <span>{formatGHC(subtotal)}</span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-muted-foreground">Shipping Fee</span>
             <span className={Number(data.shipping_fee ?? 0) === 0 ? "text-success font-semibold" : ""}>
               {Number(data.shipping_fee ?? 0) === 0 ? "FREE" : formatGHC(Number(data.shipping_fee))}
@@ -510,14 +512,14 @@ function OrderDetails() {
       </div>
 
       {/* Order items */}
-      <div className="mt-2">
-        <div className="px-4 py-3 bg-muted font-bold text-sm flex items-center gap-2">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-bold">
           <Package size={16} />
           Items in this Order ({data.item_count})
         </div>
 
         {data.order_items?.map((it: any) => (
-          <div key={it.id} className="bg-card border-b border-border">
+          <div key={it.id} className="border-b border-border bg-card last:border-b-0">
             <div className="p-3 flex gap-3">
               <div className="w-20 h-20 bg-muted rounded-lg shrink-0 overflow-hidden">
                 {it.image_url ? (
@@ -534,7 +536,7 @@ function OrderDetails() {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium line-clamp-2">{it.name}</p>
+                <p className="line-clamp-2 break-words text-sm font-medium">{it.name}</p>
                 <p className="text-xs text-muted-foreground mt-1">Qty: {it.qty}</p>
                 <p className="font-bold mt-1 text-sm">
                   {formatGHC(Number(it.price))}
@@ -548,23 +550,17 @@ function OrderDetails() {
             </div>
             {(() => {
               const live = it.product_id ? stockMap?.[it.product_id] : undefined;
-              const unavailable = !it.product_id || !live || live.stock <= 0;
+              const unavailable = !it.product_id || !live || (live.stock ?? 0) <= 0;
               return (
                 <Button variant="ghost"
                   disabled={unavailable}
                   onClick={() => {
-                    if (!live || live.stock <= 0) return toast.error("Sorry, this item is out of stock.");
-                    const ok = addToCart({
-                      id: it.product_id,
-                      name: it.name,
-                      price: Number(live.price),
-                      image: it.image_url ?? "",
-                      stock: live.stock,
-                    } as any);
+                    if (!live || (live.stock ?? 0) <= 0) return toast.error("Sorry, this item is out of stock.");
+                    const ok = addToCart(live);
                     if (ok === false) toast.error(`Only ${live.stock} left — you already have the maximum in your cart.`);
                     else toast.success("Added to cart");
                   }}
-                  className="m-3 mt-0 w-[calc(100%-1.5rem)] rounded-lg bg-primary-soft text-primary font-bold py-3 flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
+                  className="m-3 mt-0 w-[calc(100%-1.5rem)] min-h-11 rounded-xl bg-primary-soft text-primary font-bold py-3 flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
                 >
                   <RefreshCw size={16} /> {unavailable ? "Out of stock" : "Buy Again"}
                 </Button>
@@ -574,14 +570,14 @@ function OrderDetails() {
         ))}
       </div>
 
-      {!isFoodOrderDetailsLoading && <CancelBlock order={data} foodStatus={foodOrderDetails?.status ?? null} />}
+      {!isFoodOrderDetailsLoading && !foodDetailsError && <CancelBlock order={data} foodStatus={foodOrderDetails?.status ?? null} />}
 
       {/* Need help */}
       <div className="px-4 py-4 mt-2 text-center">
         <p className="text-xs text-muted-foreground">Need help with this order?</p>
         <Link
-          to="/account"
-          className="text-xs text-primary font-semibold mt-1 inline-block"
+          to="/help"
+          className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-primary"
         >
           Contact Support
         </Link>
