@@ -23,12 +23,13 @@ function AdminWithdrawals() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("pending");
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const { data: requests, isLoading } = useQuery({
+  const { data: requests, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-withdrawals"],
     queryFn: () => fetchAll(),
   });
 
   const act = async (id: string, status: "approved" | "rejected" | "paid") => {
+    if (busyId) return;
     if (status === "paid" && !confirm("Have you successfully sent the money to the seller's saved payout account? Only mark this request as paid after the transfer is complete.")) return;
     if (status === "rejected" && !confirm("Reject this withdrawal request and return the reserved funds to the seller?")) return;
     setBusyId(id);
@@ -44,6 +45,7 @@ function AdminWithdrawals() {
   };
 
   const checkMoolre = async (id: string) => {
+    if (busyId) return;
     setBusyId(id);
     try {
       const result = await refreshPayout({ data: { id } });
@@ -57,6 +59,7 @@ function AdminWithdrawals() {
   };
 
   const cancelMoolre = async (id: string) => {
+    if (busyId) return;
     if (!confirm("Cancel this payout and return the reserved money to the seller? This is allowed only when no transfer was submitted to Moolre.")) return;
     setBusyId(id);
     try {
@@ -73,7 +76,7 @@ function AdminWithdrawals() {
   const shown = (requests ?? []).filter((r) => filter === "all" || r.status === filter);
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="font-bold text-lg flex items-center gap-2"><ArrowDownToLine size={20} /> Withdrawal Requests</h1><p className="mt-1 text-xs text-muted-foreground">Review requests and record manual payouts after payment is confirmed.</p></div>
 
@@ -95,13 +98,15 @@ function AdminWithdrawals() {
 
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : isError ? (
+        <div role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Unable to verify withdrawal records. <button type="button" onClick={() => refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div>
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">No {filter === "all" ? "" : filter} requests.</p>
       ) : (
         <div className="space-y-3">
           {shown.map((r) => (
             <div key={r.id} className="bg-card border border-border rounded-xl p-4">
-              <div className="flex items-start justify-between">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-bold text-lg">{formatGHC(Number(r.amount))}</p>
                   <p className="text-sm font-medium">{r.shop_name}</p>
@@ -111,22 +116,22 @@ function AdminWithdrawals() {
                 </div>
                 <StatusBadge status={r.status} />
               </div>
-              <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
+              <div className="mt-2 space-y-1 break-words text-xs text-muted-foreground">
                 <p>Account: {r.account_details ?? "—"}</p>
                 {r.shop_phone && <p>Phone: {r.shop_phone}</p>}
                 {r.admin_note && <p>Note: {r.admin_note}</p>}
               </div>
-              {r.payout_status && r.payout_status !== "not_started" ? (
+              {(r.payout_status !== "not_started" || r.moolre_attempt_exists) ? (
                 <div className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  Moolre payout: <span className="font-semibold capitalize">{String(r.payout_status).replaceAll("_", " ")}</span>
-                  <p className="mt-1">Manual paid/reject actions are locked while Moolre is involved. Only a confirmed Moolre status can complete or refund this payout.</p>
+                  Provider reconciliation: <span className="font-semibold capitalize">{String(r.payout_status).replaceAll("_", " ")}</span>
+                  <p className="mt-1">Manual actions are locked for provider-linked or unclassified requests. Finalized historical records must not be paid or refunded again.</p>
                   {r.payout_last_error && <p className="mt-1 text-destructive">{r.payout_last_error}</p>}
-                  {(["queued", "validating", "processing", "needs_review"].includes(r.payout_status) && (r.payout_status !== "needs_review" || r.moolre_attempt_exists)) && (
+                  {(["pending", "approved"].includes(r.status) && r.moolre_attempt_exists && ["queued", "validating", "processing", "needs_review"].includes(r.payout_status)) && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button
                         onClick={() => checkMoolre(r.id)}
-                        disabled={busyId === r.id}
-                        className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                        disabled={busyId !== null || isError}
+                        className="min-h-11 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60"
                       >
                         {busyId === r.id ? "Checking…" : "Check Moolre status"}
                       </button>
@@ -134,7 +139,7 @@ function AdminWithdrawals() {
                         <button
                           onClick={() => cancelMoolre(r.id)}
                           disabled={busyId === r.id}
-                          className="rounded-md bg-destructive px-3 py-1.5 text-xs font-semibold text-destructive-foreground disabled:opacity-60"
+                          className="min-h-11 rounded-xl bg-destructive px-3 py-2 text-xs font-semibold text-destructive-foreground disabled:opacity-60"
                         >
                           Cancel & return funds
                         </button>
@@ -148,22 +153,22 @@ function AdminWithdrawals() {
                     <button
                       onClick={() => act(r.id, "approved")}
                       disabled={busyId === r.id}
-                      className="px-3 py-1.5 rounded-md bg-info text-info-foreground text-xs font-semibold disabled:opacity-60"
+                      className="min-h-11 px-3 py-2 rounded-xl bg-info text-info-foreground text-xs font-semibold disabled:opacity-60"
                     >
                       Approve
                     </button>
                   )}
-                  <button
+                  {r.status === "approved" && <button
                     onClick={() => act(r.id, "paid")}
                     disabled={busyId === r.id}
-                    className="px-3 py-1.5 rounded-md bg-success text-success-foreground text-xs font-semibold disabled:opacity-60"
+                    className="min-h-11 px-3 py-2 rounded-xl bg-success text-success-foreground text-xs font-semibold disabled:opacity-60"
                   >
                     Mark Paid
-                  </button>
+                  </button>}
                   <button
                     onClick={() => act(r.id, "rejected")}
                     disabled={busyId === r.id}
-                    className="px-3 py-1.5 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold disabled:opacity-60"
+                    className="min-h-11 px-3 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs font-semibold disabled:opacity-60"
                   >
                     Reject
                   </button>
