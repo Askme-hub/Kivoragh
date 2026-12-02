@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import {
   MapPin,
   Phone,
@@ -12,10 +12,11 @@ import {
   QrCode,
   CalendarDays,
   Truck,
-  MessageCircle,
+  ArrowLeft,
+  Clock3,
+  X,
   ArrowUpDown,
   BadgeCheck,
-  Share2,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -101,15 +102,33 @@ function StoreMissing({ message }: { message: string }) {
 function StorePage() {
   const store = Route.useLoaderData();
   const { slug } = Route.useParams();
-  const { data: products, isLoading } = useStoreProducts(store?.user_id);
+  const router = useRouter();
+  const { data: products, isLoading, isError, refetch } = useStoreProducts(store?.user_id);
   const { data: rating } = useSellerRating(store?.user_id);
   const { data: reviews } = useSellerReviews(store?.user_id);
 
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
+  const [limit, setLimit] = useState(24);
+  const [inStock, setInStock] = useState(false);
   const [tab, setTab] = useState<"products" | "reviews" | "about">("products");
 
+  useEffect(() => { setQ(""); setCat(null); setSort("newest"); setInStock(false); setTab("products"); setLimit(24); }, [slug]);
+  useEffect(() => { setLimit(24); }, [q, cat, sort, inStock]);
+
+  const { data: foodSellers } = useQuery({
+    queryKey: ["public-food-sellers"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("public_food_sellers");
+      if (error) throw error;
+      return (data ?? []) as { user_id: string; is_open_now: boolean; accepting_orders: boolean; default_preparation_minutes: number; scheduled_orders_enabled: boolean; opens_at: string | null; closes_at: string | null }[];
+    },
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    enabled: !!store?.user_id,
+  });
+  const food = foodSellers?.find(s => s.user_id === store?.user_id);
   const { data: vouchers } = useQuery({
     queryKey: ["public-vouchers"],
     queryFn: async () => (await supabase.rpc("public_vouchers")).data ?? [],
@@ -130,6 +149,7 @@ function StorePage() {
     const term = q.trim().toLowerCase();
     let list = (products ?? []).filter(
       (p) =>
+        (!inStock || (p.stock ?? 0) > 0) &&
         (!cat || p.category === cat) &&
         (!term ||
           p.name.toLowerCase().includes(term) ||
@@ -150,7 +170,7 @@ function StorePage() {
         break;
     }
     return list;
-  }, [products, q, cat, sort]);
+  }, [products, q, cat, sort, inStock]);
 
   if (!store) {
     return (
@@ -171,237 +191,67 @@ function StorePage() {
     year: "numeric",
   });
   const isVerified =
-    store.verification_status === "verified" || store.status === "approved";
+    store.verification_status === "verified";
 
   return (
-    <div className="min-h-screen bg-background pb-24 md:pb-12">
-      {/* HERO / COVER */}
-      <div className="relative h-40 w-full overflow-hidden sm:h-56 md:h-64">
-        {store.banner_url ? (
-          <img
-            src={store.banner_url}
-            alt={`${store.shop_name} cover`}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="relative h-full w-full overflow-hidden gradient-primary">
-            <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-primary-foreground/10" />
-            <div className="absolute -bottom-20 right-1/3 h-44 w-44 rounded-full bg-primary-foreground/10" />
-            <div className="absolute right-4 top-4 max-w-[70%] text-right text-primary-foreground sm:right-8 sm:top-8">
-              <p className="truncate font-display text-2xl font-extrabold sm:text-4xl">{store.shop_name}</p>
-              <p className="mt-1 truncate text-xs font-semibold opacity-90 sm:text-sm">
-                {[store.business_category, store.location].filter(Boolean).join(" • ") || "Shop now on Kivora"}
-              </p>
-            </div>
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-background/20 to-transparent" />
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-3 pb-8 pt-3 sm:px-6 sm:pt-5">
+      <div className="mb-3 flex items-center gap-3">
+        <button type="button" aria-label="Go back" onClick={() => { if (router.history.canGoBack()) router.history.back(); else void router.navigate({ to: "/" }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={20}/></button>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">Seller storefront</span>
       </div>
-
-      <div className="relative mx-auto max-w-6xl px-3 sm:px-4">
-        {/* STORE IDENTITY CARD */}
-        <div className="-mt-14 rounded-3xl border border-border/60 bg-card p-4 shadow-soft sm:-mt-16 sm:p-5 md:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
-            <div className="mx-auto h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-card bg-muted shadow-md sm:mx-0 sm:h-24 sm:w-24">
-              {store.logo_url ? (
-                <img
-                  src={store.logo_url}
-                  alt={store.shop_name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-primary">
-                  <Store size={32} />
-                </div>
-              )}
+      <div className="relative min-w-0 overflow-hidden rounded-3xl border border-border bg-card">
+        <div className="relative aspect-[2.5/1] max-h-64 min-h-28 overflow-hidden bg-[#26231f]">
+          {store.banner_url ? <img src={store.banner_url} alt="" className="h-full w-full object-cover" decoding="async"/> : <div className="flex h-full w-full items-center justify-center text-[#ff9a42]"><Store size={56} strokeWidth={1.4}/></div>}
+        </div>
+        <div className="px-3 pb-4 sm:px-6 sm:pb-6">
+          <div className="relative -mt-7 flex min-w-0 items-end gap-3 sm:-mt-10">
+            <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-4 border-card bg-muted text-primary sm:h-24 sm:w-24">
+              {store.logo_url ? <img src={store.logo_url} alt="" className="h-full w-full object-cover"/> : <Store size={29}/>}
             </div>
-
-            <div className="min-w-0 flex-1 text-center sm:text-left">
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
-                  {store.shop_name}
-                </h1>
-                {isVerified && <VerifiedBadge explainable />}
-              </div>
-
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground sm:justify-start">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-success">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                  Open
-                </span>
-                {store.business_category && (
-                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide">
-                    {store.business_category}
-                  </span>
-                )}
-                {store.location && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin size={13} className="text-primary" />
-                    {store.location}
-                  </span>
-                )}
-                {rating ? (
-                  <span className="inline-flex items-center gap-1">
-                    <StarRating value={rating.avg} size={12} />
-                    <span className="font-semibold text-foreground">{rating.avg}</span>
-                    <span>· {rating.count} review{rating.count === 1 ? "" : "s"}</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1">
-                    <Star size={13} className="text-muted-foreground" />
-                    New seller
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1">
-                  <PackageOpen size={13} />
-                  {count} product{count === 1 ? "" : "s"}
-                </span>
-              </div>
-
-              {store.bio && (
-                <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted-foreground sm:line-clamp-2">
-                  {store.bio}
-                </p>
-              )}
-
-              <div className="mt-4 hidden flex-wrap gap-2 sm:flex">
-                <MessageSellerButton
-                  sellerId={store.user_id}
-                  className="inline-flex items-center gap-2 rounded-full gradient-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-sm"
-                  label="Message seller"
-                />
-                {waNumber && (
-                  <a
-                    href={`https://wa.me/${waNumber}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2.5 text-sm font-bold text-foreground hover:bg-muted"
-                  >
-                    <Phone size={16} />
-                    WhatsApp
-                  </a>
-                )}
-                <ShareStore shopName={store.shop_name} url={url} />
-                <Dialog>
-                  <DialogTrigger className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2.5 text-sm font-bold text-foreground hover:bg-muted">
-                    <QrCode size={16} />
-                    Shop card
-                  </DialogTrigger>
-                  <DialogContent className="max-h-[90vh] overflow-y-auto">
-                    <DialogTitle>{store.shop_name} shop card</DialogTitle>
-                    <ShopCardStudio
-                      shop={{
-                        shop_name: store.shop_name,
-                        slug: store.slug,
-                        logo_url: store.logo_url,
-                        location: store.location,
-                        whatsapp_number: store.whatsapp_number,
-                        business_category: store.business_category,
-                        verified: isVerified,
-                      }}
-                    />
-                  </DialogContent>
-                </Dialog>
-              </div>
+            <div className="min-w-0 flex-1 pt-8">
+              <h1 className="break-words text-xl font-bold leading-tight tracking-tight sm:text-3xl">{store.shop_name}</h1>
+              {isVerified && <div className="mt-1"><VerifiedBadge explainable/></div>}
             </div>
           </div>
-
-          {/* Mobile actions — clean stacked buttons */}
-          <div className="mt-4 space-y-2 sm:hidden">
-            <div className="grid grid-cols-2 gap-2">
-              <MessageSellerButton
-                sellerId={store.user_id}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl gradient-primary py-3 text-sm font-bold text-primary-foreground shadow-sm disabled:opacity-50"
-                label="Message"
-              />
-              {waNumber ? (
-                <a
-                  href={`https://wa.me/${waNumber}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-background py-3 text-sm font-bold text-foreground"
-                >
-                  <Phone size={16} />
-                  WhatsApp
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-muted py-3 text-sm font-bold text-muted-foreground opacity-60"
-                >
-                  <Phone size={16} />
-                  WhatsApp
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  const message = `🛍️ Check out ${store.shop_name} on Kivora Ghana.\n${url}`;
-                  if (typeof navigator !== "undefined" && navigator.share) {
-                    try {
-                      await navigator.share({
-                        title: `${store.shop_name} — Kivora Ghana`,
-                        text: message,
-                        url,
-                      });
-                      return;
-                    } catch {
-                      /* cancelled */
-                    }
-                  }
-                  try {
-                    await navigator.clipboard.writeText(url);
-                    toast.success("Store link copied");
-                  } catch {
-                    toast.error("Could not share");
-                  }
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card py-2.5 text-xs font-bold text-foreground"
-              >
-                <Share2 size={15} />
-                Share store
-              </button>
-              <Dialog>
-                <DialogTrigger className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card py-2.5 text-xs font-bold text-foreground">
-                  <QrCode size={15} />
-                  Shop card
-                </DialogTrigger>
-                <DialogContent className="max-h-[90vh] overflow-y-auto">
-                  <DialogTitle>{store.shop_name} shop card</DialogTitle>
-                  <ShopCardStudio
-                    shop={{
-                      shop_name: store.shop_name,
-                      slug: store.slug,
-                      logo_url: store.logo_url,
-                      location: store.location,
-                      whatsapp_number: store.whatsapp_number,
-                      business_category: store.business_category,
-                      verified: isVerified,
-                    }}
-                  />
-                </DialogContent>
-              </Dialog>
-            </div>
+          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground sm:text-sm">
+            {food && <span className={`inline-flex items-center gap-1 font-semibold ${food.is_open_now ? "text-success-ink" : "text-muted-foreground"}`}><span className={`h-2 w-2 rounded-full ${food.is_open_now ? "bg-success" : "bg-muted-foreground"}`}/>{food.is_open_now ? "Open now" : food.accepting_orders ? "Closed now" : "Not taking orders"}</span>}
+            {store.business_category && <span className="break-words">{store.business_category}</span>}
+            {store.location && <span className="inline-flex min-w-0 max-w-full items-start gap-1"><MapPin size={15} className="shrink-0 text-primary"/><span className="min-w-0 break-words">{store.location}</span></span>}
+            <span className="inline-flex items-center gap-1"><Star size={14} className="text-primary"/>{rating ? `${rating.avg} · ${rating.count} reviews` : "New seller"}</span>
+            <span className="inline-flex items-center gap-1"><PackageOpen size={14}/>{count} {food ? "menu items" : "products"}</span>
+          </div>
+          {food && <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+            {food.default_preparation_minutes > 0 && <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1.5"><Clock3 size={13}/>{food.default_preparation_minutes} min prep</span>}
+            {food.opens_at && food.closes_at && <span className="rounded-lg bg-muted px-2 py-1.5">{food.opens_at.slice(0,5)}–{food.closes_at.slice(0,5)}</span>}
+            {food.scheduled_orders_enabled && <span className="rounded-lg bg-primary-soft px-2 py-1.5">Scheduled orders</span>}
+          </div>}
+          {store.bio && <p className="mt-3 line-clamp-3 break-words text-sm leading-relaxed text-muted-foreground">{store.bio}</p>}
+          <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <MessageSellerButton sellerId={store.user_id} label="Message seller" className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50 sm:px-4 sm:text-sm"/>
+            {waNumber && <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer" className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2 text-xs font-semibold sm:px-4 sm:text-sm"><Phone size={16} className="shrink-0"/> WhatsApp</a>}
+            <ShareStore shopName={store.shop_name} url={url} className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2 text-xs font-semibold sm:px-4 sm:text-sm"/>
+            <Dialog>
+              <DialogTrigger className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2 text-xs font-semibold sm:px-4 sm:text-sm"><QrCode size={16}/> Shop card</DialogTrigger>
+              <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl p-3 sm:p-6">
+                <DialogTitle className="mr-6 break-words">{store.shop_name} shop card</DialogTitle>
+                <ShopCardStudio shop={{ shop_name: store.shop_name, slug: store.slug, logo_url: store.logo_url, location: store.location, whatsapp_number: store.whatsapp_number, business_category: store.business_category, verified: isVerified }}/>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
-
+      </div>
+      <div className="min-w-0">
         {deals.length > 0 && (
           <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {deals.map((d: any) => (
               <button
                 key={d.code}
                 type="button"
-                onClick={() => {
-                  void navigator.clipboard.writeText(d.code);
-                  toast.success(`Copied code ${d.code}`);
-                }}
-                className="flex shrink-0 items-center gap-3 rounded-2xl border border-dashed border-primary/50 bg-primary-soft px-4 py-2.5 text-left transition active:scale-[0.98]"
+                onClick={async () => { try { await navigator.clipboard.writeText(d.code); toast.success(`Copied code ${d.code}`); } catch { toast.error("Could not copy code"); } }}
+                className="flex max-w-full shrink-0 items-center gap-3 rounded-2xl border border-dashed border-primary/50 bg-primary-soft px-4 py-2.5 text-left transition active:scale-[0.98]"
               >
                 <Ticket size={18} className="shrink-0 text-primary" />
-                <span>
+                <span className="min-w-0 break-words">
                   <span className="block text-sm font-extrabold text-foreground">
                     {d.discount_type === "percent"
                       ? `${d.value}% off`
@@ -418,11 +268,11 @@ function StorePage() {
           </div>
         )}
 
-        <div className="sticky top-0 z-20 -mx-3 mt-5 border-b border-border/60 bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-4 sm:px-4">
-          <div className="flex gap-1 rounded-full border border-border bg-card p-1">
+        <div className="mt-5 min-w-0">
+          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1">
             {(
               [
-                ["products", `Products (${count})`],
+                ["products", `${food ? "Menu" : "Products"} (${count})`],
                 ["reviews", `Reviews${rating ? ` (${rating.count})` : ""}`],
                 ["about", "About"],
               ] as const
@@ -431,9 +281,10 @@ function StorePage() {
                 key={k}
                 type="button"
                 onClick={() => setTab(k)}
-                className={`flex-1 rounded-full px-3 py-2.5 text-xs font-bold transition sm:text-sm ${
+                aria-pressed={tab === k}
+                className={`min-h-11 min-w-0 rounded-xl px-1 py-2 text-xs font-bold transition sm:text-sm ${
                   tab === k
-                    ? "gradient-primary text-primary-foreground shadow-sm"
+                    ? "bg-primary-soft text-foreground ring-1 ring-primary/40"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -446,39 +297,45 @@ function StorePage() {
         {tab === "products" && (
           <div className="mt-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
+              <div className="relative min-w-0 flex-1">
                 <Search
                   size={16}
                   className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
                 <input
+                  type="search"
+                  aria-label="Search store products"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder={`Search in ${store.shop_name}`}
-                  className="w-full rounded-full border border-border bg-card py-3 pl-10 pr-4 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  placeholder={food ? "Search menu" : "Search this store"}
+                  className="w-full min-h-12 rounded-xl border border-border bg-card py-3 pl-10 pr-4 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <ArrowUpDown size={14} className="text-muted-foreground" />
                 <select
+                  aria-label="Sort store products"
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortKey)}
-                  className="rounded-full border border-border bg-card px-3 py-2.5 text-xs font-semibold text-foreground outline-none focus:border-primary"
+                  className="min-h-11 min-w-0 rounded-xl border border-border bg-card px-2 py-2.5 text-xs font-semibold text-foreground outline-none focus:border-primary"
                 >
                   <option value="newest">Newest</option>
                   <option value="price-asc">Price: Low → High</option>
                   <option value="price-desc">Price: High → Low</option>
                   <option value="name">Name A–Z</option>
                 </select>
+                <label className="flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-2 text-xs font-semibold"><input type="checkbox" checked={inStock} onChange={e => setInStock(e.target.checked)} className="h-4 w-4 accent-primary"/> In stock</label>
               </div>
             </div>
+            {(q || cat || sort !== "newest" || inStock) && <button type="button" onClick={() => { setQ(""); setCat(null); setSort("newest"); setInStock(false); }} className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary"><X size={15}/> Reset filters</button>}
 
             {categories.length > 0 && (
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button
                   type="button"
                   onClick={() => setCat(null)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
+                  aria-pressed={!cat}
+                  className={`min-h-11 max-w-[220px] shrink-0 truncate rounded-full px-4 py-2 text-xs font-bold transition ${
                     !cat
                       ? "gradient-primary text-primary-foreground"
                       : "border border-border bg-card text-muted-foreground hover:border-primary/40"
@@ -491,7 +348,8 @@ function StorePage() {
                     key={c}
                     type="button"
                     onClick={() => setCat(c === cat ? null : c)}
-                    className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
+                    aria-pressed={cat === c}
+                    className={`min-h-11 max-w-[220px] shrink-0 truncate rounded-full px-4 py-2 text-xs font-bold transition ${
                       cat === c
                         ? "gradient-primary text-primary-foreground"
                         : "border border-border bg-card text-muted-foreground hover:border-primary/40"
@@ -505,11 +363,13 @@ function StorePage() {
 
             <div className="mt-5">
               {isLoading ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                <div className="grid min-w-0 grid-cols-2 gap-2 min-[400px]:gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {Array.from({ length: 8 }).map((_, i) => (
                     <ProductCardSkeleton key={i} />
                   ))}
                 </div>
+              ) : isError ? (
+                <div className="rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm font-semibold">Unable to load products.</p><button type="button" onClick={() => refetch()} className="mt-2 min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Try again</button></div>
               ) : filtered.length === 0 ? (
                 <EmptyState
                   icon={PackageOpen}
@@ -527,13 +387,14 @@ function StorePage() {
               ) : (
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    Showing {filtered.length} of {products?.length ?? 0} products
+                    Showing {Math.min(limit, filtered.length)} of {filtered.length} {food ? "menu items" : "products"}
                   </p>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                    {filtered.map((p) => (
+                  <div className="grid min-w-0 grid-cols-2 gap-2 min-[400px]:gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {filtered.slice(0, limit).map((p) => (
                       <ProductCard key={p.id} product={p} />
                     ))}
                   </div>
+                  {filtered.length > limit && <div className="mt-5 text-center"><button type="button" onClick={() => setLimit(n => n + 24)} className="min-h-12 rounded-xl border border-border bg-card px-5 text-sm font-semibold">Load more</button></div>}
                 </>
               )}
             </div>
@@ -595,7 +456,7 @@ function StorePage() {
                     )}
                   </div>
                   {r.comment && (
-                    <p className="mt-2 text-sm leading-relaxed text-foreground">
+                    <p className="mt-2 break-words text-sm leading-relaxed text-foreground">
                       {r.comment}
                     </p>
                   )}
@@ -613,7 +474,7 @@ function StorePage() {
 
         {tab === "about" && (
           <div className="mt-5 grid gap-3 md:grid-cols-2">
-            <div className="grid grid-cols-3 gap-2 md:col-span-2">
+            <div className="grid grid-cols-3 gap-1.5 md:col-span-2">
               {[
                 { icon: CalendarDays, label: "On Kivora since", value: since },
                 { icon: PackageOpen, label: "Products", value: String(count) },
@@ -625,7 +486,7 @@ function StorePage() {
               ].map(({ icon: Icon, label, value }) => (
                 <div
                   key={label}
-                  className="rounded-2xl border border-border bg-card p-3 text-center sm:p-4"
+                  className="min-w-0 rounded-2xl border border-border bg-card p-2 text-center sm:p-4"
                 >
                   <Icon size={18} className="mx-auto text-primary" />
                   <p className="mt-1.5 text-sm font-extrabold text-foreground sm:text-base">
@@ -643,7 +504,7 @@ function StorePage() {
                 <Store size={16} className="text-primary" />
                 About {store.shop_name}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-2 break-words text-sm leading-relaxed text-muted-foreground">
                 {store.bio || "This seller hasn't added a description yet."}
               </p>
               {store.location && (
@@ -672,8 +533,7 @@ function StorePage() {
                 Delivery & buyer protection
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Delivery across Ghana with fees shown at checkout. Payments are
-                held safely until you confirm you received your order.
+                Delivery options, fees and available payment methods are shown during checkout.
               </p>
               <div className="mt-3 flex flex-wrap gap-3 text-xs font-bold">
                 <Link to="/shipping" className="text-primary hover:underline">
@@ -688,27 +548,6 @@ function StorePage() {
         )}
       </div>
 
-      {/* MOBILE STICKY CTA */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:hidden">
-        <div className="mx-auto flex max-w-lg gap-2">
-          <MessageSellerButton
-            sellerId={store.user_id}
-            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl gradient-primary px-4 text-sm font-bold text-primary-foreground shadow-md disabled:opacity-50"
-            label="Message seller"
-          />
-          {waNumber && (
-            <a
-              href={`https://wa.me/${waNumber}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 text-sm font-bold text-foreground"
-              aria-label="WhatsApp"
-            >
-              <Phone size={18} />
-            </a>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
