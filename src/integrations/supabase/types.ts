@@ -2182,6 +2182,12 @@ export type Database = {
         }
         Returns: Json
       }
+      store_pos_access_allowed: { Args: { _seller_id: string }; Returns: boolean }
+      create_store_staff_invite: { Args: { _employee_name: string }; Returns: Json }
+      accept_store_staff_invite: { Args: { _token: string }; Returns: Json }
+      manage_store_staff_member: { Args: { _membership_id: string; _action: string }; Returns: Json }
+      get_my_store_staff: { Args: never; Returns: Json }
+      get_my_staff_stores: { Args: never; Returns: Json }
       record_pos_sale: {
         Args: {
           _customer_name?: string
