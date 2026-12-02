@@ -93,10 +93,10 @@ function Cart() {
   );
 
   return (
-    <div className={`mx-auto w-full min-w-0 max-w-6xl px-3 pt-4 sm:px-6 sm:pt-6 ${cart.length ? "pb-40 md:pb-8" : "pb-8"}`}>
+    <div className={`mx-auto w-full min-w-0 max-w-6xl px-3 pt-4 sm:px-6 sm:pt-6 ${cart.length ? "pb-[calc(180px+env(safe-area-inset-bottom))] md:pb-8" : "pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-8"}`}>
       <div className="mb-4 flex items-center gap-3">
         <button type="button" aria-label="Go back" onClick={() => { if (router.history.canGoBack()) router.history.back(); else void router.navigate({ to: "/" }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={21}/></button>
-        <div className="min-w-0 flex-1"><h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Shopping cart</h1><p className="text-xs text-muted-foreground">{itemCount} item{itemCount === 1 ? "" : "s"}</p></div>
+        <div className="min-w-0 flex-1"><h1 className="font-display text-xl min-[360px]:text-2xl font-bold tracking-tight sm:text-3xl">Shopping cart</h1><p className="text-xs text-muted-foreground">{itemCount} item{itemCount === 1 ? "" : "s"}</p></div>
         <Link to="/categories" className="inline-flex min-h-11 items-center text-right text-xs font-semibold text-primary">Keep shopping</Link>
       </div>
       {cart.length === 0 ? (
