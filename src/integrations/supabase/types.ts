@@ -2188,6 +2188,10 @@ export type Database = {
       manage_store_staff_member: { Args: { _membership_id: string; _action: string }; Returns: Json }
       get_my_store_staff: { Args: never; Returns: Json }
       get_my_staff_stores: { Args: never; Returns: Json }
+      get_staff_pos_context: { Args: { _seller_id: string }; Returns: Json }
+      get_staff_pos_catalog: { Args: { _seller_id: string; _after?: string }; Returns: Json }
+      record_staff_pos_sale: { Args: { _seller_id: string; _request_id: string; _items: Json; _payment_method: string; _customer_name?: string; _customer_phone?: string }; Returns: Json }
+      get_my_staff_pos_sales: { Args: { _seller_id: string; _page?: number }; Returns: Json }
       record_pos_sale: {
         Args: {
           _customer_name?: string
