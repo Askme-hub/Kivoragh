@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowRight, Box, Clock, PackageCheck, ShoppingBag, Store, Users } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, Box, Clock, PackageCheck, ShoppingBag, Store, Users, RefreshCw, Wallet, Truck, Image, TicketPercent, Crown, Mail, ShieldCheck, Flag, LifeBuoy, FileText, BadgeCheck, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatGHC } from "@/lib/store";
+const formatGHC = (value: number) => `GH₵ ${value.toLocaleString("en-GH", {minimumFractionDigits:2,maximumFractionDigits:2})}`;
 
 export const Route = createFileRoute("/admin/")({
   component: AdminOverview,
@@ -17,125 +17,100 @@ export const Route = createFileRoute("/admin/")({
 });
 
 function AdminOverview() {
-  const { data } = useQuery({
+  const { data, isPending, isError, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["admin-overview"],
+    refetchInterval: 60_000,
     queryFn: async () => {
-      const [products, sellers, orders, withdrawals, pendingP, pendingS, issues, verif, unpaid] = await Promise.all([
+      const [products, sellers, orders, withdrawals, pendingP, pendingS, issues, verif, unpaid, refunds, reports, users, approved] = await Promise.all([
         supabase.from("products").select("id", { count: "exact", head: true }),
         supabase.from("seller_profiles").select("user_id, shop_name, status, created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(4),
-        supabase.from("orders").select("id, total, status, created_at, order_number", { count: "exact" }).order("created_at", { ascending: false }).limit(4),
+        supabase.from("orders").select("id, total, status, payment_status, created_at, order_number", { count: "exact" }).order("created_at", { ascending: false }).limit(4),
         supabase.from("withdrawal_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
         supabase.from("products").select("id", { count: "exact", head: true }).eq("approval_status", "pending"),
         supabase.from("seller_profiles").select("user_id", { count: "exact", head: true }).eq("status", "pending"),
         supabase.from("order_issues").select("id", { count: "exact", head: true }).eq("status", "open"),
         supabase.from("seller_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status" as any, "pending"),
-        supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("orders").select("id", { count: "exact", head: true }).in("status", ["placed", "pending_confirmation", "waiting_to_be_shipped"]),
+        supabase.from("orders").select("id", {count:"exact",head:true}).eq("refund_status","pending"),
+        supabase.from("chat_reports").select("id", {count:"exact",head:true}).eq("status","open"),
+        supabase.from("profiles").select("id", {count:"exact",head:true}),
+        supabase.from("seller_profiles").select("user_id", {count:"exact",head:true}).eq("status","approved"),
       ]);
+      const count = (r: {count:number|null;error:unknown}) => r.error ? null : r.count;
       return {
-        productCount: products.count ?? 0,
-        pendingProducts: pendingP.count ?? 0,
-        sellerCount: sellers.count ?? 0,
-        pendingSellers: pendingS.count ?? 0,
-        orderCount: orders.count ?? 0,
-        pendingPayouts: withdrawals.count ?? 0,
-        openIssues: issues.count ?? 0,
-        pendingVerif: verif.count ?? 0,
-        pendingOrders: unpaid.count ?? 0,
+        profileCount: count(users), approvedSellers: count(approved), pendingRefunds: count(refunds), openReports: count(reports),
+        recentOrdersError: !!orders.error, recentSellersError: !!sellers.error,
+        productCount: count(products),
+        pendingProducts: count(pendingP),
+        sellerCount: count(sellers),
+        pendingSellers: count(pendingS),
+        orderCount: count(orders),
+        pendingPayouts: count(withdrawals),
+        openIssues: count(issues),
+        pendingVerif: count(verif),
+        pendingOrders: count(unpaid),
         recentSellers: sellers.data ?? [],
         recentOrders: orders.data ?? [],
       };
     },
   });
 
+  const metric = (n: number | null | undefined) => isPending ? "…" : isError || n == null ? "—" : n.toLocaleString("en-GH");
   const stats = [
-    { label: "Total sellers", value: data?.sellerCount ?? 0, detail: `${data?.pendingSellers ?? 0} awaiting review`, icon: Users },
-    { label: "Products", value: data?.productCount ?? 0, detail: `${data?.pendingProducts ?? 0} in approval queue`, icon: Box },
-    { label: "Orders", value: data?.orderCount ?? 0, detail: "Across the marketplace", icon: ShoppingBag },
-    { label: "Pending payouts", value: data?.pendingPayouts ?? 0, detail: "Requires admin action", icon: ArrowDownToLine },
+    { label: "Customer profiles", value: data?.profileCount, detail: "Registered profiles", icon: Users, to: "/admin/users" as const },
+    { label: "Seller accounts", value: data?.sellerCount, detail: `${metric(data?.approvedSellers)} approved`, icon: Store, to: "/admin/sellers" as const },
+    { label: "Products", value: data?.productCount, detail: `${metric(data?.pendingProducts)} awaiting approval`, icon: Box, to: "/admin/products" as const },
+    { label: "Total orders", value: data?.orderCount, detail: "Across the marketplace", icon: ShoppingBag, to: "/admin/orders" as const },
   ];
-
+  const tasks = [
+    { to: "/admin/withdrawals" as const, label: "Payout requests", n: data?.pendingPayouts, icon: ArrowDownToLine },
+    { to: "/admin/orders" as const, label: "Refunds to process", n: data?.pendingRefunds, icon: Wallet },
+    { to: "/admin/issues" as const, label: "Open order issues", n: data?.openIssues, icon: LifeBuoy },
+    { to: "/admin/products" as const, label: "Products to approve", n: data?.pendingProducts, icon: Box },
+    { to: "/admin/sellers" as const, label: "Seller applications", n: data?.pendingSellers, icon: Store },
+    { to: "/admin/sellers" as const, label: "Verification requests", n: data?.pendingVerif, icon: BadgeCheck },
+    { to: "/admin/orders" as const, label: "Orders to process", n: data?.pendingOrders, icon: ShoppingBag },
+    { to: "/admin/reports" as const, label: "Open chat reports", n: data?.openReports, icon: Flag },
+  ];
+  const actions = [
+    { to: "/admin/finance" as const, label: "Finance", icon: Wallet },
+    { to: "/admin/delivery" as const, label: "Delivery fees", icon: Truck },
+    { to: "/admin/content" as const, label: "Site content", icon: FileText },
+    { to: "/admin/banners" as const, label: "Banners", icon: Image },
+    { to: "/admin/coupons" as const, label: "Coupons", icon: TicketPercent },
+    { to: "/admin/subscriptions" as const, label: "Plans", icon: Crown },
+    { to: "/admin/messages" as const, label: "Messages", icon: Mail },
+    { to: "/admin/users" as const, label: "Users & roles", icon: Users },
+  ];
+  const unavailable = isError || [...stats.map(s=>s.value), ...tasks.map(t=>t.n)].some(n=>n==null) || data?.recentOrdersError || data?.recentSellersError;
   return (
-    <div className="dashboard-canvas p-4 md:p-6">
-      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
-        <div className="min-w-0">
-          <p className="text-xs font-bold text-primary">MARKETPLACE CONTROL</p>
-          <h1 className="mt-1 truncate font-display text-2xl font-bold md:text-3xl">Good day, Admin</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Here is what needs attention across Kivora.</p>
+    <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 pb-8 pt-4 sm:px-5 lg:px-6">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-6">
+        <div className="pointer-events-none absolute -right-14 -top-24 -z-10 h-64 w-64 rounded-full bg-[#ff7a00]/15"/>
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1"><p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#ffb76c]"><ShieldCheck size={16}/> MARKETPLACE CONTROL</p><h1 className="mt-2 break-words font-display text-2xl font-bold sm:text-3xl">Admin overview</h1><p className="mt-2 text-sm text-white/75">Monitor Kivora and manage the operations that need your attention.</p></div>
+          <button type="button" onClick={()=>refetch()} disabled={isFetching} aria-label="Refresh dashboard" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10 disabled:opacity-50"><RefreshCw size={18} className={isFetching?"animate-spin":""}/></button>
         </div>
-        <Link to="/admin/products" className="hidden items-center gap-2 text-sm font-bold text-primary sm:flex">Review queue <ArrowRight size={16} /></Link>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {stats.map(({ label, value, detail, icon: Icon }) => (
-          <article key={label} className="dashboard-stat">
-            <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary-soft text-primary"><Icon size={19} /></div>
-            <p className="mt-5 font-display text-2xl font-bold">{value}</p>
-            <p className="text-sm font-semibold">{label}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
-          </article>
-        ))}
-      </div>
-
-      <section className="dashboard-panel mt-5">
-        <div className="flex items-center justify-between"><div><p className="text-xs font-bold text-primary">TO-DO</p><h2 className="font-display text-xl font-bold">Pending tasks</h2></div></div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {[
-            { to: "/admin/products", label: "Products to approve", n: data?.pendingProducts },
-            { to: "/admin/sellers", label: "Sellers to approve", n: data?.pendingSellers },
-            { to: "/admin/sellers", label: "Verification requests", n: data?.pendingVerif },
-            { to: "/admin/withdrawals", label: "Payout requests", n: data?.pendingPayouts },
-            { to: "/admin/issues", label: "Open order issues", n: data?.openIssues },
-            { to: "/admin/orders", label: "Orders awaiting processing", n: data?.pendingOrders },
-          ].map((t) => (
-            <Link key={t.label} to={t.to} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold transition hover:border-primary">
-              <span className="min-w-0 truncate">{t.label}</span>
-              <span className={(t.n ?? 0) > 0 ? "rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground" : "rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-muted-foreground"}>{t.n ?? 0}</span>
-            </Link>
-          ))}
+        <p className="mt-4 text-xs text-white/70">{isPending?"Loading dashboard…":isError?"Dashboard unavailable":dataUpdatedAt?`Last refreshed ${new Date(dataUpdatedAt).toLocaleTimeString("en-GH",{hour:"2-digit",minute:"2-digit"})}`:""}</p>
+      </section>
+      {!isPending && unavailable && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3 text-sm"><span>Some dashboard data could not be loaded. Unavailable values are shown as a dash.</span><button type="button" onClick={()=>refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div>}
+      <section aria-label="Marketplace metrics" className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+        {stats.map(({label,value,detail,icon:Icon,to})=><Link to={to} key={label} className="min-w-0 rounded-2xl border border-border bg-card p-3 hover:border-primary/40 sm:p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary"><Icon size={20}/></span><p className="mt-3 break-words font-display text-2xl font-bold tabular-nums">{metric(value)}</p><p className="mt-1 text-sm font-semibold">{label}</p><p className="mt-1 break-words text-xs text-muted-foreground">{detail}</p></Link>)}
+      </section>
+      <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
+        <h2 className="font-display text-lg font-bold">Needs your attention</h2><p className="mt-1 text-xs text-muted-foreground">Review the outstanding requests and queues.</p>
+        <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {tasks.map(({to,label,n,icon:Icon})=><Link key={label} to={to} className="flex min-h-16 min-w-0 items-center gap-2 rounded-xl border border-border p-3 hover:border-primary/40"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-primary"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words text-sm font-semibold">{label}</span><span className={`shrink-0 rounded-lg px-2 py-1 text-sm font-bold tabular-nums ${n!=null&&n>0?"bg-primary-soft text-primary":"bg-muted text-muted-foreground"}`}>{metric(n)}</span><ChevronRight size={15} className="shrink-0 text-muted-foreground"/></Link>)}
         </div>
       </section>
-
-      <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {[
-          { to: "/admin/finance", label: "Finance" },
-          { to: "/admin/delivery", label: "Delivery fees" },
-          { to: "/admin/banners", label: "Banners" },
-          { to: "/admin/coupons", label: "Coupons" },
-          { to: "/admin/subscriptions", label: "Plans" },
-          { to: "/admin/messages", label: "Messages" },
-        ].map((a) => (
-          <Link key={a.to} to={a.to} className="rounded-lg border border-border bg-card px-2 py-2.5 text-center text-xs font-bold hover:border-primary hover:text-primary">{a.label}</Link>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,.75fr)]">
-        <section className="dashboard-panel">
-          <div className="flex items-center justify-between"><div><p className="text-xs font-bold text-primary">LIVE OPERATIONS</p><h2 className="font-display text-xl font-bold">Recent orders</h2></div><Link to="/admin/orders" className="text-xs font-bold text-primary">View all</Link></div>
-          <div className="mt-4 divide-y divide-border">
-            {(data?.recentOrders ?? []).map((order) => (
-              <div key={order.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted"><PackageCheck size={18} /></div>
-                <div className="min-w-0"><p className="truncate text-sm font-bold">Order #{order.order_number}</p><p className="text-xs text-muted-foreground">{new Date(order.created_at).toLocaleDateString()}</p></div>
-                <div className="text-right"><p className="text-sm font-bold">{formatGHC(Number(order.total))}</p><p className="text-[10px] font-bold uppercase text-primary">{order.status}</p></div>
-              </div>
-            ))}
-            {(data?.recentOrders.length ?? 0) === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No recent orders.</p>}
-          </div>
+      <section className="rounded-2xl border border-border bg-card p-3 sm:p-5"><h2 className="font-display text-lg font-bold">Quick actions</h2><div className="mt-3 grid min-w-0 grid-cols-2 gap-2 min-[360px]:grid-cols-4 2xl:grid-cols-8">{actions.map(({to,label,icon:Icon})=><Link key={to} to={to} className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center hover:bg-primary-soft"><Icon size={22} className="text-primary"/><span className="break-words text-xs font-semibold">{label}</span></Link>)}</div></section>
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(260px,.8fr)]">
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-lg font-bold">Recent orders</h2><Link to="/admin/orders" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary">View all <ArrowRight size={15}/></Link></div>
+          <div className="divide-y divide-border">{(data?.recentOrders??[]).map(o=><div key={o.id} className="flex min-w-0 flex-wrap items-center gap-2 py-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted"><PackageCheck size={18}/></span><div className="min-w-0 flex-1"><p className="break-all text-sm font-semibold">Order #{o.order_number}</p><p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleDateString("en-GH")}</p><p className="text-xs text-muted-foreground">Payment: {String(o.payment_status??"unknown").replaceAll("_"," ")}</p></div><div className="min-w-0 text-right"><p className="break-words text-sm font-bold">{formatGHC(Number(o.total))}</p><p className="max-w-[130px] break-words text-xs text-muted-foreground">{String(o.status).replaceAll("_"," ")}</p></div></div>)}</div>
+          {(data?.recentOrders.length??0)===0&&<p className="py-8 text-center text-sm text-muted-foreground">{isPending?"Loading orders…":isError||data?.recentOrdersError?"Orders unavailable":"No recent orders"}</p>}
         </section>
-
-        <section className="dashboard-panel">
-          <div><p className="text-xs font-bold text-primary">SELLER PIPELINE</p><h2 className="font-display text-xl font-bold">Newest shops</h2></div>
-          <div className="mt-4 space-y-3">
-            {(data?.recentSellers ?? []).map((seller) => (
-              <div key={seller.user_id} className="flex items-center gap-3 rounded-lg bg-muted/60 p-3">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={17} /></div>
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{seller.shop_name}</p><p className="text-[10px] font-bold uppercase text-muted-foreground">{seller.status}</p></div>
-                {seller.status === "pending" && <Clock size={15} className="text-warning" />}
-              </div>
-            ))}
-          </div>
-          <Link to="/admin/sellers" className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-border py-3 text-sm font-bold">Manage sellers <ArrowRight size={15} /></Link>
-        </section>
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5"><h2 className="font-display text-lg font-bold">Newest shops</h2><div className="mt-3 space-y-2">{(data?.recentSellers??[]).map(s=><div key={s.user_id} className="flex min-w-0 items-center gap-3 rounded-xl bg-muted/50 p-3"><Store size={20} className="shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{s.shop_name}</p><p className="text-xs capitalize text-muted-foreground">{s.status}</p></div>{s.status==="pending"&&<Clock size={17} className="shrink-0 text-warning-ink"/>}</div>)}</div>{(data?.recentSellers.length??0)===0&&<p className="py-6 text-center text-sm text-muted-foreground">{isPending?"Loading shops…":isError||data?.recentSellersError?"Shops unavailable":"No recent shops"}</p>}<Link to="/admin/sellers" className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold">Manage sellers <ArrowRight size={16}/></Link></section>
       </div>
     </div>
   );
