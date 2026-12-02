@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
+import { BarcodeScanner } from "./BarcodeScanner";
+import { PhonePair } from "./PhoneScanner";
 import {
   Search,
   Minus,
@@ -61,6 +63,8 @@ export function PosSell() {
   const [category, setCategory] = useState<string>("all");
   const [inStockOnly, setInStockOnly] = useState(true);
   const [cart, setCart] = useState<Record<string, Line>>({});
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
   const [pay, setPay] = useState<"cash" | "momo" | "card">("cash");
   const [discount, setDiscount] = useState("");
   const [custName, setCustName] = useState("");
@@ -84,7 +88,7 @@ export function PosSell() {
   const scanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    searchRef.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches) searchRef.current?.focus();
   }, []);
 
   const { data: shop } = useQuery({
@@ -172,26 +176,16 @@ export function PosSell() {
   const todayTotal = todaySales.reduce((a, s) => a + Number(s.total), 0);
 
   const add = (p: Product, silent = false) => {
-    if (p.stock <= 0) {
-      if (!silent) toast.error("Out of stock");
+    const current = cartRef.current;
+    const qty = current[p.id]?.qty ?? 0;
+    if (qty >= p.stock) {
+      errorBuzz();
+      toast.error(p.stock <= 0 ? "Out of stock" : `Only ${p.stock} in stock`);
       return false;
     }
-    setCart((prev) => {
-      const cur = prev[p.id]?.qty ?? 0;
-      if (cur >= p.stock) {
-        toast.error(`Only ${p.stock} in stock`);
-        return prev;
-      }
-      return {
-        ...prev,
-        [p.id]: {
-          product_id: p.id,
-          name: p.name,
-          price: Number(p.price),
-          qty: cur + 1,
-        },
-      };
-    });
+    const next = { ...current, [p.id]: { product_id: p.id, name: p.name, price: Number(p.price), qty: qty + 1 } };
+    cartRef.current = next;
+    setCart(next);
     beep();
     if (!silent) toast.success(`${p.name} added`, { duration: 1200 });
     return true;
@@ -225,21 +219,22 @@ export function PosSell() {
   const setQty = (id: string, qty: number) => {
     const p = products.find((x) => x.id === id);
     if (p && qty > p.stock) return toast.error(`Only ${p.stock} in stock`);
-    const next = { ...cart };
+    const next = { ...cartRef.current };
     if (qty <= 0) delete next[id];
     else next[id] = { ...next[id], qty };
+    cartRef.current = next;
     setCart(next);
   };
 
   // USB / Bluetooth scanners act as a keyboard: rapid keystrokes + Enter
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (scanOpen || receipt) return;
+      if (scanOpen || receipt || heldOpen) return;
       const tag = (e.target as HTMLElement)?.tagName;
       const isInput =
         tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable;
       // When focused in search box, Enter is handled by the input onKeyDown
-      if (isInput && document.activeElement === searchRef.current) return;
+      if (isInput) return;
       // Ignore shortcuts with modifiers
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -265,7 +260,7 @@ export function PosSell() {
       if (scanTimer.current) clearTimeout(scanTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sellable, scanOpen, receipt, cart]);
+  }, [sellable, scanOpen, receipt, cart, heldOpen]);
 
   const holdSale = () => {
     if (!lines.length) return;
@@ -282,12 +277,14 @@ export function PosSell() {
       toast.error("Finish or hold the current sale first");
       return;
     }
+    cartRef.current = h.cart;
     setCart(h.cart);
     setCustName(h.label.startsWith("Customer ") ? "" : h.label);
     saveHeld(held.filter((x) => x.id !== id));
     setHeldOpen(false);
   };
   const clearCart = () => {
+    cartRef.current = {};
     setCart({});
     setDiscount("");
     setCashTendered("");
@@ -326,8 +323,18 @@ export function PosSell() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const receivePhoneCode = (code: string) => {
+    if (checkout.isPending || receipt || scanOpen || heldOpen) return {ok:false,message:"POS is busy. Finish the current action and scan again."};
+    if (isLoading) return {ok:false,message:"Products are still loading. Try again."};
+    const product = findByCode(code);
+    if (!product) { errorBuzz(); toast.error("Barcode not found: " + code); return {ok:false,message:"Barcode not found in this shop."}; }
+    if (!add(product)) return {ok:false,message:"Stock limit reached."};
+    setQ("");
+    return {ok:true,message:product.name + " added to the POS cart."};
+  };
+
   const cartPanel = (
-    <div className="flex h-full flex-col">
+    <div className="flex min-w-0 flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div>
           <h2 className="font-bold">Current sale</h2>
@@ -357,7 +364,7 @@ export function PosSell() {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto py-3">
+      <div className="min-w-0 py-3">
         {lines.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
             Tap products to add them to the cart.
@@ -365,9 +372,9 @@ export function PosSell() {
         ) : (
           <ul className="space-y-3">
             {lines.map((l) => (
-              <li key={l.product_id} className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{l.name}</p>
+              <li key={l.product_id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border p-2">
+                <div className="min-w-0 basis-full">
+                  <p className="break-words text-sm font-semibold">{l.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatGHC(l.price)} each
                   </p>
@@ -376,7 +383,7 @@ export function PosSell() {
                   <button
                     type="button"
                     onClick={() => setQty(l.product_id, l.qty - 1)}
-                    className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-background"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-background"
                     aria-label="Decrease"
                   >
                     <Minus className="h-4 w-4" />
@@ -385,7 +392,7 @@ export function PosSell() {
                   <button
                     type="button"
                     onClick={() => setQty(l.product_id, l.qty + 1)}
-                    className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-background"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-background"
                     aria-label="Increase"
                   >
                     <Plus className="h-4 w-4" />
@@ -393,13 +400,13 @@ export function PosSell() {
                   <button
                     type="button"
                     onClick={() => setQty(l.product_id, 0)}
-                    className="grid h-9 w-9 place-items-center rounded-xl text-destructive"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-destructive"
                     aria-label="Remove"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-                <p className="w-16 shrink-0 text-right text-sm font-bold">
+                <p className="ml-auto min-w-0 break-words text-right text-sm font-bold">
                   {formatGHC(l.price * l.qty)}
                 </p>
               </li>
@@ -431,7 +438,7 @@ export function PosSell() {
           onChange={(e) => setDiscount(e.target.value)}
           inputMode="decimal"
           placeholder="Discount (GH₵)"
-          className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
+          className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
         />
 
         {pay === "cash" && (
@@ -443,10 +450,10 @@ export function PosSell() {
                 onChange={(e) => setCashTendered(e.target.value)}
                 inputMode="decimal"
                 placeholder="Cash received (optional)"
-                className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm"
+                className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm"
               />
             </div>
-            <div className="grid grid-cols-6 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 xl:grid-cols-3">
               {[10, 20, 50, 100, 200].map((n) => (
                 <button
                   key={n}
@@ -478,19 +485,19 @@ export function PosSell() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2">
           <input
             value={custName}
             onChange={(e) => setCustName(e.target.value)}
             placeholder="Customer name"
-            className="rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2.5 text-base"
           />
           <input
             value={custPhone}
             onChange={(e) => setCustPhone(e.target.value)}
             inputMode="tel"
             placeholder="Phone"
-            className="rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
+            className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2.5 text-base"
           />
         </div>
 
@@ -529,7 +536,7 @@ export function PosSell() {
   );
 
   return (
-    <div className="space-y-4 p-4 pb-28 md:p-6 lg:pb-6">
+    <div className="w-full min-w-0 space-y-4 px-3 pb-[calc(100px+env(safe-area-inset-bottom))] pt-4 sm:px-5 xl:pb-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -564,9 +571,10 @@ export function PosSell() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
         {/* Products */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
+          {user && <PhonePair userId={user.id} onCode={receivePhoneCode}/>}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -585,14 +593,15 @@ export function PosSell() {
                   // else keep text filter active
                 }
               }}
+              aria-label="Search or scan barcode"
               placeholder="Search or scan barcode…"
-              className="w-full rounded-2xl border border-input bg-background py-3 pl-10 pr-12 text-sm"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-input bg-background py-3 pl-10 pr-14 text-base"
               autoComplete="off"
             />
             <button
               type="button"
               onClick={() => setScanOpen(true)}
-              className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl text-primary hover:bg-primary/10"
+              className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-primary hover:bg-primary/10"
               aria-label="Scan barcode with camera"
               title="Camera barcode scan"
             >
@@ -604,7 +613,7 @@ export function PosSell() {
             <button
               type="button"
               onClick={() => setInStockOnly((v) => !v)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`min-h-11 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 inStockOnly
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground"
@@ -618,7 +627,7 @@ export function PosSell() {
                   key={c}
                   type="button"
                   onClick={() => setCategory(c)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`min-h-11 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     category === c
                       ? "bg-foreground text-background"
                       : "bg-muted text-muted-foreground"
@@ -637,7 +646,7 @@ export function PosSell() {
               No products match. Try another search or turn off “In stock only”.
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-4">
               {filtered.map((p) => {
                 const inCart = cart[p.id]?.qty ?? 0;
                 const out = p.stock <= 0;
@@ -647,7 +656,7 @@ export function PosSell() {
                     type="button"
                     onClick={() => add(p)}
                     disabled={out}
-                    className="relative overflow-hidden rounded-2xl border border-border bg-card text-left transition active:scale-[0.98] hover:border-primary disabled:opacity-45"
+                    className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-left transition active:scale-[0.98] hover:border-primary disabled:opacity-45"
                   >
                     {inCart > 0 && (
                       <span className="absolute right-2 top-2 z-10 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">
@@ -660,7 +669,7 @@ export function PosSell() {
                           src={p.image_url}
                           alt=""
                           loading="lazy"
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain"
                         />
                       ) : (
                         <div className="grid h-full place-items-center text-xs text-muted-foreground">
@@ -683,7 +692,7 @@ export function PosSell() {
         </div>
 
         {/* Desktop cart */}
-        <div className="hidden h-fit rounded-2xl border border-border bg-card p-4 lg:sticky lg:top-4 lg:block">
+        <div className="hidden h-fit min-w-0 rounded-2xl border border-border bg-card p-4 xl:sticky xl:top-32 xl:block">
           {cartPanel}
         </div>
       </div>
@@ -720,7 +729,7 @@ export function PosSell() {
       </section>
 
       {/* Mobile sticky cart bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 p-3 backdrop-blur lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur xl:hidden">
         <button
           type="button"
           onClick={() => setCartOpen(true)}
@@ -736,14 +745,14 @@ export function PosSell() {
 
       {/* Mobile cart sheet */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 xl:hidden">
           <button
             type="button"
             className="absolute inset-0 bg-foreground/40"
             aria-label="Close cart"
             onClick={() => setCartOpen(false)}
           />
-          <div className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-3xl bg-card p-4 pb-8 shadow-2xl">
+          <div className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-card px-3 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-2xl">
             <div className="mb-2 flex justify-center">
               <span className="h-1.5 w-10 rounded-full bg-muted" />
             </div>
@@ -759,7 +768,7 @@ export function PosSell() {
 
       {heldOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4" onClick={() => setHeldOpen(false)}>
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-bold">Held sales</h3>
               <button type="button" onClick={() => setHeldOpen(false)} aria-label="Close"><X className="h-5 w-5" /></button>
@@ -880,7 +889,7 @@ function ReceiptDialog({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 text-card-foreground"
+        className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 text-card-foreground"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
@@ -955,127 +964,4 @@ function ReceiptDialog({
   );
 }
 
-
-function BarcodeScanner({
-  onDetected,
-  onClose,
-}: {
-  onDetected: (code: string) => void;
-  onClose: () => void;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [manual, setManual] = useState("");
-  const stopped = useRef(false);
-
-  useEffect(() => {
-    stopped.current = false;
-    let stream: MediaStream | null = null;
-    let raf = 0;
-    let detector: { detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue: string }>> } | null = null;
-
-    const start = async () => {
-      try {
-        // Prefer native BarcodeDetector (Chrome / Android / Edge)
-        const BD = (window as any).BarcodeDetector;
-        if (BD) {
-          try {
-            detector = new BD({
-              formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code", "itf"],
-            });
-          } catch {
-            detector = new BD();
-          }
-        }
-
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        });
-        if (stopped.current) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        const video = videoRef.current;
-        if (!video) return;
-        video.srcObject = stream;
-        await video.play();
-
-        if (!detector) {
-          setErr("Camera is on. This browser cannot auto-read barcodes — type the code below, or use a USB scanner.");
-          return;
-        }
-
-        const tick = async () => {
-          if (stopped.current || !video || video.readyState < 2) {
-            raf = requestAnimationFrame(tick);
-            return;
-          }
-          try {
-            const codes = await detector!.detect(video);
-            if (codes?.length) {
-              const value = codes[0].rawValue?.trim();
-              if (value) {
-                onDetected(value);
-                return;
-              }
-            }
-          } catch {
-            // ignore frame errors
-          }
-          raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-      } catch (e: any) {
-        setErr(e?.message ?? "Could not open camera. Allow camera access or type the barcode.");
-      }
-    };
-
-    start();
-    return () => {
-      stopped.current = true;
-      cancelAnimationFrame(raf);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [onDetected]);
-
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-black/90">
-      <div className="flex items-center justify-between p-4 text-white">
-        <div>
-          <p className="font-bold">Scan barcode</p>
-          <p className="text-xs opacity-70">Point at EAN, UPC, Code 128 or QR</p>
-        </div>
-        <button type="button" onClick={onClose} className="rounded-full bg-white/10 p-2" aria-label="Close scanner">
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-      <div className="relative mx-4 flex-1 overflow-hidden rounded-2xl bg-black">
-        <video ref={videoRef} className="h-full w-full object-cover" playsInline muted />
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-40 w-[80%] max-w-sm rounded-xl border-2 border-primary/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
-        </div>
-      </div>
-      {err && <p className="px-4 pt-3 text-center text-xs text-amber-200">{err}</p>}
-      <form
-        className="flex gap-2 p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (manual.trim()) onDetected(manual.trim());
-        }}
-      >
-        <input
-          value={manual}
-          onChange={(e) => setManual(e.target.value)}
-          placeholder="Or type barcode and press Go"
-          className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/50"
-          autoComplete="off"
-        />
-        <button type="submit" className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">
-          Go
-        </button>
-      </form>
-    </div>
-  );
-}
 

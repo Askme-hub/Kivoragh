@@ -242,7 +242,7 @@ export function PosImport() {
 ,5,Exact Product Name Here`;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+    <div className="mx-auto max-w-3xl min-w-0 space-y-4 px-3 py-4 sm:p-6">
       <div className="rounded-2xl border border-border bg-card p-4">
         <h2 className="font-bold">Bulk barcode & stock import</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -328,7 +328,7 @@ export function PosImport() {
                     {r.name ? ` · ${r.name}` : ""}
                     {r.barcode ? ` · ${r.barcode}` : ""}
                   </p>
-                  <p className="text-xs text-muted-foreground">{r.message}</p>
+                  <p className="break-words text-xs text-muted-foreground">{r.message}</p>
                 </div>
               </li>
             ))}
