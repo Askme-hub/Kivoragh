@@ -101,10 +101,14 @@ export const refreshMoolreWithdrawal = createServerFn({ method: "POST" })
     await assertWithdrawalAdmin(context.userId);
     const { data: req, error: reqErr } = await supabaseAdmin
       .from("withdrawal_requests")
-      .select("id, payout_status")
+      .select("id, status, payout_status")
       .eq("id", data.id)
       .single();
     if (reqErr || !req) throw new Error("Withdrawal request not found.");
+    if (req.status === "paid" || req.status === "rejected") {
+      throw new Error("This withdrawal is already finalized. Review historical provider records without changing the wallet.");
+    }
+    if (req.payout_status === "not_started") throw new Error("This is a manual withdrawal.");
     if (req.payout_status === "paid" || req.payout_status === "failed") {
       return { payoutStatus: req.payout_status };
     }
@@ -201,84 +205,20 @@ const decisionSchema = z.object({
   admin_note: z.string().max(500).optional(),
 });
 
-// Admin updates a withdrawal status and reconciles the seller wallet.
+// The service-only RPC locks the request and wallet, and commits the ledger together.
 export const decideWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => decisionSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { userId } = context;
-
-    const { data: isAdmin } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (!isAdmin) throw new Error("Only admins can manage withdrawals.");
-
-    const { data: req, error: reqErr } = await supabaseAdmin
-      .from("withdrawal_requests")
-      .select("*")
-      .eq("id", data.id)
-      .single();
-    if (reqErr || !req) throw new Error("Withdrawal request not found.");
-    if (req.status === "paid" || req.status === "rejected") {
-      throw new Error("This request has already been finalized.");
-    }
-    // New Moolre-queued requests must only be finalized by verified Moolre status.
-    // This prevents an admin action from refunding or marking funds paid while a transfer is in flight.
-    if (req.payout_status && req.payout_status !== "not_started") {
-      throw new Error("This withdrawal is in the Moolre payout queue and cannot be changed manually.");
-    }
-
-    const { data: wallet } = await supabaseAdmin
-      .from("seller_wallets")
-      .select("balance, pending, total_withdrawn")
-      .eq("user_id", req.seller_id)
-      .maybeSingle();
-
-    const amount = Number(req.amount);
-    const pending = Number(wallet?.pending ?? 0);
-
-    if (data.status === "rejected") {
-      // refund pending back to balance
-      await supabaseAdmin
-        .from("seller_wallets")
-        .update({
-          pending: Math.max(0, pending - amount),
-          balance: Number(wallet?.balance ?? 0) + amount,
-        })
-        .eq("user_id", req.seller_id);
-      await supabaseAdmin.from("transactions").insert({
-        seller_id: req.seller_id,
-        type: "withdrawal_refund",
-        amount,
-        description: "Withdrawal rejected — funds returned",
-      });
-    } else if (data.status === "paid") {
-      // remove from pending, add to total_withdrawn
-      await supabaseAdmin
-        .from("seller_wallets")
-        .update({
-          pending: Math.max(0, pending - amount),
-          total_withdrawn: Number(wallet?.total_withdrawn ?? 0) + amount,
-        })
-        .eq("user_id", req.seller_id);
-      await supabaseAdmin.from("transactions").insert({
-        seller_id: req.seller_id,
-        type: "withdrawal",
-        amount: -amount,
-        status: "completed",
-        description: "Withdrawal paid out",
-      });
-    }
-
-    const { error: updErr } = await supabaseAdmin
-      .from("withdrawal_requests")
-      .update({ status: data.status, admin_note: data.admin_note ?? null })
-      .eq("id", data.id);
-    if (updErr) throw new Error(updErr.message);
-
+    await assertWithdrawalAdmin(context.userId);
+    const { data: completed, error } = await supabaseAdmin.rpc("decide_manual_withdrawal", {
+      _withdrawal_id: data.id,
+      _admin_id: context.userId,
+      _decision: data.status,
+      _admin_note: data.admin_note?.trim() || undefined,
+    });
+    if (error) throw new Error(error.message);
+    if (completed !== true) throw new Error("Withdrawal decision was not confirmed. Refresh before retrying.");
     return { ok: true };
   });
 
@@ -295,17 +235,19 @@ export const getAllWithdrawals = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!isAdmin) throw new Error("Forbidden");
 
-    const { data: requests } = await supabaseAdmin
+    const { data: requests, error: requestsError } = await supabaseAdmin
       .from("withdrawal_requests")
       .select("*")
       .order("created_at", { ascending: false });
 
+    if (requestsError) throw new Error("Could not load withdrawal requests.");
     const ids = [...new Set((requests ?? []).map((r) => r.seller_id))];
     const withdrawalIds = (requests ?? []).map((r) => r.id);
-    const { data: attempts } = await (supabaseAdmin as any)
+    const { data: attempts, error: attemptsError } = await (supabaseAdmin as any)
       .from("moolre_payout_attempts")
       .select("withdrawal_id")
       .in("withdrawal_id", withdrawalIds.length ? withdrawalIds : ["00000000-0000-0000-0000-000000000000"]);
+    if (attemptsError) throw new Error("Could not verify payout attempt history. Withdrawal actions are unavailable.");
     const attemptIds = new Set((attempts ?? []).map((a: any) => a.withdrawal_id));
     const { data: shops } = await supabaseAdmin
       .from("seller_profiles")
