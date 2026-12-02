@@ -42,6 +42,11 @@ function matchTab(o: any, t: Tab) {
   }
 }
 
+// amount_paid includes Store Credit under Kivora's accounting convention.
+function externalRefundAmount(o: any) {
+  return Math.max(0, Number(o.amount_paid ?? o.total) - Number(o.store_credit_applied ?? 0));
+}
+
 function waLink(phone?: string | null) {
   const d = String(phone ?? "").replace(/\D/g, "");
   const intl = d.startsWith("0") ? "233" + d.slice(1) : d;
@@ -97,12 +102,13 @@ function AdminOrders() {
   const setStatus = async (o: any, status: string) => {
     if (status === o.status) return;
     if (status === "cancelled" && !confirm(`Cancel order #${o.order_number}?`)) return;
-    if (o.status === "cancelled" && !confirm(`Reopen cancelled order #${o.order_number}? Stock already returned will not be taken again.`)) return;
+    if (o.status === "cancelled" || (o.payment_status === "failed" && status !== "cancelled")) return toast.error("Closed orders cannot be reopened. Create a new order instead.");
+    if (status !== "cancelled" && o.payment_method !== "cod" && o.payment_status !== "paid") return toast.error("Confirm online payment before processing the order.");
     const patch: any = { status };
     if (status === "cancelled") {
       patch.cancelled_at = new Date().toISOString();
       patch.cancelled_by = "admin";
-      if (o.payment_status === "paid" && o.payment_method !== "cod") patch.refund_status = "pending";
+      if (o.payment_status === "paid" && o.payment_method !== "cod" && externalRefundAmount(o) > 0) patch.refund_status = "pending";
     }
     const { error } = await supabase.from("orders").update(patch).eq("id", o.id);
     if (error) return toast.error(error.message);
@@ -117,17 +123,20 @@ function AdminOrders() {
   };
 
   const markRefunded = async (o: any) => {
-    const note = prompt("Refund reference / note (e.g. MoMo transaction ID):", "") ?? null;
-    if (note === null) return;
-    const { error } = await supabase
+    const amount = externalRefundAmount(o);
+    if (o.refund_status !== "pending" || o.payment_status !== "paid" || amount <= 0) return toast.error("No verified external refund is due.");
+    const note = prompt(`Only after refunding ${formatGHC(amount)}, enter the external refund transaction reference:`, "")?.trim();
+    if (!note) return;
+    const { data: updated, error } = await supabase
       .from("orders")
       .update({ refund_status: "refunded", refunded_at: new Date().toISOString(), refund_note: note || null })
-      .eq("id", o.id);
+      .eq("id", o.id).eq("refund_status", "pending").eq("payment_status", "paid").select("id").maybeSingle();
     if (error) return toast.error(error.message);
+    if (!updated) return toast.error("Refund status changed. Refresh before retrying.");
     await supabase.from("inbox_messages").insert({
       user_id: o.user_id,
       title: "Refund completed",
-      body: `Your refund of ${formatGHC(Number(o.total))} for order #${o.order_number} has been sent.${note ? " Ref: " + note : ""}`,
+      body: `Your external payment refund of ${formatGHC(amount)} for order #${o.order_number} has been sent.${note ? " Ref: " + note : ""}`,
     });
     toast.success("Marked as refunded");
     refresh();
@@ -186,7 +195,7 @@ function AdminOrders() {
           {o.refund_status === "pending" && (
             <div className="mt-2 p-2 rounded bg-warning-soft text-warning-ink text-xs flex items-center justify-between gap-2">
               <span>
-                Refund {formatGHC(Number(o.total))} due within 2 working days
+                External refund {formatGHC(externalRefundAmount(o))} due within 2 working days
                 {o.payment_reference ? ` · Ref ${o.payment_reference}` : ""}
                 {o.cancelled_at ? ` · cancelled ${new Date(o.cancelled_at).toLocaleDateString()}` : ""}
               </span>
