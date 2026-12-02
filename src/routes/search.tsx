@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { ArrowLeft, Search, SearchX, Clock3, X, ArrowUpRight, TrendingUp, Tag, SlidersHorizontal } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
@@ -28,13 +28,16 @@ export const Route = createFileRoute("/search")({
 function SearchPage() {
   const { q } = Route.useSearch();
   const router = useRouter();
-  const { data: products = [], isLoading } = useProducts();
+  const { data: products = [], isLoading, isError, refetch } = useProducts();
   const { data: categories = [] } = useCategories();
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(q);
   const [recent, setRecent] = useState<string[]>([]);
   const [sort, setSort] = useState<SortOption>("relevance");
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [limit, setLimit] = useState(24);
+  const deferredValue = useDeferredValue(value);
+  useEffect(()=>{setLimit(24);},[q,sort]);
 
   useEffect(() => {
     setRecent(getRecentSearches());
@@ -50,9 +53,9 @@ function SearchPage() {
   }, [q]);
 
   const matches = useMemo(() => {
-    if (value.trim().length < 2) return [];
-    return searchProducts(products, value.trim()).slice(0, 6);
-  }, [value, products]);
+    if (!suggestionsOpen || deferredValue.trim().length < 2) return [];
+    return searchProducts(products, deferredValue.trim()).slice(0, 6);
+  }, [deferredValue, products, suggestionsOpen]);
 
   const results = useMemo(() => {
     if (!q.trim()) return [];
@@ -144,7 +147,7 @@ function SearchPage() {
               </button>
             </form>
 
-            {suggestionsOpen && value.trim().length >= 2 && matches.length > 0 && (
+            {suggestionsOpen && deferredValue === value && value.trim().length >= 2 && matches.length > 0 && (
               <>
                 <button type="button" aria-label="Close suggestions" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setSuggestionsOpen(false)} />
                 <div role="group" aria-label="Product suggestions" className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
@@ -213,7 +216,7 @@ function SearchPage() {
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-base font-extrabold text-foreground">Search results</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">{isLoading ? "Finding matching products…" : `${results.length} result${results.length === 1 ? "" : "s"} for “${q}”`}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{isLoading ? "Finding matching products…" : isError && !products.length ? "Unable to load search results" : `${results.length} result${results.length === 1 ? "" : "s"} for “${q}”`}</p>
               </div>
               <button type="button" onClick={resetSearch} className="text-xs font-semibold text-primary hover:underline">Clear search</button>
             </div>
@@ -232,8 +235,10 @@ function SearchPage() {
 
             {isLoading ? (
               <div className="grid grid-cols-2 gap-3 pb-6 md:grid-cols-4">{Array.from({ length: 8 }).map((_, index) => <ProductCardSkeleton key={index} />)}</div>
+            ) : isError && !products.length ? (
+              <div className="rounded-2xl border border-border bg-card p-6 text-center"><p className="text-sm font-semibold">Search could not be loaded.</p><button type="button" onClick={()=>refetch()} className="mt-2 min-h-11 font-semibold text-primary">Try again</button></div>
             ) : results.length > 0 ? (
-              <div className="grid grid-cols-2 gap-2.5 pb-6 md:grid-cols-4 md:gap-3">{results.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+              <><div className="grid grid-cols-2 gap-2.5 pb-6 md:grid-cols-4 md:gap-3">{results.slice(0,limit).map((product) => <ProductCard key={product.id} product={product} />)}</div>{results.length>limit&&<div className="pb-6 text-center"><button type="button" onClick={()=>setLimit(n=>n+24)} className="min-h-11 rounded-xl border border-border bg-card px-6 text-sm font-semibold">Show more products</button></div>}</>
             ) : (
               <EmptyState icon={SearchX} title="No products found" description={`Nothing matched “${q}”. Try another keyword or explore a category.`} action={{ label: "Browse categories", to: "/categories" }} />
             )}
