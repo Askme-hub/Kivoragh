@@ -51,7 +51,7 @@ function StaffPage() {
   const manage = async (member: Member, action: "approve" | "suspend" | "restore" | "revoke") => {
     if (busy) return;
     const prompt = action === "approve"
-      ? "Confirm this is the intended employee. Verify their account identity with them before approving. Their POS access will become available when the employee terminal is enabled."
+      ? "Confirm this is the intended employee. Verify their account identity with them before approving. They will receive cashier POS access."
       : action === "revoke" ? "Permanently revoke this membership? This cannot be restored from this page."
       : action === "suspend" ? "Suspend this employee's store access?" : "Restore this employee's store access?";
     if (!window.confirm(prompt)) return;
@@ -75,7 +75,7 @@ function StaffPage() {
         <Users size={30} className="text-[#ffb76c]" />
         <h1 className="mt-3 font-display text-2xl font-bold">Staff & Permissions</h1>
         <p className="mt-1 text-sm text-white/75">Invite your cashiers and manage their membership without sharing your seller password.</p>
-        <p className="mt-3 text-xs text-white/75">Employee POS workspace is not enabled yet. Membership approvals prepare access for a later update.</p>
+        <p className="mt-3 text-xs text-white/75">Active employees can open their assigned store’s cashier POS.</p>
       </header>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[[ "Active", "active" ], ["Awaiting approval", "pending"], ["Invited", "invited"], ["Suspended", "suspended"]].map(([label,status]) => <div key={status} className="rounded-2xl border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{query.isSuccess ? rows.filter(r=>r.status===status).length : "—"}</p></div>)}
@@ -110,7 +110,7 @@ function StaffPage() {
           </div></article>)}
         </div>}
       </section>
-      <section className="rounded-2xl border border-border bg-card p-4"><h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={20} className="text-primary"/> Cashier access</h2><p className="mt-2 text-sm text-muted-foreground">The planned cashier workspace is limited to sales, barcode scanning, receipts and the employee's own transactions. No store wallet, withdrawals, subscriptions, product price changes or staff management privileges are granted by a membership.</p></section>
+      <section className="rounded-2xl border border-border bg-card p-4"><h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={20} className="text-primary"/> Cashier access</h2><p className="mt-2 text-sm text-muted-foreground">The cashier workspace is limited to sales, barcode scanning, receipts and the employee's own transactions. No store wallet, withdrawals, subscriptions, product price changes or staff management privileges are granted by a membership.</p></section>
     </div>
   );
 }
