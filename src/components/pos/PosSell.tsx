@@ -403,7 +403,8 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
   const submitCheckout=()=>{if(checkoutLock.current)return;checkoutLock.current=true;checkout.mutate();};
 
   const receivePhoneCode = (code: string) => {
-    if (checkout.isPending || pendingRef.current || receipt || scanOpen || heldOpen) return {ok:false,message:"POS is busy. Finish the current action and scan again."};
+    if (checkoutLock.current || checkout.isPending || pendingRef.current || receipt || scanOpen || heldOpen) return {ok:false,message:"POS is busy. Finish the current action and scan again."};
+    if (productsError) return {ok:false,message:"Product access unavailable. Check the terminal."};
     if (isLoading) return {ok:false,message:"Products are still loading. Try again."};
     const product = findByCode(code);
     if (!product) { errorBuzz(); toast.error("Barcode not found: " + code); return {ok:false,message:"Barcode not found in this shop."}; }
@@ -655,7 +656,7 @@ export function PosSell({ staff }: { staff?: StaffPosContext } = {}) {
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
         {/* Products */}
         <div className="min-w-0 space-y-3">
-          {user && !staff && <PhonePair userId={user.id} onCode={receivePhoneCode}/>}
+          {user && <PhonePair key={user.id + ":" + (staff?.membership_id ?? "owner")} userId={user.id} staffSellerId={staff?.seller_id} onCode={receivePhoneCode}/>}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input

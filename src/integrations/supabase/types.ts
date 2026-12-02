@@ -2161,6 +2161,10 @@ export type Database = {
           value: number
         }[]
       }
+      create_staff_pos_scanner_session: {
+        Args: { _seller_id: string; _token: string; _desktop_key: string }
+        Returns: Json
+      }
       create_pos_scanner_session: {
         Args: { _token: string; _desktop_key: string }
         Returns: Json

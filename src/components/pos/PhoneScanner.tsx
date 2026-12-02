@@ -25,7 +25,7 @@ async function guestAction(session: Session, name: "join" | "phone_poll" | "subm
 const revokeGuest = (session: Session) => { void guestAction(session, "disconnect").catch(() => undefined); };
 const revoke = (session: Session) => { void action(session, "disconnect").catch(() => undefined); };
 
-export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:string)=>Result }) {
+export function PhonePair({ userId, staffSellerId, onCode }: { userId: string; staffSellerId?: string; onCode: (code:string)=>Result }) {
   const [session,setSession] = useState<Session|null>(null);
   const [open,setOpen] = useState(false);
   const [qr,setQr] = useState("");
@@ -53,12 +53,16 @@ export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:st
     startingRef.current = true; setStarting(true); setStatus("Creating secure session…");
     const next = { token: secret(), key: secret() };
     try {
-      const { error } = await supabase.rpc("create_pos_scanner_session", { _token: next.token, _desktop_key: next.key });
+      const credentials = { _token: next.token, _desktop_key: next.key };
+      const { data, error } = staffSellerId
+        ? await supabase.rpc("create_staff_pos_scanner_session", { _seller_id: staffSellerId, ...credentials })
+        : await supabase.rpc("create_pos_scanner_session", credentials);
       if (error) throw new Error(error.message);
+      if (!data || typeof data !== "object" || Array.isArray(data) || data.status !== "pairing") { revoke(next); throw new Error("Scanner session could not be confirmed"); }
       if (!mounted.current) { revoke(next); return; }
       activeSession.current = next;
       setSession(next);
-    } catch (e) { if (mounted.current) setStatus(e instanceof Error ? e.message : "Could not create secure session"); }
+    } catch (e) { revoke(next); if (mounted.current) setStatus(e instanceof Error ? e.message : "Could not create secure session"); }
     finally { startingRef.current = false; if (mounted.current) setStarting(false); }
   };
   useEffect(() => {
@@ -125,7 +129,7 @@ export function PhonePair({ userId, onCode }: { userId: string; onCode: (code:st
     {!connected&&session&&<><p className="mt-2 text-sm text-muted-foreground">Scan this private QR with any phone camera. No login required. Approve only when the code matches your phone.</p>{qr&&<img src={qr} alt="Private phone pairing QR code" className="mx-auto mt-3 h-auto w-56 max-w-full rounded-xl bg-white"/>}<button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(link);setStatus("Link copied — open it on your phone");}catch{setStatus("Unable to copy link");}}} className="mt-2 min-h-11 w-full rounded-xl border border-border text-sm font-semibold">Copy pairing link</button></>}
     {candidate&&!connected&&<div className="mt-3 rounded-xl border border-primary bg-primary-soft p-3"><p className="text-sm font-semibold">Does your phone show this code?</p><p className="my-2 text-center text-3xl font-bold tracking-widest">{candidate.pin}</p><button type="button" onClick={()=>void approve()} disabled={approving} className="min-h-12 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground">{approving?"Approving…":"Approve phone"}</button></div>}
     {connected&&<p className="mt-3 text-sm text-muted-foreground">Scan items on the phone. They appear in this cart. You can close this dialog and continue selling.</p>}
-    <p className="mt-3 text-xs text-muted-foreground">Session expires after 30 minutes. Disconnect to revoke immediately; leaving the Sell tab attempts revocation. Keep the pairing link private. The phone can only send barcodes; sales and payment stay on this terminal.</p>
+    <p className="mt-3 text-xs text-muted-foreground">Session expires after 30 minutes. Disconnect to revoke immediately; leaving the terminal attempts revocation. Keep the pairing link private. The phone can only send barcodes; sales and payment stay on this terminal. {staffSellerId && "Cashier membership must remain active."}</p>
     {session?<button type="button" onClick={disconnect} className="mt-3 min-h-12 w-full rounded-xl border border-destructive text-sm font-semibold text-destructive">Disconnect scanner</button>:<button type="button" onClick={()=>void start()} disabled={starting} className="mt-3 min-h-12 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground">{starting?"Creating session…":"Start new pairing"}</button>}
     </div></div>}
   </>;
