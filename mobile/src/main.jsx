@@ -75,6 +75,15 @@ function Kivora(){
     productDetail(selected,controller.signal).then(p=>{if(!controller.signal.aborted){setDetail(p);if(!p)setDetailError(true);}}).catch(()=>{if(!controller.signal.aborted)setDetailError(true);});
     return()=>controller.abort();
   },[selected,revision,online]);
+  useEffect(()=>{
+    if(!configured||!online)return;
+    const timer=window.setInterval(()=>{
+      if(document.visibilityState==="visible"&&(offset===0||selected)){
+        setOffset(0);refresh(n=>n+1);
+      }
+    },60_000);
+    return()=>window.clearInterval(timer);
+  },[online,offset,selected]);
   function goHome(){setSelected(null);setTab("home");setText("");setSearch("");setCategory("");setPromotion(false);setOffset(0);setItems([]);refresh(n=>n+1);}
   function chooseCategory(name){setSelected(null);setTab("categories");setCategory(name);setSearch("");setText("");setPromotion(false);setOffset(0);setItems([]);refresh(n=>n+1);}
   function showDeals(){setSelected(null);setTab("home");setCategory("");setSearch("");setText("");setPromotion(true);setOffset(0);setItems([]);refresh(n=>n+1);}
