@@ -1,67 +1,69 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ShoppingCart } from "lucide-react";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
+import { Heart, Trash2, ShoppingCart, ChevronRight } from "lucide-react";
 import { formatGHC, useShop } from "@/lib/store";
+import { useShoppingQuotes } from "@/lib/shopping-quotes";
+import { ShoppingItemPhoto } from "@/components/ShoppingItemPhoto";
 import { toast } from "sonner";
+import { useState } from "react";
 
-export const Route = createFileRoute("/wishlist")({
-  component: Wishlist,
-  head: () => ({ meta: [{ title: "Wishlist – Kivora Ghana" }] }),
+export const Route=createFileRoute("/wishlist")({
+  component:()=> <ClientOnly fallback={<h1 className="p-3 text-xl font-bold">Wishlist</h1>}><Wishlist/></ClientOnly>,
+  head:()=>({meta:[{title:"Wishlist – Kivora Ghana"},{name:"robots",content:"noindex"}]}),
 });
-
-function Wishlist() {
-  const wishlist = useShop((s) => s.wishlist);
-  const toggle = useShop((s) => s.toggleWishlist);
-  const add = useShop((s) => s.addToCart);
-
-  return (
-    <div>
-      <h1 className="px-4 py-3 text-2xl font-bold">Wishlist</h1>
-
-      {wishlist.length === 0 ? (
-        <div className="px-4 py-16 text-center">
-          <ShoppingCart size={48} className="mx-auto text-muted-foreground" />
-          <p className="mt-4 text-muted-foreground">Your wishlist is empty.</p>
-          <p className="text-sm text-muted-foreground mt-1">Tap the heart on a product to save it.</p>
-        </div>
-      ) : (
-        wishlist.map((p) => {
-          const outOfStock = p.stock === 0;
-          return (
-            <div key={p.id} className="bg-card border-t border-border p-3 flex gap-3">
-              <div className="w-20 h-20 bg-muted rounded shrink-0">
-                <img src={p.image} alt={p.name} loading="lazy" className="w-full h-full object-contain" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm line-clamp-2 leading-tight">{p.name}</p>
-                <p className="font-bold mt-1">{formatGHC(p.price)}</p>
-                {p.oldPrice && (
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="line-through text-muted-foreground">{formatGHC(p.oldPrice)}</span>
-                    {p.discount && (
-                      <span className="bg-primary-soft text-accent-foreground font-semibold px-1.5 py-0.5 rounded">
-                        -{p.discount}%
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="flex items-center justify-between mt-2">
-                  <button onClick={() => toggle(p)} className="text-primary text-sm font-semibold">Remove</button>
-                  <button
-                    disabled={outOfStock}
-                    onClick={() => { add(p); toast.success("Added to cart"); }}
-                    className={`px-4 py-2 rounded-md text-sm font-semibold ${
-                      outOfStock ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground"
-                    }`}
-                  >
-                    {outOfStock ? "Out Of Stock" : "Add To Cart"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })
-      )}
-      <div className="h-6" />
+function Wishlist(){
+  const wishlist=useShop(s=>s.wishlist);
+  const cart=useShop(s=>s.cart);
+  const toggle=useShop(s=>s.toggleWishlist);
+  const add=useShop(s=>s.addToCart);
+  const [limit,setLimit]=useState(24);
+  const visible=wishlist.slice(0,limit);
+  const query=useShoppingQuotes(visible.map(p=>p.id));
+  const confirmed=!!query.data&&!query.isError;
+  const conflicts=new Set(query.data?.conflicts??[]);
+  const move=(id:string)=>{
+    const p=query.data?.products[id];
+    const saved=useShop.getState().wishlist.find(w=>w.id===id);
+    if(!saved||!confirmed||!p||conflicts.has(id)||(p.stock??0)<=0)return;
+    if(useShop.getState().cart.some(c=>c.product.id===id)){toast.info("This item is already in your cart");return;}
+    if(add(p)){
+      if(useShop.getState().wishlist.some(w=>w.id===id))toggle(saved);
+      toast.success("Moved to cart");
+    }else toast.error("Not enough stock available");
+  };
+  return <div className="mx-auto max-w-4xl px-3 pb-5 pt-3 sm:px-5">
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <h1 className="text-xl font-bold">Wishlist ({wishlist.length})</h1><Link to="/cart" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary"><ShoppingCart size={18}/> Cart <ChevronRight size={15}/></Link>
     </div>
-  );
+    {!wishlist.length?<div className="rounded-lg bg-card px-4 py-12 text-center">
+      <Heart size={38} strokeWidth={1.5} className="mx-auto text-muted-foreground"/>
+      <h2 className="mt-3 text-lg font-bold">Your wishlist is empty</h2><p className="mt-2 text-sm text-muted-foreground">Tap the heart on a product to save it for later.</p>
+      <Link to="/categories" search={{view:"products"}} className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground">Explore products</Link>
+    </div>:<>
+      {query.isError&&<div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-card p-3 text-xs"><span>Could not check current prices and availability.</span><button type="button" onClick={()=>void query.refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div>}
+      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">{visible.map(saved=>{
+        const current=query.data?.products[saved.id];
+        const p=current??saved;
+        const inCart=cart.some(c=>c.product.id===p.id);
+        const conflict=conflicts.has(p.id);
+        const available=confirmed&&!!current&&!conflict&&(current.stock??0)>0;
+        const status=query.isError?"Availability unconfirmed":!confirmed?"Checking availability…":conflict?"Price needs confirmation":!current?"No longer available":!available?"Out of stock":(p.stock??0)<=5?"Only "+p.stock+" left":"In stock";
+        return <article key={p.id} className="p-3">
+          <div className="flex gap-3">
+            <Link to="/products/$id" params={{id:p.id}} className="h-24 w-24 shrink-0 overflow-hidden rounded bg-product-backdrop"><ShoppingItemPhoto key={p.image} src={p.image} alt={p.name}/></Link>
+            <div className="min-w-0 flex-1">
+              <Link to="/products/$id" params={{id:p.id}} className="line-clamp-2 break-words text-sm leading-snug">{p.name}</Link>
+              <p className="mt-1 break-words font-bold">{formatGHC(p.price)}</p>
+              {current&&confirmed&&p.oldPrice!=null&&p.oldPrice>p.price&&<span className="text-xs text-muted-foreground line-through">{formatGHC(p.oldPrice)}</span>}
+              <p className={"mt-1 text-xs "+(available?"text-success-ink":"text-muted-foreground")}>{status}</p>
+            </div>
+            <button type="button" aria-label={"Remove "+p.name+" from wishlist"} onClick={()=>{if(useShop.getState().wishlist.some(w=>w.id===p.id))toggle(saved);}} className="grid h-11 w-10 shrink-0 place-items-center text-muted-foreground"><Trash2 size={18}/></button>
+          </div>
+          <div className="mt-2 flex justify-end">
+            {inCart?<Link to="/cart" className="inline-flex min-h-11 items-center justify-center gap-2 rounded border border-primary px-4 text-sm font-semibold text-primary">View in cart <ChevronRight size={15}/></Link>:<button type="button" disabled={!available} onClick={()=>move(p.id)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"><ShoppingCart size={17}/> Move to cart</button>}
+          </div>
+        </article>;
+      })}</div>
+      {limit<wishlist.length&&<button type="button" onClick={()=>setLimit(n=>n+24)} className="mt-3 min-h-11 w-full rounded-lg border border-border bg-card text-sm font-bold text-primary">Show more saved items</button>}
+    </>}
+  </div>;
 }
