@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { DestinationLink } from "@/components/DestinationLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Printer, Truck, CheckCircle2, Clock } from "lucide-react";
@@ -173,6 +174,7 @@ function SellerOrderDetail() {
           />
           {order.delivery_notes && <Row label="Notes" value={order.delivery_notes} />}
         </dl>
+        <DestinationLink lat={order.destination_latitude} lng={order.destination_longitude} pickup={order.delivery_type==="pickup"}/>
       </div>
 
       <div className="bg-card border border-border rounded-xl p-4">
