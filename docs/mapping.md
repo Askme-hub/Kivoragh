@@ -1,18 +1,36 @@
-# Kivora map configuration
+# Kivora map configuration (Phase 8C)
 
-The optional location picker uses Leaflet 1.9.4 (official version-pinned CSS and JS with subresource integrity). It loads only when the user opens a map. GPS capture uses browser permission and does not call the old public reverse-geocoding service. A user must confirm a pin and save their address or shop settings.
+## Recommended initial provider: Geoapify
 
-## Production tile provider
+1. Create a project in https://myprojects.geoapify.com/ (review the current commercial terms, quotas and privacy/DPA).
+2. Generate a dedicated browser key. Restrict HTTP referrers to the actual production host, https://kivoragh.shop/ (and www only if actually used). Use a separate restricted preview key for development. See https://myprojects.geoapify.com/help/api-keys/. Do not commit or share an unrestricted key.
+3. Add `VITE_KIVORA_GEOAPIFY_KEY` in the deployment **build-time environment**, with the restricted browser key as its value. Rebuild/redeploy. VITE values are public in the browser bundle; never use a server secret.
+4. Verify the public pickup map and attribution. The default style is osm-bright, 256px raster tiles. Linked Geoapify, OpenMapTiles and OpenStreetMap attribution is included automatically.
+5. After the operator has reviewed the provider privacy terms/DPA and accepted the use of map tile requests for personal delivery locations, set `VITE_KIVORA_PRIVATE_MAPS=true` and rebuild. Customers must separately choose to open the map after seeing the provider notice. GPS capture and written addresses remain available without a provider.
 
-Set these public Vite build-time environment variables in the deployment environment, then rebuild:
+Geoapify currently offers a commercial free plan within usage limits and attribution conditions: https://www.geoapify.com/pricing/. Monitor project statistics and limits. No provider account, key, or subscription is created by this repository change.
 
-- `VITE_KIVORA_MAP_TILE_URL`: HTTPS raster tile URL template containing {z}, {x}, {y}.
-- `VITE_KIVORA_MAP_ATTRIBUTION`: provider-required attribution text.
+## Alternative provider
 
-Choose a provider whose terms permit commercial use and whose privacy terms are suitable for delivery address maps. Never embed a secret or unrestricted server-side API key in a VITE variable. Use a restricted browser token where required. Public OSM tile hosts are not accepted as a private map provider. Without configuration, private addresses can still use GPS and written details; public pickup maps use OSM tiles for limited interactive testing. OSM attribution remains visible. Do not prefetch or bulk download tiles. Review https://operations.osmfoundation.org/policies/tiles/ before deployment.
+`VITE_KIVORA_MAP_TILE_URL` (HTTPS URL containing {z}, {x}, {y}) and `VITE_KIVORA_MAP_ATTRIBUTION` (plain text) override the convenience key. Ensure attribution is compliant; providers requiring custom linked credits may need a code change. Production disables public OSM fallback unless explicitly set `VITE_KIVORA_OSM_TEST=true` for limited public test use; never available for private pins. See https://operations.osmfoundation.org/policies/tiles/.
+
+## Privacy and cache behavior
 
 ## Database and order behavior
 
 Requires the Phase 8A nullable coordinate pairs on addresses, seller_profiles and orders. The saved address is account-scoped. Seller pickup pins are public business locations only. Door order coordinates come from the customer's confirmed address; pickup coordinates are resolved server-side from the selected seller. Existing orders without pins still work. Order detail directions explicitly open Google Maps; clicking shares the destination with Google.
 
 Before launch, test seller profile save/disable, GPS permission denial, missing provider, mobile drag and zoom, tile errors, address edits, checkout order snapshots, old rows with null coordinates, and customer/seller access isolation. Verify CDN CSP and deployment build. No real-time rider tracking or automated route calculation is included.
+
+The PWA no longer caches HTML navigation responses or arbitrary cross-origin images. Its runtime image cache is limited to public product-images storage paths. On activation, the worker removes the former broad HTML and image caches. This intentionally removes the previous offline navigation fallback; catalogue assets still cache. Confirm service worker update on existing installations.
+
+## Verification checklist
+
+- Run `npm run typecheck`, `npm run test`, `npm run build` in a configured project environment.
+- Test restricted-key map requests, map pan/zoom, attribution, unavailable tiles and retry.
+- Confirm GPS denial and private maps disabled still allow checkout using a written address.
+- Verify saved pin persists and editing address clears the old pin.
+- Verify pickup uses the seller's persisted coordinates and order snapshots do not change after edits.
+- Confirm different customer accounts cannot read each other's addresses/orders and unrelated sellers cannot access order destinations.
+- Check browser Cache Storage: no old html-navigations/images caches and no cached tile requests after service worker activation.
+- Test Moolre and COD in controlled transactions before production rollout.
