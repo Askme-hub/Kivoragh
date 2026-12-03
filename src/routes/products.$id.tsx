@@ -190,7 +190,7 @@ function ProductDetails() {
   );
 
   return (
-    <div className="pb-24 lg:pb-10">
+    <div className="pb-[calc(104px+env(safe-area-inset-bottom))] lg:pb-10">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3 lg:px-6">
         <button type="button" aria-label="Go back" onClick={() => { if (router.history.canGoBack()) router.history.back(); else void router.navigate({ to: "/categories" }); }} className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={20}/></button>
         <span className="text-sm font-semibold">Product details</span>
@@ -298,7 +298,7 @@ function ProductDetails() {
       </div>
 
       {/* Sticky mobile buy bar */}
-      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-border bg-card/95 px-4 py-3 backdrop-blur md:bottom-0 lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:hidden">
         <div className="mx-auto max-w-xl">{buyBox}</div>
       </div>
     </div>
