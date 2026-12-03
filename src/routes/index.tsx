@@ -63,7 +63,7 @@ function FlashSection(){
   useEffect(()=>{if(sale&&remaining===0)void refetch();},[sale?.id,remaining,refetch]);
   const prices=useMemo(()=>flashPriceMap(sale),[sale]);
   const ids=Array.from(prices.keys()).slice(0,limit);
-  const {data:products=[],isPending,isError,refetch:retry}=useProductsByIds(remaining===0?[]:ids);
+  const {data:products=[],isPending,isError,refetch:retry}=useProductsByIds(remaining===0?[]:ids,true);
   if(!sale||remaining===0||!ids.length)return null;
   const items=products.filter(p=>{const price=prices.get(p.id);return price!==undefined&&Number.isFinite(price)&&price>=0&&price<p.price;}).map(p=>({...p,oldPrice:p.price,price:prices.get(p.id)!}));
   if(!isPending&&!isError&&!items.length&&limit>=prices.size)return null;
@@ -120,7 +120,7 @@ function Home(){
 
     <section className="overflow-hidden rounded-xl bg-card">
       <Heading title="New arrivals"/>
-      {isLoading?<div className="grid grid-cols-2 gap-2 px-3 pb-3 sm:grid-cols-4">{[0,1,2,3].map(i=><div key={i} className="aspect-[3/4] rounded-lg bg-muted"/>)}</div>:productsError&&!products.length?<p className="px-3 pb-3 text-sm">Unable to load products. <button type="button" onClick={()=>void retryProducts()} className="min-h-11 font-bold text-primary">Try again</button></p>:!products.length?<p className="px-3 pb-4 text-sm text-muted-foreground">New products will appear here.</p>:<div className="grid grid-cols-2 gap-2 px-3 pb-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{products.map(p=><HomeProductCard key={p.id} product={p}/>)}</div>}
+      {isLoading?<div className="grid grid-cols-2 gap-2 px-3 pb-3 sm:grid-cols-4">{[0,1,2,3].map(i=><div key={i} className="aspect-[3/4] rounded-lg bg-muted"/>)}</div>:productsError&&!products.length?<p className="px-3 pb-3 text-sm">Unable to load products. <button type="button" onClick={()=>void retryProducts()} className="min-h-11 font-bold text-primary">Try again</button></p>:!products.length?<p className="px-3 pb-4 text-sm text-muted-foreground">No available products right now. Check back soon.</p>:<div className="grid grid-cols-2 gap-2 px-3 pb-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{products.map(p=><HomeProductCard key={p.id} product={p}/>)}</div>}
     </section>
 
     {categories.slice(0,categoryLimit).map(c=><CategoryPreview key={c.id} category={c}/>)}
