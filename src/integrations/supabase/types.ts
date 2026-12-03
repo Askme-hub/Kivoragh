@@ -165,6 +165,50 @@ export type Database = {
           },
         ]
       }
+      category_subcategories: {
+        Row: {
+          id: string
+          category_id: string
+          category_name: string
+          group_name: string
+          name: string
+          image_url: string | null
+          sort_order: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          category_id: string
+          category_name: string
+          group_name: string
+          name: string
+          image_url?: string | null
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          category_id?: string
+          category_name?: string
+          group_name?: string
+          name?: string
+          image_url?: string | null
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcategory_parent_fk"
+            columns: ["category_id", "category_name"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id", "name"]
+          },
+        ]
+      }
       categories: {
         Row: {
           created_at: string
@@ -1250,6 +1294,7 @@ export type Database = {
           price: number
           seller_id: string | null
           stock: number
+          subcategory_id: string | null
         }
         Insert: {
           approval_status?: string
@@ -1266,6 +1311,7 @@ export type Database = {
           price: number
           seller_id?: string | null
           stock?: number
+          subcategory_id?: string | null
         }
         Update: {
           approval_status?: string
@@ -1282,8 +1328,17 @@ export type Database = {
           price?: number
           seller_id?: string | null
           stock?: number
+          subcategory_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "products_subcategory_fk"
+            columns: ["subcategory_id", "category"]
+            isOneToOne: false
+            referencedRelation: "category_subcategories"
+            referencedColumns: ["id", "category_name"]
+          },
+        ]
       }
       profiles: {
         Row: {
