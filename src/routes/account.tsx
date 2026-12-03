@@ -3,6 +3,8 @@ import { MessageCircle, Phone, HelpCircle, Package, Mail, Star, Ticket, Heart, S
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { InstallAppButton } from "@/components/InstallAppButton";
+import { formatGHC } from "@/lib/store";
 import { useProfile } from "@/lib/profile";
 import { useIsSeller } from "@/hooks/use-seller";
 import { useSiteContent, telHref, waNumber } from "@/lib/site-content";
@@ -31,7 +33,7 @@ const shopping: Shortcut[] = [
   { icon: Star, label: "Ratings & reviews", to: "/my-reviews" },
   { icon: Gift, label: "Invite & earn", to: "/referrals" },
 ];
-const money = (amount: number) => `GH₵ ${amount.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = formatGHC;
 
 function Account() {
   const router = useRouter();
@@ -62,17 +64,18 @@ function Account() {
     } catch { toast.error("Could not sign out. Please try again."); }
     finally { setSigningOut(false); }
   };
-  if (loading) return <div aria-label="Loading account" role="status" className="mx-auto max-w-5xl space-y-4 px-3 py-5 sm:px-6"><div className="h-28 animate-pulse rounded-3xl bg-muted"/><div className="h-32 animate-pulse rounded-2xl bg-muted"/><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(i => <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted"/>)}</div><div className="h-52 animate-pulse rounded-2xl bg-muted"/></div>;
+  if (loading) return <div aria-label="Loading account" role="status" className="mx-auto max-w-5xl space-y-3 px-3 py-5 sm:px-6"><div className="h-28 rounded-lg bg-muted"/><div className="h-32 rounded-lg bg-muted"/><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(i => <div key={i} className="h-24 rounded-lg bg-muted"/>)}</div><div className="h-52 rounded-lg bg-muted"/></div>;
   if (!user) return (
-    <div className="mx-auto max-w-2xl space-y-4 px-3 py-6 sm:px-6">
-      <div className="rounded-3xl border border-border bg-card px-4 py-9 text-center sm:p-10">
-        <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-primary-soft text-primary"><UserRound size={36}/></div>
-        <h1 className="mt-4 font-display text-2xl font-bold">Your Kivora account</h1>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">Sign in to track orders, save your favourites and discover your rewards.</p>
-        <Link to="/login" className="mt-5 inline-flex min-h-12 w-full max-w-xs items-center justify-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">Log in / Sign up</Link>
+    <div className="mx-auto max-w-2xl space-y-3 px-3 py-3 sm:px-6">
+      <div className="rounded-lg border border-border bg-card px-4 py-6 text-center sm:p-6">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-muted text-foreground"><UserRound size={36}/></div>
+        <h1 className="mt-3 text-xl font-bold">Your Kivora account</h1>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">Sign in to track orders and manage your account.</p>
+        <Link to="/login" className="mt-5 inline-flex min-h-12 w-full max-w-xs items-center justify-center rounded-lg bg-primary px-5 font-bold text-primary-foreground">Log in / Sign up</Link>
         <Link to="/categories" className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-primary">Continue shopping</Link>
       </div>
-      <section className="rounded-2xl border border-border bg-card p-3"><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><AccountRow icon={Store} label="Sell on Kivora" to="/seller"/></section>
+      <section className="rounded-lg border border-border bg-card px-3 divide-y divide-border"><AccountRow icon={Heart} label="Wishlist" to="/wishlist"/><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><AccountRow icon={Store} label="Sell on Kivora" to="/seller"/></section>
+      <InstallAppButton/>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
   );
@@ -80,39 +83,35 @@ function Account() {
   const name = profile?.display_name || user.user_metadata?.display_name || user.email?.split("@")[0] || "Kivora shopper";
   const avatar = profile?.avatar_url ?? (user.user_metadata?.avatar_url as string | undefined);
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
-      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">My account</h1>
-      <section className="rounded-3xl border border-border bg-card p-3 sm:p-5">
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-3 px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
+      <h1 className="text-xl font-bold sm:text-2xl">My account</h1>
+      <section className="rounded-lg border border-border bg-card p-3 sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
-          {avatar ? <img src={avatar} alt="" className="h-16 w-16 shrink-0 rounded-2xl border border-border object-cover sm:h-20 sm:w-20"/> : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-primary-soft text-2xl font-bold text-primary sm:h-20 sm:w-20">{String(name).charAt(0).toUpperCase()}</div>}
+          {avatar ? <img src={avatar} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-border object-cover sm:h-20 sm:w-20"/> : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-primary-soft text-2xl font-bold text-primary sm:h-20 sm:w-20">{String(name).charAt(0).toUpperCase()}</div>}
           <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Welcome back</p><h2 className="mt-1 break-words text-lg font-bold leading-tight sm:text-2xl">{name}</h2><p className="mt-1 break-all text-xs text-muted-foreground">{user.email || profile?.email || ""}</p></div>
-          <Link to="/settings" aria-label="Edit profile" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted"><Pencil size={18}/></Link>
+          <Link to="/settings" aria-label="Edit profile" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border hover:bg-muted"><Pencil size={18}/></Link>
         </div>
       </section>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <section className="relative isolate overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-5">
-          <div className="pointer-events-none absolute -right-12 -top-20 -z-10 h-56 w-56 rounded-full bg-[#ff7a00]/15"/>
-          <div className="flex items-center gap-2 text-sm font-semibold"><Wallet size={20} className="text-[#ffb76c]"/> Kivora Store Credit</div>
-          <p className="mt-3 break-words text-3xl font-bold tracking-tight" aria-live="polite">{credit.isPending ? "Checking…" : credit.isError ? "Unavailable" : money(credit.data ?? 0)}</p>
-          <p className="mt-2 text-xs leading-relaxed text-white/75">Use your credit at checkout. Not withdrawable or transferable.</p>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Link to="/referrals" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ff7a00] px-3 text-sm font-bold text-[#24201e]"><Gift size={17}/> Invite & earn <ChevronRight size={15}/></Link>
-            {credit.isError && <button type="button" onClick={() => credit.refetch()} className="min-h-11 text-xs font-semibold text-white">Retry balance</button>}
-          </div>
+        <section className="rounded-lg border border-border bg-card p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold"><Wallet size={19} className="text-primary"/> Store credit</h2><Link to="/referrals" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary">Invite & earn <ChevronRight size={15}/></Link></div>
+          <p className="break-words text-2xl font-bold tabular-nums" aria-live="polite">{credit.isPending?"Checking…":credit.isError?"Unavailable":money(credit.data??0)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Use at checkout. Not withdrawable or transferable.</p>
+          {credit.isError&&<button type="button" onClick={()=>void credit.refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry balance</button>}
         </section>
-        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+        <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4">
           <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">My shopping</h2><Link to="/orders" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">View orders <ChevronRight size={14}/></Link></div>
           <div className="grid min-w-0 grid-cols-4 gap-1.5 min-[400px]:gap-2">
-            {shortcuts.map(({icon: Icon,label,to}) => <Link key={to} to={to} className="flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center transition hover:bg-primary-soft"><Icon size={23} className="shrink-0 text-primary"/><span className="break-words text-[11px] font-semibold sm:text-xs">{label}</span></Link>)}
+            {shortcuts.map(({icon: Icon,label,to}) => <Link key={to} to={to} className="flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-2 px-1 py-2 text-center"><Icon size={23} className="shrink-0 text-foreground"/><span className="break-words text-xs font-medium">{label}</span></Link>)}
           </div>
         </section>
       </div>
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
-        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+        <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4">
           <h2 className="mb-1 text-base font-bold">Shopping & rewards</h2>
           <div className="divide-y divide-border">{shopping.map(item => <AccountRow key={item.to} {...item}/>)}</div>
         </section>
-        <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+        <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4">
           <h2 className="mb-1 text-base font-bold">Account & support</h2>
           <div className="divide-y divide-border">
             <AccountRow icon={Settings} label="Account settings" to="/settings"/>
@@ -120,23 +119,24 @@ function Account() {
             <AccountRow icon={HelpCircle} label="Help & support" to="/help"/>
           </div>
           <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-            {site.phone_primary && <a href={telHref(site.phone_primary)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-semibold"><Phone size={16} className="text-primary"/> Call support</a>}
-            {site.whatsapp && <a href={`https://wa.me/${waNumber(site.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-2 text-xs font-semibold"><MessageCircle size={16} className="text-success-ink"/> WhatsApp</a>}
+            {site.phone_primary && <a href={telHref(site.phone_primary)} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-2 text-xs font-semibold"><Phone size={16} className="text-primary"/> Call support</a>}
+            {site.whatsapp && <a href={`https://wa.me/${waNumber(site.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-2 text-xs font-semibold"><MessageCircle size={16} className="text-success-ink"/> WhatsApp</a>}
           </div>
         </section>
       </div>
-      <section className="rounded-2xl border border-border bg-card p-3 sm:p-4">
+      <section className="rounded-lg border border-border bg-card p-3 sm:p-4">
         <h2 className="mb-2 text-base font-bold">Business</h2>
-        <Link to="/seller" className="flex min-h-16 items-center gap-3 rounded-xl bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></Link>
-        <Link to="/staff-invite" className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm font-semibold"><Store size={20} className="shrink-0 text-primary"/><span className="flex-1">My store memberships</span><ChevronRight size={18}/></Link>
-        {isAdmin && <Link to="/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></Link>}
+        <Link to="/seller" className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></Link>
+        <Link to="/staff-invite" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Store size={20} className="shrink-0 text-primary"/><span className="flex-1">My store memberships</span><ChevronRight size={18}/></Link>
+        {isAdmin && <Link to="/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></Link>}
       </section>
-      <button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><LogOut size={18}/>{signingOut ? "Signing out…" : "Log out"}</button>
+      <InstallAppButton/>
+      <button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><LogOut size={18}/>{signingOut ? "Signing out…" : "Log out"}</button>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
   );
 }
 
 function AccountRow({icon: Icon,label,to,hash}: Shortcut & {hash?: string}) {
-  return <Link to={to} hash={hash} className="flex min-h-14 min-w-0 items-center gap-3 py-2 text-sm font-medium hover:text-primary"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-primary"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
+  return <Link to={to} hash={hash} className="flex min-h-14 min-w-0 items-center gap-3 py-2 text-sm font-medium hover:text-primary"><span className="grid h-9 w-9 shrink-0 place-items-center text-foreground"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
 }
