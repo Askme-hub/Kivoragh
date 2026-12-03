@@ -34,52 +34,42 @@ export const useShop = create<Store>()(
       cart: [],
       wishlist: [],
       addToCart: (p, qty = 1) => {
+        if (!p.id || !Number.isSafeInteger(qty) || qty <= 0 || !Number.isFinite(p.price) || p.price < 0) return false;
         const s = get();
-        const max = p.stock ?? Infinity;
-        if (max <= 0) return false;
-        const existing = s.cart.find((c) => c.product.id === p.id);
+        const existing = s.cart.find(c => c.product.id === p.id);
+        const max = p.stock;
         const desired = (existing?.qty ?? 0) + qty;
-        const next = Math.min(desired, max);
-        set({
-          cart: existing
-            ? s.cart.map((c) =>
-                c.product.id === p.id ? { product: p, qty: next } : c
-              )
-            : [...s.cart, { product: p, qty: next }],
-        });
-        return next === desired;
+        if (max == null || !Number.isSafeInteger(max) || max <= 0 || !Number.isSafeInteger(desired) || desired > max) return false;
+        set({cart: existing ? s.cart.map(c => c.product.id === p.id ? {product:p,qty:desired} : c) : [...s.cart,{product:p,qty:desired}]});
+        return true;
       },
       removeFromCart: (id) =>
         set((s) => ({ cart: s.cart.filter((c) => c.product.id !== id) })),
       updateQty: (id, qty) => {
+        if (!Number.isSafeInteger(qty) || qty < 0) return false;
         const s = get();
-        const item = s.cart.find((c) => c.product.id === id);
+        const item = s.cart.find(c => c.product.id === id);
         if (!item) return false;
-        if (qty <= 0) {
-          set({ cart: s.cart.filter((c) => c.product.id !== id) });
+        if (qty === 0) {
+          set({cart:s.cart.filter(c => c.product.id !== id)});
           return true;
         }
-        const max = item.product.stock ?? Infinity;
-        const next = Math.min(qty, max);
-        set({
-          cart: s.cart.map((c) => (c.product.id === id ? { ...c, qty: next } : c)),
-        });
-        return next === qty;
+        // Decreases are allowed even when stock is below the requested quantity.
+        if (qty > item.qty && (item.product.stock == null || !Number.isSafeInteger(item.product.stock) || qty > item.product.stock)) return false;
+        if (qty !== item.qty) set({cart:s.cart.map(c => c.product.id === id ? {...c,qty} : c)});
+        return true;
       },
       syncStock: (stocks) =>
-        set((s) => ({
-          cart: s.cart.flatMap((c) => {
-            const stock = stocks[c.product.id];
-            if (stock === undefined) return [c];
-            if (stock <= 0) return [];
-            return [
-              {
-                product: { ...c.product, stock },
-                qty: Math.min(c.qty, stock),
-              },
-            ];
-          }),
-        })),
+        set((s) => {
+          let changed=false;
+          const cart=s.cart.map(c => {
+            const stock=stocks[c.product.id];
+            if (!Number.isSafeInteger(stock) || stock<0 || stock===c.product.stock) return c;
+            changed=true;
+            return {...c,product:{...c.product,stock}};
+          });
+          return changed ? {cart} : s;
+        }),
       clearCart: () => set({ cart: [] }),
       toggleWishlist: (p) =>
         set((s) => ({
