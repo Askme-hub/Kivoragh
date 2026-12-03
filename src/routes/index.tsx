@@ -39,12 +39,12 @@ function Heading({title,category,subtitle}:{title:string;category?:string;subtit
 
 function ProductRail({items}:{items:Product[]}){
   return <div className="flex snap-x snap-proximity gap-2 overflow-x-auto px-3 pb-3 scrollbar-none">
-    {items.map(p=><div key={p.id} className="w-[calc((100%-8px)/2)] min-w-[136px] max-w-[220px] shrink-0 snap-start"><HomeProductCard product={p}/></div>)}
+    {items.map(p=><div key={p.id} className="w-[calc(50%_-_4px)] min-w-[136px] max-w-[220px] shrink-0 snap-start"><HomeProductCard product={p}/></div>)}
   </div>;
 }
 
 function SkeletonRail(){
-  return <div aria-hidden="true" className="flex gap-2 overflow-hidden px-3 pb-3">{[0,1,2].map(i=><div key={i} className="h-52 w-[calc((100%-8px)/2)] min-w-[136px] max-w-[220px] shrink-0 rounded-lg bg-muted"/>)}</div>;
+  return <div aria-hidden="true" className="flex gap-2 overflow-hidden px-3 pb-3">{[0,1,2].map(i=><div key={i} className="h-52 w-[calc(50%_-_4px)] min-w-[136px] max-w-[220px] shrink-0 rounded-lg bg-muted"/>)}</div>;
 }
 
 function FlashSection(){
@@ -78,7 +78,7 @@ function FlashSection(){
 function Home(){
   const site=useSiteContent();
   const {data:products=[],isLoading,isError:productsError,refetch:retryProducts}=useProductPreview(undefined,12);
-  const {data:categories=[],isError:categoriesError,refetch:retryCategories}=useCategories();
+  const {data:categories=[],isLoading:categoriesLoading,isError:categoriesError,refetch:retryCategories}=useCategories();
   const {data:banners=[],isLoading:bannersLoading}=useBanners(true);
   const [categoryLimit,setCategoryLimit]=useState(4);
   const visibleCategories=categories.slice(0,12);
@@ -90,7 +90,7 @@ function Home(){
     {bannersLoading?<div className="aspect-[2/1] rounded-xl bg-muted" aria-label="Loading promotions"/>:banners.length>0&&<BannerSlider banners={banners}/>}
     <section aria-label="Shop by category" className="rounded-xl bg-card">
       <Heading title="Shop by category"/>
-      {categoriesError&&categories.length===0?<button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" onClick={()=>void retryCategories()}>Retry categories</button>:<div className="grid grid-cols-4 gap-x-2 gap-y-3 px-3 pb-3 sm:grid-cols-6 lg:grid-cols-8">
+      {categoriesLoading?<div className="grid grid-cols-4 gap-2 px-3 pb-3">{[0,1,2,3].map(i=><div key={i} className="aspect-square rounded-lg bg-muted"/>)}</div>:categoriesError&&categories.length===0?<button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" onClick={()=>void retryCategories()}>Retry categories</button>:<div className="grid grid-cols-4 gap-x-2 gap-y-3 px-3 pb-3 sm:grid-cols-6 lg:grid-cols-8">
         {visibleCategories.map(c=>{
           const photo=categoryPhoto(c);
           return <Link key={c.id} to="/categories" search={{c:c.name}} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
