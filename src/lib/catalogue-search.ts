@@ -6,23 +6,22 @@ export type SearchSort="newest"|"price-low"|"price-high"|"name";
 import { searchTerms } from "./search-terms";
 export { cleanSearch, searchTerms } from "./search-terms";
 function matchingProducts(terms:string[]){
-  let query=supabase.from("products").select(PRODUCT_FIELDS,{count:"exact"}).eq("approval_status","approved");
+  let query=supabase.from("products").select(PRODUCT_FIELDS,{count:"exact"}).eq("approval_status","approved").gt("stock",0);
   for(const term of terms){
     const pattern="*"+term+"*";
     query=query.or("name.ilike."+pattern+",category.ilike."+pattern+",description.ilike."+pattern);
   }
   return query;
 }
-export function useSearchPages(value:string,sort:SearchSort,inStock:boolean){
+export function useSearchPages(value:string,sort:SearchSort,_inStock:boolean){
   const terms=searchTerms(value);
   return useInfiniteQuery({
-    queryKey:["products","search-pages",terms,sort,inStock],
+    queryKey:["products","search-pages",terms,sort,"available"],
     enabled:terms.length>0,
     initialPageParam:0,
     staleTime:30_000,
     queryFn:async({pageParam,signal})=>{
       let query=matchingProducts(terms);
-      if(inStock)query=query.gt("stock",0);
       if(sort==="price-low"||sort==="price-high")query=query.order("price",{ascending:sort==="price-low"});
       else if(sort==="name")query=query.order("name",{ascending:true});
       else query=query.order("created_at",{ascending:false});
@@ -36,11 +35,11 @@ export function useSearchPages(value:string,sort:SearchSort,inStock:boolean){
 export function useSearchSuggestions(value:string,enabled:boolean){
   const terms=searchTerms(value);
   return useQuery({
-    queryKey:["products","search-suggestions",terms],
+    queryKey:["products","search-suggestions",terms,"available"],
     enabled:enabled&&terms.join("").length>=2,
     staleTime:60_000,
     queryFn:async({signal})=>{
-      let query=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved");
+      let query=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved").gt("stock",0);
       for(const term of terms)query=query.ilike("name","%"+term+"%");
       const {data,error}=await query.order("name",{ascending:true}).order("id",{ascending:true}).limit(6).abortSignal(signal);
       if(error)throw error;
