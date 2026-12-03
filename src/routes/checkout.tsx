@@ -43,7 +43,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DetectLocationButton } from "@/components/DetectLocationButton";
+import { LocationPicker,PickupMap,coordinates,type Coordinates } from "@/components/LocationPicker";
 
 export const Route = createFileRoute("/checkout")({
   component: () => <ClientOnly fallback={<PageHeader title="Checkout" />}><Checkout /></ClientOnly>,
@@ -187,6 +187,7 @@ function Checkout() {
     address: "",
     notes: "",
   });
+  const [addressPoint,setAddressPoint]=useState<Coordinates|null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveAsDefault, setSaveAsDefault] = useState(true);
   const [paying, setPaying] = useState(false);
@@ -249,6 +250,7 @@ function Checkout() {
           region: s.pickup_region ?? "",
           fee: s.pickup_fee,
           shop: s.shop_name,
+          point:coordinates(s.pickup_latitude,s.pickup_longitude),
         })),
     [sellerDelivery,cartSellerIds.length,cart],
   );
@@ -338,6 +340,7 @@ function Checkout() {
   }, [cart.length, paying, router]);
 
   const set = (k: keyof typeof form, v: string) => {
+    if(k==="region"||k==="city"||k==="address")setAddressPoint(null);
     setForm((f) => ({ ...f, [k]: v }));
     setErrors((e) => ({ ...e, [k]: "" }));
   };
@@ -364,10 +367,13 @@ function Checkout() {
         notes: parsed.data.notes ?? null,
         delivery_type: "door",
         pickup_station: null,
+        latitude:addressPoint?.lat??null,
+        longitude:addressPoint?.lng??null,
         is_default: saveAsDefault || addresses.length === 0,
       });
       setSelectedId(saved.id);
       setShowForm(false);
+      setAddressPoint(null);
       toast.success("Address saved");
     } catch (e: any) {
       toast.error(e.message ?? "Could not save");
@@ -439,6 +445,8 @@ function Checkout() {
       notes: selected.notes ?? "",
       delivery_type: deliveryType,
       pickup_station: deliveryType === "pickup" ? pickupStation : "",
+      latitude:deliveryType==="door"?selected.latitude??null:null,
+      longitude:deliveryType==="door"?selected.longitude??null:null,
     };
     const foodOrderPayload = isFoodOrder
       ? { scheduled_for: foodTiming === "scheduled" ? new Date(foodScheduleLocal).toISOString() : null }
@@ -742,7 +750,7 @@ function Checkout() {
                 ) : stations.length === 0 ? (
                   <div className="py-5 text-center"><Store size={48} strokeWidth={1.2} className="mx-auto text-muted-foreground" /><p className="mt-3 text-sm font-semibold">No pickup stations available</p><p className="mx-auto mt-2 max-w-xs text-xs text-muted-foreground">The shops in your cart do not currently offer a pickup station.</p><Button variant="outline" className="mt-4" onClick={() => setDeliveryType("door")}><Truck size={16} />Use Door Delivery</Button></div>
                 ) : (
-                  <div className="space-y-2">{stations.map((station) => <Button key={station.id} variant="outline" aria-pressed={pickupStation === station.label} onClick={() => setPickupStation(station.label)} className={cn("h-auto w-full justify-between whitespace-normal px-3 py-3 text-left", pickupStation === station.label && "border-primary bg-primary-soft")}><span className="min-w-0"><span className="block text-sm font-semibold">{station.label}</span><span className="block text-xs text-muted-foreground">{station.shop} · {station.region}</span></span><span className="shrink-0 text-sm">{formatGHC(station.fee)}</span></Button>)}</div>
+                  <div className="space-y-2">{stations.map((station) => <div key={station.id}><Button key={station.id} variant="outline" aria-pressed={pickupStation === station.label} onClick={() => setPickupStation(station.label)} className={cn("h-auto w-full justify-between whitespace-normal px-3 py-3 text-left", pickupStation === station.label && "border-primary bg-primary-soft")}><span className="min-w-0"><span className="block text-sm font-semibold">{station.label}</span><span className="block text-xs text-muted-foreground">{station.shop} · {station.region}</span></span><span className="shrink-0 text-sm">{formatGHC(station.fee)}</span></Button>{station.point?<PickupMap key={station.point.lat+","+station.point.lng} point={station.point}/>:<p className="mt-1 text-xs text-muted-foreground">Map pin not provided by this seller.</p>}</div>)}</div>
                 )}
               </div>
             </section>
@@ -849,14 +857,6 @@ function Checkout() {
                       {addresses.length === 0 ? "Add your first address" : "New address"}
                     </p>
 
-                    <DetectLocationButton
-                      onDetected={(a) => {
-                        if (a.region) set("region", a.region);
-                        if (a.city) set("city", a.city);
-                        if (a.address) set("address", a.address);
-                      }}
-                    />
-
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field
                         label="Label"
@@ -939,6 +939,7 @@ function Checkout() {
                       </div>
                     </details>
 
+                    <LocationPicker key={JSON.stringify([form.region,form.city,form.address])} value={addressPoint} onChange={setAddressPoint} disabled={saveAddress.isPending}/>
                     <label className="flex cursor-pointer items-center gap-2.5 text-sm">
                       <input
                         type="checkbox"
@@ -1345,7 +1346,7 @@ function AddressCard({
             )}
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">{a.phone}</p>
-          <p className="mt-1 break-words text-sm leading-snug">{a.address}</p>
+          <p className="mt-1 break-words text-sm leading-snug">{a.address}</p>{coordinates(a.latitude,a.longitude)&&<p className="text-xs text-primary">GPS/map pin saved</p>}
           <p className="text-xs text-muted-foreground">
             {a.city}, {a.region}
           </p>
