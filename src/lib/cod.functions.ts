@@ -36,6 +36,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
         items: z.array(ItemSchema).min(1).max(100),
         delivery: DeliverySchema,
         coupon_code: z.string().trim().max(50).optional(),
+    expected_order_total: z.number().finite().min(0).max(1000000000).optional(),
         use_store_credit: z.boolean().optional().default(false),
         store_credit_amount: z.number().min(0).max(1000000000).optional(),
         food_order: z.object({ scheduled_for: z.string().datetime().nullable().optional() }).optional(),
@@ -63,26 +64,34 @@ export const placeCODOrder = createServerFn({ method: "POST" })
       throw new Error("You have 3 pending Pay on Delivery orders. Please receive them before ordering more.");
 
     // 3) Re-price every item from the database (never trust client prices)
-    if (data.items.some((i) => !i.product_id)) throw new Error("Invalid cart item");
-    const { data: dbProds } = await supabaseAdmin
+    if (data.items.some((i) => !i.product_id) || new Set(data.items.map(i=>i.product_id)).size !== data.items.length) throw new Error("Invalid or duplicate cart item");
+    const { data: dbProds, error: productError } = await supabaseAdmin
       .from("products").select("id, name, price, old_price, image_url, stock, approval_status")
       .in("id", data.items.map((i) => i.product_id!) );
+    if(productError)throw new Error("Could not verify product prices. Please try again.");
     const pmap = new Map((dbProds ?? []).map((p) => [p.id, p]));
-    const { data: flash } = await supabaseAdmin
+    const { data: flash, error: flashError } = await supabaseAdmin
       .from("flash_sale_items").select("product_id, sale_price, flash_sales!inner(active, starts_at, ends_at)")
       .in("product_id", data.items.map((i) => i.product_id!));
+    if(flashError)throw new Error("Could not verify promotional prices. Please try again.");
     const now = Date.now();
     const flashPrice = new Map<string, number>();
     for (const f of (flash ?? []) as any[]) {
       const fs = f.flash_sales;
-      if (fs?.active && new Date(fs.starts_at).getTime() <= now && new Date(fs.ends_at).getTime() > now)
-        flashPrice.set(f.product_id, Number(f.sale_price));
+      if (fs?.active && new Date(fs.starts_at).getTime() <= now && new Date(fs.ends_at).getTime() > now) {
+        const price=Number(f.sale_price),prior=flashPrice.get(f.product_id);
+        if(!Number.isFinite(price)||price<0||(prior!==undefined&&prior!==price))throw new Error("Conflicting promotion prices. Please return to your cart.");
+        flashPrice.set(f.product_id,price);
+      }
     }
     data.items = data.items.map((i) => {
       const p = pmap.get(i.product_id!);
       if (!p || p.approval_status !== "approved") throw new Error(`${i.name} is no longer available`);
       if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
-      return { ...i, name: p.name, price: flashPrice.get(p.id) ?? Number(p.price), old_price: p.old_price, image_url: p.image_url };
+      const price=flashPrice.get(p.id)??Number(p.price);
+      if(!Number.isFinite(price)||price<0)throw new Error("Invalid product price");
+      if(data.expected_order_total!==undefined&&Math.round(price*100)!==Math.round(i.price*100))throw new Error("Product prices changed. Please return to your cart and review the updated prices.");
+      return { ...i, name: p.name, price, old_price: p.old_price, image_url: p.image_url };
     });
 
     // 3b) COD only when every shop is in the buyer's delivery region
@@ -106,25 +115,30 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     const itemCount = data.items.reduce((a, i) => a + i.qty, 0);
 
     // Delivery fee comes from the sellers' store settings
-    const { data: zoneRows } = await supabaseAdmin.from("delivery_zones").select("*").order("sort");
+    const { data: zoneRows, error: zonesError } = await supabaseAdmin.from("delivery_zones").select("*").order("sort");
+    if(zonesError)throw new Error("Could not verify delivery fees");
     const zones = normalizeZones(zoneRows);
     const productIds = data.items.map((i) => i.product_id).filter(Boolean) as string[];
     let shipping = data.delivery.delivery_type === "pickup" ? 10 : itemsTotal >= 150 ? 0 : zoneForRegion(data.delivery.region, zones).fee;
     if (productIds.length > 0) {
-      const { data: prods } = await supabaseAdmin
+      const { data: prods, error: sellerLookupError } = await supabaseAdmin
         .from("products")
         .select("seller_id")
         .in("id", productIds);
+      if(sellerLookupError)throw new Error("Could not verify delivery sellers");
       const sellerIds = [...new Set((prods ?? []).map((p) => p.seller_id).filter(Boolean))] as string[];
+      if(data.delivery.delivery_type==="pickup"&&(sellerIds.length!==1||prods?.length!==productIds.length||prods?.some(p=>!p.seller_id)))throw new Error("Pickup requires products from one seller. Choose door delivery or separate your cart.");
       if (sellerIds.length > 0) {
-        const { data: sellers } = await supabaseAdmin
+        const { data: sellers, error: deliveryError } = await supabaseAdmin
           .from("seller_profiles")
-          .select("door_delivery_fee, pickup_enabled, pickup_fee")
+          .select("door_delivery_fee, pickup_enabled, pickup_fee, pickup_station")
           .in("user_id", sellerIds);
+        if(deliveryError||sellers?.length!==sellerIds.length)throw new Error("Could not verify seller delivery settings");
         if (sellers && sellers.length > 0) {
           if (data.delivery.delivery_type === "pickup") {
-            const p = sellers.filter((s: any) => s.pickup_enabled).reduce((a: number, s: any) => a + Number(s.pickup_fee ?? 10), 0);
-            shipping = p > 0 ? p : 10;
+            const seller=sellers[0];
+            if(!seller.pickup_enabled||!seller.pickup_station||seller.pickup_station!==data.delivery.pickup_station)throw new Error("Pickup station is no longer available. Choose a valid station.");
+            shipping=Number(seller.pickup_fee??10);
           } else {
             shipping = doorDeliveryFee(data.delivery.region, sellers.map((s: any) => Number(s.door_delivery_fee ?? 0)), zones);
           }
@@ -140,6 +154,8 @@ export const placeCODOrder = createServerFn({ method: "POST" })
       discount = res.discount;
     }
     const total = Math.max(0, itemsTotal + shipping - discount);
+    if(!Number.isFinite(shipping)||shipping<0||!Number.isFinite(total))throw new Error("Invalid delivery total");
+    if(data.expected_order_total!==undefined&&Math.round(total*100)!==Math.round(data.expected_order_total*100))throw new Error("Order total changed. Review your cart and delivery fees before confirming.");
 if (total <= 0) throw new Error("Invalid cart total");
 
     const { data: order, error } = await supabaseAdmin
