@@ -70,10 +70,10 @@ export const placeCODOrder = createServerFn({ method: "POST" })
       .in("id", data.items.map((i) => i.product_id!) );
     if(productError)throw new Error("Could not verify product prices. Please try again.");
     const pmap = new Map((dbProds ?? []).map((p) => [p.id, p]));
-    const { data: flash, error: flashError } = await supabaseAdmin
-      .from("flash_sale_items").select("product_id, sale_price, flash_sales!inner(active, starts_at, ends_at)")
+    const { data: flash, error: flashError, count: flashCount } = await supabaseAdmin
+      .from("flash_sale_items").select("product_id, sale_price, flash_sales!inner(active, starts_at, ends_at)", {count:"exact"})
       .in("product_id", data.items.map((i) => i.product_id!));
-    if(flashError)throw new Error("Could not verify promotional prices. Please try again.");
+    if(flashError||flashCount!==(flash?.length??0))throw new Error("Could not verify promotional prices. Please try again.");
     const now = Date.now();
     const flashPrice = new Map<string, number>();
     for (const f of (flash ?? []) as any[]) {
@@ -96,10 +96,12 @@ export const placeCODOrder = createServerFn({ method: "POST" })
 
     // 3b) COD only when every shop is in the buyer's delivery region
     {
-      const { data: sp } = await supabaseAdmin.from("products").select("seller_id").in("id", data.items.map((i) => i.product_id!));
+      const { data: sp, error: spError } = await supabaseAdmin.from("products").select("seller_id").in("id", data.items.map((i) => i.product_id!));
+      if(spError||sp?.length!==data.items.length)throw new Error("Could not verify seller eligibility");
       const sids = [...new Set((sp ?? []).map((p: any) => p.seller_id).filter(Boolean))] as string[];
       if (sids.length > 0) {
-        const { data: shops } = await supabaseAdmin.from("seller_profiles").select("shop_name, store_region, deliver_all_regions").in("user_id", sids);
+        const { data: shops, error: shopsError } = await supabaseAdmin.from("seller_profiles").select("shop_name, store_region, deliver_all_regions").in("user_id", sids);
+        if(shopsError||shops?.length!==sids.length)throw new Error("Could not verify Pay on Delivery eligibility");
         const far = (shops ?? []).filter((s: any) => !s.deliver_all_regions && (s.store_region ?? "") !== data.delivery.region);
         if (far.length > 0)
           throw new Error(`Pay on Delivery is only available for shops in ${data.delivery.region}. ${far.map((s: any) => s.shop_name).join(", ")} ships from another region — please pay online.`);
