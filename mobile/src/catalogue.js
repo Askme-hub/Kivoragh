@@ -37,12 +37,13 @@ async function withDeadline(query,signal){
   }finally{clearTimeout(timer);signal?.removeEventListener("abort",cancel);}
 }
 
-export async function catalogue({search="",category="",promotion=false,offset=0,signal}){
+export async function catalogue({search="",category="",subcategory="",promotion=false,offset=0,signal}){
   if(!client)throw Error("Mobile catalogue configuration is missing.");
   let q=client.from("storefront_product_prices")
     .select("id,name,description,price,old_price,image_url,stock,category,price_status,promotion_ends_at")
     .eq("approval_status","approved").gt("stock",0).not("price","is",null);
   if(category)q=q.eq("category",category);
+  if(subcategory)q=q.eq("subcategory_id",subcategory);
   if(promotion)q=q.eq("price_status","promotion");
   const terms=[...new Set(search.trim().slice(0,120).toLowerCase().match(/[\p{L}\p{N}]+/gu)??[])].slice(0,12);
   for(const term of terms)q=q.or("name.ilike.*"+term+"*,category.ilike.*"+term+"*,description.ilike.*"+term+"*");
@@ -68,5 +69,22 @@ export async function banners(signal){
   if(!client)throw Error("Missing public configuration");
   const {data,error}=await withDeadline(client.from("banners").select("id,title,image_url").eq("is_active",true).order("sort_order",{ascending:true}).order("created_at",{ascending:false}).limit(8),signal);
   if(error)throw error;
-  return data??[];
+  return (data??[]).map(b=>({...b,image_url:imageUrl(b.image_url)}));
+}
+
+export async function subcategories(id,signal){
+  if(!client)throw Error("Missing public configuration");
+  const {data,error}=await withDeadline(client.from("category_subcategories").select("id,name,group_name,image_url").eq("category_id",id).order("group_name").order("sort_order").order("name").limit(300),signal);
+  if(error)throw error;
+  return (data??[]).map(c=>({...c,image_url:imageUrl(c.image_url)}));
+}
+export async function savedProducts(ids,signal){
+  if(!client)throw Error("Missing public configuration");
+  const rows=[];
+  for(let i=0;i<ids.length;i+=50){
+    const {data,error}=await withDeadline(client.from("storefront_product_prices").select("id,name,price,old_price,image_url,stock,category").eq("approval_status","approved").in("id",ids.slice(i,i+50)),signal);
+    if(error)throw error;
+    rows.push(...(data??[]));
+  }
+  return rows;
 }
