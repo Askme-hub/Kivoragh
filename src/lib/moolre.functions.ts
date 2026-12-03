@@ -40,6 +40,7 @@ export const startMoolrePayment = createServerFn({ method: "POST" })
     items: z.array(ItemSchema).min(1).max(100),
     delivery: DeliverySchema,
     coupon_code: z.string().trim().max(50).optional(),
+    expected_order_total: z.number().finite().min(0).max(1000000000).optional(),
     use_store_credit: z.boolean().optional().default(false),
     store_credit_amount: z.number().min(0).max(1000000000).optional(),
     food_order: z.object({ scheduled_for: z.string().datetime().nullable().optional() }).optional(),
