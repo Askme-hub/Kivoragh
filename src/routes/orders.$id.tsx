@@ -1,5 +1,6 @@
 import { OrderTracking } from "@/components/OrderTracking";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { DestinationLink } from "@/components/DestinationLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -442,6 +443,7 @@ function OrderDetails() {
             <p className="text-muted-foreground">
               {data.delivery_city}, {data.delivery_region}
             </p>
+            <DestinationLink lat={data.destination_latitude} lng={data.destination_longitude} pickup={data.delivery_type==="pickup"}/>
             {data.delivery_notes && (
               <p className="text-sm text-muted-foreground italic mt-2 bg-muted/40 p-2 rounded">
                 Note: {data.delivery_notes}

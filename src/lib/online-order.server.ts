@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export type OnlineOrderInput = {
   items: { product_id?: string | null; name: string; price: number; old_price?: number | null; image_url?: string | null; qty: number }[];
-  delivery: { name: string; phone: string; region: string; city: string; address: string; notes?: string; delivery_type: "door" | "pickup"; pickup_station?: string };
+  delivery: { name: string; phone: string; region: string; city: string; address: string; notes?: string; delivery_type: "door" | "pickup"; pickup_station?: string; latitude?:number|null; longitude?:number|null };
   coupon_code?: string;
   expected_order_total?: number;
   food_order?: { scheduled_for?: string | null };
@@ -55,6 +55,9 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     if(zonesError)throw new Error("Could not verify delivery fees");
     const zones = normalizeZones(zoneRows);
     const productIds = data.items.map((i) => i.product_id).filter(Boolean) as string[];
+    const validPoint=(lat:unknown,lng:unknown)=>typeof lat==="number"&&typeof lng==="number"&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;
+    let destination=data.delivery.delivery_type==="door"?validPoint(data.delivery.latitude,data.delivery.longitude):null;
+    if(data.delivery.delivery_type==="door"&&(data.delivery.latitude!=null||data.delivery.longitude!=null)&&!destination)throw new Error("Invalid delivery location pin");
     let shipping = data.delivery.delivery_type === "pickup" ? 10 : (itemsTotal >= 150 ? 0 : zoneForRegion(data.delivery.region, zones).fee);
     if (productIds.length > 0) {
       const { data: prods, error: sellerLookupError } = await supabaseAdmin
@@ -67,7 +70,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
       if (sellerIds.length > 0) {
         const { data: sellers, error: deliveryError } = await supabaseAdmin
           .from("seller_profiles")
-          .select("door_delivery_fee, pickup_enabled, pickup_fee, pickup_station")
+          .select("door_delivery_fee, pickup_enabled, pickup_fee, pickup_station, pickup_latitude, pickup_longitude")
           .in("user_id", sellerIds);
         if(deliveryError||sellers?.length!==sellerIds.length)throw new Error("Could not verify seller delivery settings");
         if (sellers && sellers.length > 0) {
@@ -75,6 +78,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
             const seller=sellers[0];
             if(!seller.pickup_enabled||!seller.pickup_station||seller.pickup_station!==data.delivery.pickup_station)throw new Error("Pickup station is no longer available. Choose a valid station.");
             shipping=Number(seller.pickup_fee??10);
+            destination=validPoint(seller.pickup_latitude,seller.pickup_longitude);
           } else {
             shipping = doorDeliveryFee(data.delivery.region, sellers.map((s: any) => Number(s.door_delivery_fee ?? 0)), zones);
           }
@@ -116,6 +120,8 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
         delivery_notes: data.delivery.notes || null,
         delivery_type: data.delivery.delivery_type,
         pickup_station: data.delivery.pickup_station || null,
+        destination_latitude:destination?.lat??null,
+        destination_longitude:destination?.lng??null,
         shipping_fee: shipping,
         delivery_zone: data.delivery.delivery_type === "pickup" ? null : zoneForRegion(data.delivery.region, zones).id,
         discount,

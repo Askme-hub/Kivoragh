@@ -15,6 +15,8 @@ export type Address = {
   delivery_type: "door" | "pickup";
   pickup_station: string | null;
   is_default: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export function useAddresses(enabled = true) {

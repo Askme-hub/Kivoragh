@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
+import { LocationPicker,coordinates,type Coordinates } from "@/components/LocationPicker";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -35,6 +36,7 @@ function SellerProfilePage() {
   const [pickupStation, setPickupStation] = useState("");
   const [pickupRegion, setPickupRegion] = useState("Greater Accra");
   const [pickupFee, setPickupFee] = useState("10");
+  const [pickupPoint,setPickupPoint]=useState<Coordinates|null>(null);
   const [busy, setBusy] = useState(false);
   const [foodSeller, setFoodSeller] = useState(false);
   const [foodAccepting, setFoodAccepting] = useState(false);
@@ -61,6 +63,7 @@ function SellerProfilePage() {
       setPickupStation((profile as any).pickup_station ?? "");
       setPickupRegion((profile as any).pickup_region ?? "Greater Accra");
       setPickupFee(String((profile as any).pickup_fee ?? 10));
+      setPickupPoint(coordinates(profile.pickup_latitude,profile.pickup_longitude));
     }
   }, [profile]);
 
@@ -130,6 +133,8 @@ function SellerProfilePage() {
         pickup_station: pickupEnabled ? pickupStation.trim() : null,
         pickup_region: pickupEnabled ? pickupRegion : null,
         pickup_fee: Math.max(0, Number(pickupFee) || 0),
+        pickup_latitude:pickupEnabled?pickupPoint?.lat??null:null,
+        pickup_longitude:pickupEnabled?pickupPoint?.lng??null:null,
       } as any)
       .eq("user_id", user.id);
     setBusy(false);
@@ -300,11 +305,11 @@ function SellerProfilePage() {
           <div className="space-y-3 pl-1">
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1">Pickup station name / address</label>
-              <input value={pickupStation} onChange={(e) => setPickupStation(e.target.value)} placeholder="e.g. Kivora Store, Adum" className={inputCls} />
+              <input value={pickupStation} onChange={(e) => {setPickupStation(e.target.value);setPickupPoint(null);}} placeholder="e.g. Kivora Store, Adum" className={inputCls} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1">Region</label>
-              <select value={pickupRegion} onChange={(e) => setPickupRegion(e.target.value)} className={inputCls}>
+              <select value={pickupRegion} onChange={(e) => {setPickupRegion(e.target.value);setPickupPoint(null);}} className={inputCls}>
                 {GH_REGIONS.map((r) => <option key={r}>{r}</option>)}
               </select>
             </div>
@@ -316,6 +321,7 @@ function SellerProfilePage() {
                 placeholder="10" className={inputCls}
               />
             </div>
+            <LocationPicker key={JSON.stringify([pickupStation,pickupRegion])} value={pickupPoint} onChange={setPickupPoint} publicPoint disabled={busy}/>
           </div>
         )}
       </div>

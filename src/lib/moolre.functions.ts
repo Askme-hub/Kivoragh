@@ -23,6 +23,8 @@ const DeliverySchema = z.object({
   notes: z.string().trim().max(500).optional().or(z.literal("")),
   delivery_type: z.enum(["door", "pickup"]).default("door"),
   pickup_station: z.string().trim().max(200).optional().or(z.literal("")),
+  latitude:z.number().finite().min(-90).max(90).nullable().optional(),
+  longitude:z.number().finite().min(-180).max(180).nullable().optional(),
 });
 
 async function ownOrder(orderId: string, userId: string) {
