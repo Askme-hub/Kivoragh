@@ -3,11 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { PRODUCT_FIELDS,toProduct,type DbProduct } from "./products";
 
 export type SearchSort="newest"|"price-low"|"price-high"|"name";
-export function cleanSearch(value:string){return value.trim().replace(/\s+/g," ").slice(0,120);}
-export function searchTerms(value:string){
-  // Only letters and numbers may enter a PostgREST filter expression.
-  return [...new Set((cleanSearch(value).toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]))].slice(0,12);
-}
+import { searchTerms } from "./search-terms";
+export { cleanSearch, searchTerms } from "./search-terms";
 function matchingProducts(terms:string[]){
   let query=supabase.from("products").select(PRODUCT_FIELDS,{count:"exact"}).eq("approval_status","approved");
   for(const term of terms){
