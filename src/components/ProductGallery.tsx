@@ -25,7 +25,7 @@ export function ProductGallery({ images, alt, overlay }: { images: string[]; alt
 
   const arrows = n > 1 && <>
     <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className="absolute left-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-foreground"><ChevronLeft size={21}/></button>
-    <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-border bg-card/95 text-foreground shadow-sm"><ChevronRight size={21}/></button>
+    <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-foreground"><ChevronRight size={21}/></button>
   </>;
   const thumbnails = n > 1 && <div className="flex gap-2 overflow-x-auto px-3 py-3 scrollbar-none">
     {images.map((img, k) => <button key={k} type="button" aria-label={`View photo ${k + 1}`} aria-pressed={i === k} onClick={() => setIndex(k)} className={`h-16 w-16 shrink-0 overflow-hidden rounded border-2 bg-product-backdrop ${i === k ? "border-primary" : "border-border"}`}>
@@ -49,7 +49,7 @@ export function ProductGallery({ images, alt, overlay }: { images: string[]; alt
         {overlay}
       </div>
       <div className="hidden md:block">{thumbnails}</div>
-      {n>1&&<div className="flex justify-center gap-1 py-1 md:hidden">{images.map((url,k)=><button key={k} type="button" aria-label={"View photo "+(k+1)} aria-pressed={i===k} onClick={()=>setIndex(k)} className="grid h-9 w-7 place-items-center"><span className={i===k?"h-2 w-5 rounded-full bg-foreground":"h-2 w-2 rounded-full border border-foreground"}/></button>)}</div>}
+      {n>1&&<div className="flex justify-center gap-1 py-1 md:hidden">{images.map((_,k)=><button key={k} type="button" aria-label={"View photo "+(k+1)} aria-pressed={i===k} onClick={()=>setIndex(k)} className="grid h-9 w-7 place-items-center"><span className={i===k?"h-2 w-5 rounded-full bg-foreground":"h-2 w-2 rounded-full border border-foreground"}/></button>)}</div>}
       <DialogContent aria-describedby={undefined} className="max-h-[92dvh] w-[calc(100%-1rem)] max-w-4xl overflow-y-auto rounded-2xl p-3 sm:p-5">
         <DialogTitle className="mr-10 text-sm">{alt} · {i + 1} / {n}</DialogTitle>
         <div className="relative flex h-[min(60dvh,600px)] items-center justify-center rounded-xl bg-product-backdrop" {...swipe}>
