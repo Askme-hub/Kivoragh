@@ -1,9 +1,9 @@
-import { memo, useCallback, useState } from "react";
+import { memo, useState } from "react";
 import { type Product, formatGHC, useShop } from "@/lib/store";
 import { Heart, Star, Minus, Plus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { useProductRatingsMap } from "@/lib/reviews";
+import { useProductRating } from "@/lib/reviews";
 
 function ProductPhoto({src,name,eager}:{src:string;name:string;eager:boolean}){
   const [failed,setFailed]=useState(false);
@@ -17,9 +17,8 @@ export const ProductCard=memo(function ProductCard({product,eager=false}:{produc
   const toggleWishlist=useShop(s=>s.toggleWishlist);
   const addToCart=useShop(s=>s.addToCart);
   const updateQty=useShop(s=>s.updateQty);
-  const selectRating=useCallback((map:Record<string,{avg:number;count:number}>)=>map[product.id],[product.id]);
-  const {data:rating}=useProductRatingsMap(selectRating);
   const stock=product.stock??0;
+  const {data:rating}=useProductRating(stock>0?product.id:undefined);
   const old=product.oldPrice!=null&&Number.isFinite(product.oldPrice)&&product.oldPrice>product.price?product.oldPrice:undefined;
   const discount=old?Math.round((old-product.price)*100/old):0;
   const add=()=>{

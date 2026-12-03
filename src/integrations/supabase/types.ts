@@ -2355,6 +2355,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_public_product_ratings: {
+        Args: { _product_ids: string[] }
+        Returns: { product_id: string; average_rating: number; review_count: number }[]
+      }
       accept_store_staff_invite: { Args: { _token: string }; Returns: Json }
       active_seller_plan: {
         Args: { _user_id: string }

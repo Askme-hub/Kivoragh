@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { createRatingBatcher } from "./rating-batcher";
 
 export type Review = {
   id: string;
@@ -157,26 +158,46 @@ export function useSellerReply() {
   });
 }
 
-/** Average rating + count for every reviewed product (one cached query for all cards). */
-export function useProductRatingsMap<T = Record<string, {avg:number;count:number}>>(select?: (map:Record<string,{avg:number;count:number}>)=>T) {
+const ratingBatchers=new WeakMap<QueryClient,ReturnType<typeof createRatingBatcher>>();
+function ratingBatcher(client:QueryClient){
+  let batch=ratingBatchers.get(client);
+  if(!batch){
+    batch=createRatingBatcher(async ids=>{
+      const {data,error}=await supabase.rpc("get_public_product_ratings",{_product_ids:ids});
+      if(error)throw error;
+      return data??[];
+    });
+    ratingBatchers.set(client,batch);
+  }
+  return batch;
+}
+export function useProductRating(productId:string|undefined){
+  const client=useQueryClient();
   return useQuery({
-    select,
-    queryKey: ["reviews", "ratings-map"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error, count } = await supabase.from("reviews").select("product_id, rating", {count:"exact"});
-      if (error) throw error;
-      // Never display an aggregate derived from a truncated API result.
-      if(count===null||count!==(data?.length??0))return {};
-      const acc: Record<string, { sum: number; count: number }> = {};
-      for (const r of data ?? []) {
-        const a = (acc[r.product_id] ??= { sum: 0, count: 0 });
-        a.sum += r.rating;
-        a.count += 1;
-      }
-      const out: Record<string, { avg: number; count: number }> = {};
-      for (const [k, v] of Object.entries(acc)) out[k] = { avg: Math.round((v.sum / v.count) * 10) / 10, count: v.count };
-      return out;
+    queryKey:["reviews","product-rating",productId],
+    enabled:!!productId,
+    staleTime:5*60_000,
+    queryFn:()=>ratingBatcher(client)(productId!),
+  });
+}
+
+/** Load the first three written reviews, then five at a time on request. */
+export function useProductReviewPages(productId:string){
+  return useInfiniteQuery({
+    queryKey:["reviews","product-pages",productId],
+    enabled:!!productId,
+    initialPageParam:0,
+    queryFn:async({pageParam,signal})=>{
+      const size=pageParam===0?3:5;
+      const {data,error,count}=await supabase.from("reviews")
+        .select("*",{count:"exact"}).eq("product_id",productId)
+        .gte("rating",1).lte("rating",5)
+        .order("created_at",{ascending:false}).order("id",{ascending:true})
+        .range(pageParam,pageParam+size-1).abortSignal(signal);
+      if(error)throw error;
+      const items=await attachNames(data??[]);
+      return {items,total:count,offset:pageParam,size};
     },
+    getNextPageParam:last=>last.items.length===last.size&&(last.total===null||last.offset+last.size<last.total)?last.offset+last.size:undefined,
   });
 }
