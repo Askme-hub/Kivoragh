@@ -2352,7 +2352,28 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      storefront_product_prices: {
+        Row: {
+          id: string
+          name: string
+          description: string | null
+          image_url: string | null
+          image_urls: string[] | null
+          category: string | null
+          subcategory_id: string | null
+          seller_id: string | null
+          stock: number
+          created_at: string
+          approval_status: string
+          regular_price: number
+          price: number | null
+          old_price: number | null
+          discount: number
+          price_status: string
+          promotion_ends_at: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       get_public_product_ratings: {
