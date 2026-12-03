@@ -109,26 +109,28 @@ export function useLiveStock() {
     let revision=0;
     const refreshCart=async()=>{
       const current=++revision;
-      const ids=useShop.getState().cart.map(c=>c.product.id);
+      const ids=[...new Set(useShop.getState().cart.map(c=>c.product.id))];
       if(!ids.length)return;
-      const {data,error}=await supabase.from("products").select("id,stock").in("id",ids);
-      if(error||cancelled||current!==revision||!data)return;
       const map: Record<string,number>={};
-      for(const row of data)map[row.id]=row.stock;
-      syncStock(map);
+      for(let i=0;i<ids.length;i+=100){
+        const {data,error}=await supabase.from("products").select("id,stock").in("id",ids.slice(i,i+100));
+        if(error||cancelled||current!==revision||!data)return;
+        for(const row of data)map[row.id]=row.stock;
+      }
+      if(!cancelled&&current===revision)syncStock(map);
     };
     const schedule=(cartChanged:boolean)=>{
       checkCart ||= cartChanged;
-      if(timer)return;
+      if(timer||document.visibilityState==="hidden")return;
       timer=setTimeout(()=>{
         timer=undefined;
-        if(cancelled)return;
+        if(cancelled||document.visibilityState==="hidden")return;
         void qc.invalidateQueries({queryKey:["products"]});
         void qc.invalidateQueries({queryKey:["products-grouped"]});
         void qc.invalidateQueries({queryKey:["store-products"]});
         void qc.invalidateQueries({queryKey:["pos-products"]});
         if(checkCart){checkCart=false;void refreshCart();}
-      },350);
+      },1000);
     };
     void refreshCart();
     const channel=supabase.channel(`products-stock-${Math.random().toString(36).slice(2)}`)
