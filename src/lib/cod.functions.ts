@@ -157,7 +157,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     let discount = 0;
     if (data.coupon_code) {
       const { computeCouponDiscount } = await import("./coupons.functions");
-      const res = await computeCouponDiscount(data.coupon_code, data.items);
+      const res = await computeCouponDiscount(data.coupon_code, data.items, userId);
       if (!res.valid) throw new Error(res.message);
       discount = res.discount;
     }

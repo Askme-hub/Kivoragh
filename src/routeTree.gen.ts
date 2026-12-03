@@ -20,10 +20,10 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as PosScannerRouteImport } from './routes/pos-scanner'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as MyReviewsRouteImport } from './routes/my-reviews'
 import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as PosScannerRouteImport } from './routes/pos-scanner'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RecentlyViewedRouteImport } from './routes/recently-viewed'
 import { Route as ReferralsRouteImport } from './routes/referrals'
@@ -34,6 +34,8 @@ import { Route as SellerRouteImport } from './routes/seller'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShippingRouteImport } from './routes/shipping'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as StaffInviteRouteImport } from './routes/staff-invite'
+import { Route as StaffPosRouteImport } from './routes/staff-pos'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VouchersRouteImport } from './routes/vouchers'
 import { Route as WishlistRouteImport } from './routes/wishlist'
@@ -66,10 +68,8 @@ import { Route as SellerCouponsRouteImport } from './routes/seller.coupons'
 import { Route as SellerMessagesRouteImport } from './routes/seller.messages'
 import { Route as SellerPosRouteImport } from './routes/seller.pos'
 import { Route as SellerProfileRouteImport } from './routes/seller.profile'
-import { Route as SellerStaffRouteImport } from './routes/seller.staff'
-import { Route as StaffInviteRouteImport } from './routes/staff-invite'
-import { Route as StaffPosRouteImport } from './routes/staff-pos'
 import { Route as SellerReviewsRouteImport } from './routes/seller.reviews'
+import { Route as SellerStaffRouteImport } from './routes/seller.staff'
 import { Route as SellerSubscriptionRouteImport } from './routes/seller.subscription'
 import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
@@ -142,11 +142,6 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PosScannerRoute = PosScannerRouteImport.update({
-  id: '/pos-scanner',
-  path: '/pos-scanner',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const MessagesRoute = MessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
@@ -160,6 +155,11 @@ const MyReviewsRoute = MyReviewsRouteImport.update({
 const OrdersRoute = OrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosScannerRoute = PosScannerRouteImport.update({
+  id: '/pos-scanner',
+  path: '/pos-scanner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -210,6 +210,16 @@ const ShippingRoute = ShippingRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffInviteRoute = StaffInviteRouteImport.update({
+  id: '/staff-invite',
+  path: '/staff-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffPosRoute = StaffPosRouteImport.update({
+  id: '/staff-pos',
+  path: '/staff-pos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -367,21 +377,6 @@ const SellerPosRoute = SellerPosRouteImport.update({
   path: '/pos',
   getParentRoute: () => SellerRoute,
 } as any)
-const StaffPosRoute = StaffPosRouteImport.update({
-  id: '/staff-pos',
-  path: '/staff-pos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StaffInviteRoute = StaffInviteRouteImport.update({
-  id: '/staff-invite',
-  path: '/staff-invite',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SellerStaffRoute = SellerStaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
-  getParentRoute: () => SellerRoute,
-} as any)
 const SellerProfileRoute = SellerProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -390,6 +385,11 @@ const SellerProfileRoute = SellerProfileRouteImport.update({
 const SellerReviewsRoute = SellerReviewsRouteImport.update({
   id: '/reviews',
   path: '/reviews',
+  getParentRoute: () => SellerRoute,
+} as any)
+const SellerStaffRoute = SellerStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
   getParentRoute: () => SellerRoute,
 } as any)
 const SellerSubscriptionRoute = SellerSubscriptionRouteImport.update({
@@ -486,10 +486,10 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
-  '/pos-scanner': typeof PosScannerRoute
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/pos-scanner': typeof PosScannerRoute
   '/privacy': typeof PrivacyRoute
   '/recently-viewed': typeof RecentlyViewedRoute
   '/referrals': typeof ReferralsRoute
@@ -500,6 +500,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shipping': typeof ShippingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/staff-invite': typeof StaffInviteRoute
+  '/staff-pos': typeof StaffPosRoute
   '/terms': typeof TermsRoute
   '/vouchers': typeof VouchersRoute
   '/wishlist': typeof WishlistRoute
@@ -529,10 +531,8 @@ export interface FileRoutesByFullPath {
   '/seller/messages': typeof SellerMessagesRoute
   '/seller/pos': typeof SellerPosRouteWithChildren
   '/seller/profile': typeof SellerProfileRoute
-  '/seller/staff': typeof SellerStaffRoute
-  '/staff-invite': typeof StaffInviteRoute
-  '/staff-pos': typeof StaffPosRoute
   '/seller/reviews': typeof SellerReviewsRoute
+  '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -564,9 +564,9 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
-  '/pos-scanner': typeof PosScannerRoute
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
+  '/pos-scanner': typeof PosScannerRoute
   '/privacy': typeof PrivacyRoute
   '/recently-viewed': typeof RecentlyViewedRoute
   '/referrals': typeof ReferralsRoute
@@ -576,6 +576,8 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shipping': typeof ShippingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/staff-invite': typeof StaffInviteRoute
+  '/staff-pos': typeof StaffPosRoute
   '/terms': typeof TermsRoute
   '/vouchers': typeof VouchersRoute
   '/wishlist': typeof WishlistRoute
@@ -604,10 +606,8 @@ export interface FileRoutesByTo {
   '/seller/coupons': typeof SellerCouponsRoute
   '/seller/messages': typeof SellerMessagesRoute
   '/seller/profile': typeof SellerProfileRoute
-  '/seller/staff': typeof SellerStaffRoute
-  '/staff-invite': typeof StaffInviteRoute
-  '/staff-pos': typeof StaffPosRoute
   '/seller/reviews': typeof SellerReviewsRoute
+  '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -641,10 +641,10 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
-  '/pos-scanner': typeof PosScannerRoute
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/pos-scanner': typeof PosScannerRoute
   '/privacy': typeof PrivacyRoute
   '/recently-viewed': typeof RecentlyViewedRoute
   '/referrals': typeof ReferralsRoute
@@ -655,6 +655,8 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shipping': typeof ShippingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/staff-invite': typeof StaffInviteRoute
+  '/staff-pos': typeof StaffPosRoute
   '/terms': typeof TermsRoute
   '/vouchers': typeof VouchersRoute
   '/wishlist': typeof WishlistRoute
@@ -684,10 +686,8 @@ export interface FileRoutesById {
   '/seller/messages': typeof SellerMessagesRoute
   '/seller/pos': typeof SellerPosRouteWithChildren
   '/seller/profile': typeof SellerProfileRoute
-  '/seller/staff': typeof SellerStaffRoute
-  '/staff-invite': typeof StaffInviteRoute
-  '/staff-pos': typeof StaffPosRoute
   '/seller/reviews': typeof SellerReviewsRoute
+  '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -722,10 +722,10 @@ export interface FileRouteTypes {
     | '/help'
     | '/inbox'
     | '/login'
-    | '/pos-scanner'
     | '/messages'
     | '/my-reviews'
     | '/orders'
+    | '/pos-scanner'
     | '/privacy'
     | '/recently-viewed'
     | '/referrals'
@@ -736,6 +736,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shipping'
     | '/sitemap.xml'
+    | '/staff-invite'
+    | '/staff-pos'
     | '/terms'
     | '/vouchers'
     | '/wishlist'
@@ -765,10 +767,8 @@ export interface FileRouteTypes {
     | '/seller/messages'
     | '/seller/pos'
     | '/seller/profile'
-    | '/seller/staff'
-    | '/staff-invite'
-    | '/staff-pos'
     | '/seller/reviews'
+    | '/seller/staff'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -800,9 +800,9 @@ export interface FileRouteTypes {
     | '/help'
     | '/inbox'
     | '/login'
-    | '/pos-scanner'
     | '/messages'
     | '/my-reviews'
+    | '/pos-scanner'
     | '/privacy'
     | '/recently-viewed'
     | '/referrals'
@@ -812,6 +812,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shipping'
     | '/sitemap.xml'
+    | '/staff-invite'
+    | '/staff-pos'
     | '/terms'
     | '/vouchers'
     | '/wishlist'
@@ -840,10 +842,8 @@ export interface FileRouteTypes {
     | '/seller/coupons'
     | '/seller/messages'
     | '/seller/profile'
-    | '/seller/staff'
-    | '/staff-invite'
-    | '/staff-pos'
     | '/seller/reviews'
+    | '/seller/staff'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -876,10 +876,10 @@ export interface FileRouteTypes {
     | '/help'
     | '/inbox'
     | '/login'
-    | '/pos-scanner'
     | '/messages'
     | '/my-reviews'
     | '/orders'
+    | '/pos-scanner'
     | '/privacy'
     | '/recently-viewed'
     | '/referrals'
@@ -890,6 +890,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shipping'
     | '/sitemap.xml'
+    | '/staff-invite'
+    | '/staff-pos'
     | '/terms'
     | '/vouchers'
     | '/wishlist'
@@ -919,10 +921,8 @@ export interface FileRouteTypes {
     | '/seller/messages'
     | '/seller/pos'
     | '/seller/profile'
-    | '/seller/staff'
-    | '/staff-invite'
-    | '/staff-pos'
     | '/seller/reviews'
+    | '/seller/staff'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -947,8 +947,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
-  StaffInviteRoute: typeof StaffInviteRoute
-  StaffPosRoute: typeof StaffPosRoute
   AdminRoute: typeof AdminRouteWithChildren
   CartRoute: typeof CartRoute
   CategoriesRoute: typeof CategoriesRoute
@@ -958,10 +956,10 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   InboxRoute: typeof InboxRoute
   LoginRoute: typeof LoginRoute
-  PosScannerRoute: typeof PosScannerRoute
   MessagesRoute: typeof MessagesRoute
   MyReviewsRoute: typeof MyReviewsRoute
   OrdersRoute: typeof OrdersRouteWithChildren
+  PosScannerRoute: typeof PosScannerRoute
   PrivacyRoute: typeof PrivacyRoute
   RecentlyViewedRoute: typeof RecentlyViewedRoute
   ReferralsRoute: typeof ReferralsRoute
@@ -972,6 +970,8 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ShippingRoute: typeof ShippingRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  StaffInviteRoute: typeof StaffInviteRoute
+  StaffPosRoute: typeof StaffPosRoute
   TermsRoute: typeof TermsRoute
   VouchersRoute: typeof VouchersRoute
   WishlistRoute: typeof WishlistRoute
@@ -1064,13 +1064,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pos-scanner': {
-      id: '/pos-scanner'
-      path: '/pos-scanner'
-      fullPath: '/pos-scanner'
-      preLoaderRoute: typeof PosScannerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/messages': {
       id: '/messages'
       path: '/messages'
@@ -1090,6 +1083,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos-scanner': {
+      id: '/pos-scanner'
+      path: '/pos-scanner'
+      fullPath: '/pos-scanner'
+      preLoaderRoute: typeof PosScannerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -1160,6 +1160,20 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff-invite': {
+      id: '/staff-invite'
+      path: '/staff-invite'
+      fullPath: '/staff-invite'
+      preLoaderRoute: typeof StaffInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff-pos': {
+      id: '/staff-pos'
+      path: '/staff-pos'
+      fullPath: '/staff-pos'
+      preLoaderRoute: typeof StaffPosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1379,27 +1393,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerPosRouteImport
       parentRoute: typeof SellerRoute
     }
-    '/staff-pos': {
-      id: '/staff-pos'
-      path: '/staff-pos'
-      fullPath: '/staff-pos'
-      preLoaderRoute: typeof StaffPosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff-invite': {
-      id: '/staff-invite'
-      path: '/staff-invite'
-      fullPath: '/staff-invite'
-      preLoaderRoute: typeof StaffInviteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/seller/staff': {
-      id: '/seller/staff'
-      path: '/staff'
-      fullPath: '/seller/staff'
-      preLoaderRoute: typeof SellerStaffRouteImport
-      parentRoute: typeof SellerRoute
-    }
     '/seller/profile': {
       id: '/seller/profile'
       path: '/profile'
@@ -1412,6 +1405,13 @@ declare module '@tanstack/react-router' {
       path: '/reviews'
       fullPath: '/seller/reviews'
       preLoaderRoute: typeof SellerReviewsRouteImport
+      parentRoute: typeof SellerRoute
+    }
+    '/seller/staff': {
+      id: '/seller/staff'
+      path: '/staff'
+      fullPath: '/seller/staff'
+      preLoaderRoute: typeof SellerStaffRouteImport
       parentRoute: typeof SellerRoute
     }
     '/seller/subscription': {
@@ -1608,8 +1608,8 @@ interface SellerRouteChildren {
   SellerMessagesRoute: typeof SellerMessagesRoute
   SellerPosRoute: typeof SellerPosRouteWithChildren
   SellerProfileRoute: typeof SellerProfileRoute
-  SellerStaffRoute: typeof SellerStaffRoute
   SellerReviewsRoute: typeof SellerReviewsRoute
+  SellerStaffRoute: typeof SellerStaffRoute
   SellerSubscriptionRoute: typeof SellerSubscriptionRoute
   SellerWalletRoute: typeof SellerWalletRoute
   SellerIndexRoute: typeof SellerIndexRoute
@@ -1627,8 +1627,8 @@ const SellerRouteChildren: SellerRouteChildren = {
   SellerMessagesRoute: SellerMessagesRoute,
   SellerPosRoute: SellerPosRouteWithChildren,
   SellerProfileRoute: SellerProfileRoute,
-  SellerStaffRoute: SellerStaffRoute,
   SellerReviewsRoute: SellerReviewsRoute,
+  SellerStaffRoute: SellerStaffRoute,
   SellerSubscriptionRoute: SellerSubscriptionRoute,
   SellerWalletRoute: SellerWalletRoute,
   SellerIndexRoute: SellerIndexRoute,
@@ -1646,8 +1646,6 @@ const SellerRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
-  StaffInviteRoute: StaffInviteRoute,
-  StaffPosRoute: StaffPosRoute,
   AdminRoute: AdminRouteWithChildren,
   CartRoute: CartRoute,
   CategoriesRoute: CategoriesRoute,
@@ -1657,10 +1655,10 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   InboxRoute: InboxRoute,
   LoginRoute: LoginRoute,
-  PosScannerRoute: PosScannerRoute,
   MessagesRoute: MessagesRoute,
   MyReviewsRoute: MyReviewsRoute,
   OrdersRoute: OrdersRouteWithChildren,
+  PosScannerRoute: PosScannerRoute,
   PrivacyRoute: PrivacyRoute,
   RecentlyViewedRoute: RecentlyViewedRoute,
   ReferralsRoute: ReferralsRoute,
@@ -1671,6 +1669,8 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ShippingRoute: ShippingRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  StaffInviteRoute: StaffInviteRoute,
+  StaffPosRoute: StaffPosRoute,
   TermsRoute: TermsRoute,
   VouchersRoute: VouchersRoute,
   WishlistRoute: WishlistRoute,

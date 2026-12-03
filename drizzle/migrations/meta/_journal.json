@@ -253,6 +253,13 @@
       "when": 1795233600000,
       "tag": "0035_kivora_food_ordering_core",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796295862335,
+      "tag": "0036_restrict_seller_order_item_columns",
+      "breakpoints": true
     }
   ]
 }

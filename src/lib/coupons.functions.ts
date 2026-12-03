@@ -23,7 +23,8 @@ export type CouponResult = {
  */
 export async function computeCouponDiscount(
   code: string,
-  items: CouponCartItem[]
+  items: CouponCartItem[],
+  buyerId: string
 ): Promise<CouponResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const normalized = code.trim().toUpperCase();
@@ -41,6 +42,10 @@ export async function computeCouponDiscount(
     return { valid: false, discount: 0, message: "This coupon has expired" };
   if (coupon.max_uses != null && coupon.used_count >= coupon.max_uses)
     return { valid: false, discount: 0, message: "This coupon has been fully used" };
+
+  // Sellers may never apply their own shop's coupon to their own purchase
+  if (coupon.seller_id && coupon.seller_id === buyerId)
+    return { valid: false, discount: 0, message: "You can't use your own shop's coupon" };
 
   // Base subtotal: seller coupons only count that seller's items
   let base = items.reduce((a, i) => a + i.price * i.qty, 0);
@@ -116,6 +121,6 @@ export const validateCoupon = createServerFn({ method: "POST" })
       })
       .parse(input)
   )
-  .handler(async ({ data }) => {
-    return computeCouponDiscount(data.code, data.items);
+  .handler(async ({ data, context }) => {
+    return computeCouponDiscount(data.code, data.items, context.userId);
   });
