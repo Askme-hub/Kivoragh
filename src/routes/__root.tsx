@@ -184,7 +184,7 @@ function RootComponent() {
       <OfflineBanner />
       {!workspace && <InstallSheet />}
       {!workspace && path === "/account" && <InstalledNotificationPrompt />}
-      {!workspace && !paymentFlow && <CompleteAccountPrompt />}
+      {!workspace && <CompleteAccountPrompt />}
       <Toaster position="top-center" />
       </AuthProvider>
     </QueryClientProvider>
