@@ -1,3 +1,4 @@
+import { AdminSubcategories } from "@/components/AdminSubcategories";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -64,7 +65,7 @@ function AdminCategories() {
   const remove = async (c: Category) => {
     if (!confirm(`Delete "${c.name}"?`)) return;
     const { error } = await supabase.from("categories").delete().eq("id", c.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(error.code === "23503" ? "Remove or reclassify dependent subcategories first." : error.message);
     toast.success("Deleted");
     qc.invalidateQueries({ queryKey: CATEGORIES_KEY });
   };
@@ -123,6 +124,8 @@ function AdminCategories() {
           ))}
         </div>
       )}
+
+      <AdminSubcategories categories={categories}/>
 
       {open && (
         <div
