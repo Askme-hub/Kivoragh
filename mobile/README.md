@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Edit mobile/.env.local with the existing Kivora **public** Supabase project URL and publishable/anon key. These values are embedded in the client, not confidential. Never use service_role, Moolre keys, signing keys, or other privileged credentials. Do not paste credentials into chat or GitHub. The example intentionally contains no project credentials. Requires the already-installed storefront_product_prices view and read grants for anon. Actual browser/WebView CORS and database role access must be tested.
+The build now reads the existing repository-root .env VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY by default. Optional mobile/.env.local values override only these two public settings. These values are embedded in the client, not confidential. Never use service_role, Moolre keys, signing keys, or other privileged credentials. Do not paste credentials into chat or GitHub. The example intentionally contains no project credentials. Requires the already-installed storefront_product_prices view and read grants for anon. Actual browser/WebView CORS and database role access must be tested.
 
 After the web preview can read real products:
 
@@ -39,7 +39,7 @@ Run the project on an emulator or physical phone from Android Studio. Run androi
 
 The website uses TanStack Start SSR and generated server-function calls, with authentication attachment and Lovable server environment secrets. Those server functions cannot simply run inside a bundled WebView. The mobile app uses an independent local UI bundle with the existing public catalogue database contract. For privileged operations, introduce explicit HTTPS JSON API endpoints in the existing backend, authenticate using validated access tokens, enforce RLS/ownership and reuse server business logic. Do not expose generic service-role proxy endpoints or duplicate order/payment authority in mobile code.
 
-The mobile preview uses public read-only requests, an in-stock and non-NULL price filter, paginated search, real product images, product detail, native Android back/minimize handling, and network/retry states. It deliberately has no customer login, checkout, cart, fake payment flow or service-worker cache. The temporary text mark is not the final native launcher icon.
+The mobile preview uses public read-only requests, an in-stock and non-NULL price filter, paginated search, real product images, product detail, native Android back/minimize handling, and network/retry states. It deliberately has no customer login, checkout, cart, fake payment flow or service-worker cache. The interface uses the existing official icon. For locally generated Android projects, use the branding script below and verify the launcher and splash on-device.
 
 ## Release gates
 
@@ -50,3 +50,17 @@ The mobile preview uses public read-only requests, an in-stock and non-NULL pric
 5. Host the verified APK on an official HTTPS endpoint with a versioned file and download metadata. Show a download link only once the release actually exists. Provide safe installation instructions and manual updates, keep PWA available for iOS, and review current Android developer verification requirements before distribution. iOS requires its own signed build and Apple distribution path.
 
 Do not treat the preview as a production mobile app. No release, signing identity, native platform or published artifact exists from this change.
+
+## Phase APK 03A — update an existing Windows build
+
+From mobile/ (CMD):
+
+```cmd
+git pull --ff-only
+npm run android:sync
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\apply-android-brand.ps1
+```
+
+Do not rerun android:add or delete android/. Keep the previously installed dependency override and package-lock.json; the PR intentionally leaves package.json untouched to avoid overwriting locally tested dependency changes. Check git status before pulling; do not discard local edits if a conflict occurs. The script changes only existing launcher/splash PNGs and recognized XML theme values, backing up the originals. It requires Windows PowerShell and the existing generated Android project. Inspect output and test adaptive icon/splash on the device; script execution has not been verified in the connector.
+
+Build Generate APKs in Android Studio again. Install the updated debug APK over the existing debug build using the same package/signing key. No account authentication or checkout is available yet. The home screen now loads real active banners (image display only), categories, and a promotion-filtered product catalogue. Some categories may lack images; use neutral category icons rather than fabricate images. Verify guest database access and WebView connectivity. Do not distribute this internal APK publicly.
