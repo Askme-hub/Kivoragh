@@ -7,9 +7,10 @@ import {catalogue,productDetail,configured,categories,banners} from "./catalogue
 import "./styles.css";
 
 const money=n=>typeof n==="number"&&Number.isFinite(n)?"GH₵ "+n.toFixed(2):"Price unavailable";
-function Photo({src,name}){
-  const [failed,setFailed]=useState(false);
-  return src&&!failed?<img src={src} alt={name} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>:<div className="photo-empty"><PackageOpen size={32}/><span>Photo unavailable</span></div>;
+function Photo({src,name,fallback}){
+  const [failed,setFailed]=useState([]);
+  const current=[src,fallback].find(url=>url&&!failed.includes(url));
+  return current?<img src={current} alt={name} loading="lazy" decoding="async" onError={()=>setFailed(old=>[...old,current])}/>:<div className="photo-empty"><PackageOpen size={32}/><span>Photo unavailable</span></div>;
 }
 function Kivora(){
   const [tab,setTab]=useState("home");
@@ -22,7 +23,7 @@ function Kivora(){
   const [categoryError,setCategoryError]=useState(false);
   const [bannerError,setBannerError]=useState(false);
   const [items,setItems]=useState([]);
-  const [total,setTotal]=useState(null);
+  const [hasMore,setHasMore]=useState(false);
   const [offset,setOffset]=useState(0);
   const [next,setNext]=useState(0);
   const [selected,setSelected]=useState(null);
@@ -56,7 +57,7 @@ function Kivora(){
     catalogue({search,category,promotion,offset,signal:controller.signal}).then(result=>{
       if(controller.signal.aborted)return;
       setItems(prev=>offset===0?result.items:[...new Map([...prev,...result.items].map(p=>[p.id,p])).values()]);
-      setTotal(result.total);setNext(result.next);
+      setHasMore(result.hasMore);setNext(result.next);
     }).catch(()=>{if(!controller.signal.aborted)setError(true);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[search,category,promotion,offset,revision,online]);
@@ -78,12 +79,12 @@ function Kivora(){
   useEffect(()=>{
     if(!configured||!online)return;
     const timer=window.setInterval(()=>{
-      if(document.visibilityState==="visible"&&(offset===0||selected)){
+      if(document.visibilityState==="visible"&&!loading&&(offset===0||selected)){
         setOffset(0);refresh(n=>n+1);
       }
     },60_000);
     return()=>window.clearInterval(timer);
-  },[online,offset,selected]);
+  },[online,offset,selected,loading]);
   function goHome(){setSelected(null);setTab("home");setText("");setSearch("");setCategory("");setPromotion(false);setOffset(0);setItems([]);refresh(n=>n+1);}
   function chooseCategory(name){setSelected(null);setTab("categories");setCategory(name);setSearch("");setText("");setPromotion(false);setOffset(0);setItems([]);refresh(n=>n+1);}
   function showDeals(){setSelected(null);setTab("home");setCategory("");setSearch("");setText("");setPromotion(true);setOffset(0);setItems([]);refresh(n=>n+1);}
@@ -99,10 +100,10 @@ function Kivora(){
         {detailError?<div className="empty"><h2>Product unavailable</h2><button onClick={retry}>Retry</button></div>:!detail?<p role="status">Loading product…</p>:<><div className="detail-photo"><Photo key={detail.image_url} src={detail.image_url} name={detail.name}/></div><p className="category">{detail.category||"Kivora marketplace"}</p><h1>{detail.name}</h1><strong className="price">{money(detail.price)}</strong>{detail.old_price>detail.price&&detail.price!==null&&<del>{money(detail.old_price)}</del>}<p>{detail.stock>0&&detail.price!==null?"In stock":"Unavailable"}</p><p className="description">{detail.description||"No description provided."}</p><div className="notice">Ordering and account features are not enabled in this development build.</div></>}
       </section>:<>
         {tab==="home"&&!search&&!promotion&&!category&&<>{bannerList.length>0&&<section className="banner-rail" aria-label="Current marketplace banners">{bannerList.map(b=><div className="banner" key={b.id}><Photo key={b.image_url} src={b.image_url} name={b.title||"Kivora promotion"}/></div>)}</section>}{bannerError&&<p className="status">Banners unavailable. <button onClick={retry}>Retry</button></p>}<button className="deals" onClick={showDeals}><Zap size={22}/><span>Flash sales & offers</span><span>Explore ›</span></button></>}
-        {(tab==="home"&&!promotion&&!search||tab==="categories")&&<section className="category-section"><div className="section-head"><h2>Shop by category</h2>{tab==="home"&&<button onClick={()=>chooseCategory("")}>See all</button>}</div>{categoryError?<p className="status">Categories unavailable. <button onClick={retry}>Retry</button></p>:<div className={tab==="home"?"category-rail":"category-grid"}>{(tab==="home"?categoryList.slice(0,12):categoryList).map(c=><button key={c.id} className={category===c.name?"category-tile chosen":"category-tile"} onClick={()=>chooseCategory(c.name)}><div className="category-photo">{c.image_url?<Photo key={c.image_url} src={c.image_url} name=""/>:<LayoutGrid size={24}/>}</div><span>{c.name}</span></button>)}</div>}{category&&<button className="clear-filter" onClick={()=>chooseCategory("")}>Clear category ×</button>}</section>}
+        {(tab==="home"&&!promotion&&!search||tab==="categories")&&<section className="category-section"><div className="section-head"><h2>Shop by category</h2>{tab==="home"&&<button onClick={()=>chooseCategory("")}>See all</button>}</div>{categoryError?<p className="status">Categories unavailable. <button onClick={retry}>Retry</button></p>:<div className={tab==="home"?"category-rail":"category-grid"}>{(tab==="home"?categoryList.slice(0,12):categoryList).map(c=><button key={c.id} className={category===c.name?"category-tile chosen":"category-tile"} onClick={()=>chooseCategory(c.name)}><div className="category-photo">{c.image_url||c.fallback_image?<Photo key={String(c.image_url)+String(c.fallback_image)} src={c.image_url} fallback={c.fallback_image} name=""/>:<LayoutGrid size={24}/>}</div><span>{c.name}</span></button>)}</div>}{category&&<button className="clear-filter" onClick={()=>chooseCategory("")}>Clear category ×</button>}</section>}
         <section className="intro"><div><small>SHOP KIVORA</small><h1>{promotion?"Flash sales":category|| (search?"Results for “"+search+"”":"Discover something new")}</h1><p>Available products</p></div><button className="icon" onClick={retry} aria-label="Refresh products"><RefreshCw size={20}/></button></section>
-        {error?<section className="empty"><h2>Products could not load</h2><p>Check your connection and try again.</p><button onClick={retry}>Retry</button></section>:<><div className="grid">{items.map(p=><button type="button" className="product" key={p.id} onClick={()=>setSelected(p.id)}><div className="photo"><Photo key={p.image_url} src={p.image_url} name={p.name}/></div><div className="product-info"><span>{p.name}</span><strong>{money(p.price)}</strong>{p.old_price>p.price&&<del>{money(p.old_price)}</del>}</div></button>)}</div>
-        {loading&&<p className="status" role="status">Loading products…</p>}{!loading&&!items.length&&<section className="empty"><PackageOpen size={32}/><h2>No available products</h2><p>Try another keyword or check again soon.</p></section>}{!loading&&total!==null&&next<total&&<button className="load" onClick={()=>setOffset(next)}>Load more</button>}</>}
+        {error?<section className="empty"><h2>Products could not load</h2><p>The catalogue request failed or timed out. Check your connection and try again.</p><button onClick={retry}>Retry</button></section>:<><div className="grid">{items.map(p=><button type="button" className="product" key={p.id} onClick={()=>setSelected(p.id)}><div className="photo"><Photo key={p.image_url} src={p.image_url} name={p.name}/></div><div className="product-info"><span>{p.name}</span><strong>{money(p.price)}</strong>{p.old_price>p.price&&<del>{money(p.old_price)}</del>}</div></button>)}</div>
+        {loading&&<p className="status" role="status">Loading products…</p>}{!loading&&!items.length&&<section className="empty"><PackageOpen size={32}/><h2>No available products</h2><p>Try another keyword or check again soon.</p></section>}{!loading&&hasMore&&<button className="load" onClick={()=>setOffset(next)}>Load more</button>}</>}
       </>}
     </main>
     <nav aria-label="Main navigation"><button className={tab==="home"?"active":""} onClick={goHome}><House size={22}/>Home</button><button className={tab==="categories"?"active":""} onClick={()=>chooseCategory("")}><LayoutGrid size={22}/>Categories</button><button className={tab==="search"?"active":""} onClick={()=>{setSelected(null);setTab("search");setCategory("");setPromotion(false);setOffset(0);refresh(n=>n+1);requestAnimationFrame(()=>document.querySelector("input")?.focus());}}><Search size={22}/>Search</button></nav>
