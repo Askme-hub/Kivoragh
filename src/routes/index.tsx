@@ -33,7 +33,7 @@ function Photo({src,alt="",className=""}:{src?:string|null;alt?:string;className
 function Heading({title,category,subtitle}:{title:string;category?:string;subtitle?:string}){
   return <div className="flex min-h-12 items-center justify-between gap-2 px-3 py-2">
     <div className="min-w-0"><h2 className="text-lg font-bold leading-tight sm:text-xl">{title}</h2>{subtitle&&<p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}</div>
-    <Link to="/categories" search={category?{c:category}:{}} className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-primary">See all <ChevronRight size={17}/></Link>
+    <Link to="/categories" search={category?{c:category}:title==="New arrivals"?{view:"products"}:{}} className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-primary">See all <ChevronRight size={17}/></Link>
   </div>;
 }
 
@@ -93,7 +93,7 @@ function Home(){
       {categoriesLoading?<div className="grid grid-cols-4 gap-2 px-3 pb-3">{[0,1,2,3].map(i=><div key={i} className="aspect-square rounded-lg bg-muted"/>)}</div>:categoriesError&&categories.length===0?<button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" onClick={()=>void retryCategories()}>Retry categories</button>:<div className="grid grid-cols-4 gap-x-2 gap-y-3 px-3 pb-3 sm:grid-cols-6 lg:grid-cols-8">
         {visibleCategories.map(c=>{
           const photo=categoryPhoto(c);
-          return <Link key={c.id} to="/categories" search={{c:c.name}} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+          return <Link key={c.id} to="/categories" search={{browse:c.name}} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
             {photo&&<div className="aspect-square w-full max-w-[108px] overflow-hidden rounded-lg bg-product-backdrop"><Photo key={photo} src={photo} className="h-full w-full object-contain"/></div>}
             <span className="flex min-h-8 items-center text-xs font-medium leading-tight sm:text-sm">{c.name}</span>
           </Link>;
