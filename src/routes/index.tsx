@@ -65,7 +65,7 @@ function FlashSection(){
   const ids=Array.from(prices.keys()).slice(0,limit);
   const {data:products=[],isPending,isError,refetch:retry}=useProductsByIds(remaining===0?[]:ids,true);
   if(!sale||remaining===0||!ids.length)return null;
-  const items=products.filter(p=>{const price=prices.get(p.id);return price!==undefined&&Number.isFinite(price)&&price>=0&&price<p.price;}).map(p=>({...p,oldPrice:p.price,price:prices.get(p.id)!}));
+  const items=products.filter(p=>p.priceStatus==="promotion"&&prices.get(p.id)===p.price);
   if(!isPending&&!isError&&!items.length&&limit>=prices.size)return null;
   const countdown=remaining===null?"--:--:--":[Math.floor(remaining/3600),Math.floor(remaining/60)%60,remaining%60].map(n=>String(n).padStart(2,"0")).join(":");
   return <section className="overflow-hidden rounded-xl bg-flash text-flash-foreground">
