@@ -21,12 +21,13 @@ function formatDate(iso: string) {
 
 export function ProductReviews({ productId }: { productId: string }) {
   const { user } = useAuth();
-  const { data: reviews, isLoading } = useProductReviews(productId);
+  const { data: reviews, isLoading, isError, refetch } = useProductReviews(productId);
   const { data: reviewable } = useReviewableItems(user?.id);
   const submit = useSubmitReview();
   const [rating, setRating] = useState(5);
   const [body, setBody] = useState("");
   const [open, setOpen] = useState(false);
+  const [visible,setVisible]=useState(3);
 
   const list = reviews ?? [];
   const avg =
@@ -37,8 +38,8 @@ export function ProductReviews({ productId }: { productId: string }) {
   const canReview = reviewable?.find((r) => r.product_id === productId);
 
   return (
-    <section className="mt-2 bg-card p-4 lg:mt-0 lg:rounded-2xl lg:border lg:border-border">
-      <div className="flex items-center justify-between gap-3">
+    <section className="bg-card p-4 lg:rounded-lg lg:border lg:border-border">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold text-foreground">Customer Reviews</h2>
         {avg !== null && (
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -102,12 +103,14 @@ export function ProductReviews({ productId }: { productId: string }) {
       <div className="mt-4 space-y-4">
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Loading reviews…</p>
+        ) : isError && !reviews ? (
+          <button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Could not load reviews. Try again</button>
         ) : list.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No reviews yet. Be the first to share your experience.
           </p>
         ) : (
-          list.map((r) => (
+          list.slice(0,visible).map((r) => (
             <article key={r.id} className="border-t border-border pt-3 first:border-0 first:pt-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -136,6 +139,7 @@ export function ProductReviews({ productId }: { productId: string }) {
           ))
         )}
       </div>
+      {visible<list.length&&<button type="button" onClick={()=>setVisible(n=>n+5)} className="mt-3 min-h-11 w-full rounded border border-border text-sm font-semibold text-primary">Show more reviews ({list.length-visible})</button>}
     </section>
   );
 }
