@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LocationPicker,coordinates,type Coordinates } from "@/components/LocationPicker";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { MapPin,Pencil,Plus,Trash2,X } from "lucide-react";
@@ -8,19 +9,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const field="min-h-11 w-full rounded border border-border bg-background px-3 py-2 text-base";
-type Draft={id?:string;label:string;full_name:string;phone:string;region:string;city:string;address:string;notes:string};
-const blank=():Draft=>({label:"",full_name:"",phone:"",region:"",city:"",address:"",notes:""});
+type Draft={id?:string;label:string;full_name:string;phone:string;region:string;city:string;address:string;notes:string;point:Coordinates|null};
+const blank=():Draft=>({label:"",full_name:"",phone:"",region:"",city:"",address:"",notes:"",point:null});
 export function SavedAddresses({userId}:{userId:string}){
   const query=useAddresses();
   const qc=useQueryClient();
   const [draft,setDraft]=useState<Draft|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const update=(p:Partial<Draft>)=>setDraft(d=>d?{...d,...p}:d);
-  const start=(a?:Address)=>{setError("");setDraft(a?{id:a.id,label:a.label??"",full_name:a.full_name,phone:a.phone,region:a.region,city:a.city,address:a.address,notes:a.notes??""}:blank());};
+  const update=(p:Partial<Draft>)=>setDraft(d=>d?{...d,...(("region" in p||"city" in p||"address" in p)?{point:null}:{}),...p}:d);
+  const start=(a?:Address)=>{setError("");setDraft(a?{id:a.id,label:a.label??"",full_name:a.full_name,phone:a.phone,region:a.region,city:a.city,address:a.address,notes:a.notes??"",point:coordinates(a.latitude,a.longitude)}:blank());};
   const save=async(e:React.FormEvent)=>{
     e.preventDefault();if(!draft||busy)return;
-    const value={label:draft.label.trim()||null,full_name:draft.full_name.trim(),phone:draft.phone.trim(),region:draft.region,city:draft.city.trim(),address:draft.address.trim(),notes:draft.notes.trim()||null};
+    const value={label:draft.label.trim()||null,full_name:draft.full_name.trim(),phone:draft.phone.trim(),region:draft.region,city:draft.city.trim(),address:draft.address.trim(),notes:draft.notes.trim()||null,latitude:draft.point?.lat??null,longitude:draft.point?.lng??null};
     if(value.full_name.length<2||value.city.length<2||value.address.length<3||!DELIVERY_ZONES.some(z=>z.regions.includes(value.region))||!/^\+?[0-9 ()-]{7,20}$/.test(value.phone)||value.phone.replace(/\D/g,"").length<7){setError("Enter a recipient, valid phone, region, town and delivery address.");return;}
     setBusy(true);setError("");
     try{
@@ -54,9 +55,10 @@ export function SavedAddresses({userId}:{userId:string}){
       <label className="block text-xs font-semibold">Town / city<input required value={draft.city} onChange={e=>update({city:e.target.value})} maxLength={100} autoComplete="address-level2" className={field} disabled={busy}/></label>
       <label className="block text-xs font-semibold">Street / house / GhanaPost GPS address<textarea required rows={2} value={draft.address} onChange={e=>update({address:e.target.value})} maxLength={300} autoComplete="street-address" className={field} disabled={busy}/></label>
       <label className="block text-xs font-semibold">Landmark or delivery notes (optional)<textarea rows={2} value={draft.notes} onChange={e=>update({notes:e.target.value})} maxLength={500} className={field} disabled={busy}/></label>
+      <LocationPicker key={JSON.stringify([draft.id,draft.region,draft.city,draft.address])} value={draft.point} onChange={point=>update({point})} disabled={busy}/>
       {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
       <button type="submit" disabled={busy} className="min-h-12 w-full rounded bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50">{busy?"Saving…":"Save address"}</button>
     </form>}
-    {query.isLoading?<p className="py-4 text-sm text-muted-foreground">Loading addresses…</p>:query.isError?<button type="button" onClick={()=>void query.refetch()} className="min-h-11 text-sm font-semibold text-primary">Could not load addresses. Retry</button>:!query.data?.length?<p className="py-4 text-sm text-muted-foreground">No saved addresses yet.</p>:<div className="mt-2 divide-y divide-border">{query.data.map(a=><article key={a.id} className="py-3"><div className="flex items-start gap-2"><MapPin size={18} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{a.label||a.full_name}{a.is_default&&<span className="ml-2 text-xs text-primary">Default</span>}</p>{a.label&&<p className="text-xs">{a.full_name}</p>}<p className="break-words text-sm text-muted-foreground">{a.address}, {a.city}, {a.region}</p><p className="text-xs text-muted-foreground">{a.phone}</p>{a.delivery_type==="pickup"&&<p className="text-xs text-muted-foreground">Pickup: {a.pickup_station||"Selected at checkout"}</p>}</div></div><div className="mt-1 flex justify-end gap-3">{a.delivery_type==="door"?<button type="button" disabled={busy||!!draft} onClick={()=>start(a)} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary disabled:opacity-50"><Pencil size={15}/> Edit</button>:<Link to="/cart" className="inline-flex min-h-11 items-center text-xs text-primary">Choose pickup at checkout</Link>}<button type="button" disabled={busy||!!draft} onClick={()=>void remove(a.id)} className="inline-flex min-h-11 items-center gap-1 text-xs text-destructive disabled:opacity-50"><Trash2 size={15}/> Delete</button></div></article>)}</div>}
+    {query.isLoading?<p className="py-4 text-sm text-muted-foreground">Loading addresses…</p>:query.isError?<button type="button" onClick={()=>void query.refetch()} className="min-h-11 text-sm font-semibold text-primary">Could not load addresses. Retry</button>:!query.data?.length?<p className="py-4 text-sm text-muted-foreground">No saved addresses yet.</p>:<div className="mt-2 divide-y divide-border">{query.data.map(a=><article key={a.id} className="py-3"><div className="flex items-start gap-2"><MapPin size={18} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{a.label||a.full_name}{a.is_default&&<span className="ml-2 text-xs text-primary">Default</span>}</p>{a.label&&<p className="text-xs">{a.full_name}</p>}<p className="break-words text-sm text-muted-foreground">{a.address}, {a.city}, {a.region}</p><p className="text-xs text-muted-foreground">{a.phone}</p>{coordinates(a.latitude,a.longitude)&&<p className="text-xs text-primary">GPS/map pin saved</p>}{a.delivery_type==="pickup"&&<p className="text-xs text-muted-foreground">Pickup: {a.pickup_station||"Selected at checkout"}</p>}</div></div><div className="mt-1 flex justify-end gap-3">{a.delivery_type==="door"?<button type="button" disabled={busy||!!draft} onClick={()=>start(a)} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary disabled:opacity-50"><Pencil size={15}/> Edit</button>:<Link to="/cart" className="inline-flex min-h-11 items-center text-xs text-primary">Choose pickup at checkout</Link>}<button type="button" disabled={busy||!!draft} onClick={()=>void remove(a.id)} className="inline-flex min-h-11 items-center gap-1 text-xs text-destructive disabled:opacity-50"><Trash2 size={15}/> Delete</button></div></article>)}</div>}
   </section>;
 }
