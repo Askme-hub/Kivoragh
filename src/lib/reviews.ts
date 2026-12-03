@@ -164,8 +164,10 @@ export function useProductRatingsMap<T = Record<string, {avg:number;count:number
     queryKey: ["reviews", "ratings-map"],
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("reviews").select("product_id, rating");
+      const { data, error, count } = await supabase.from("reviews").select("product_id, rating", {count:"exact"});
       if (error) throw error;
+      // Never display an aggregate derived from a truncated API result.
+      if(count===null||count!==(data?.length??0))return {};
       const acc: Record<string, { sum: number; count: number }> = {};
       for (const r of data ?? []) {
         const a = (acc[r.product_id] ??= { sum: 0, count: 0 });
