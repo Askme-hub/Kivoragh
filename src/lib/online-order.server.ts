@@ -1,3 +1,4 @@
+import { validStorefrontPrice } from "./pricing";
 // Server-only: builds a pending online order with server-computed totals (shared by online payment providers).
 import { doorDeliveryFee, normalizeZones, zoneForRegion } from "./delivery-zones";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -14,30 +15,16 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     // Re-price every item from the database (never trust client prices)
     if (data.items.some((i) => !i.product_id) || new Set(data.items.map(i=>i.product_id)).size !== data.items.length) throw new Error("Invalid or duplicate cart item");
     const { data: dbProds, error: productError } = await supabaseAdmin
-      .from("products").select("id, name, price, old_price, image_url, stock, approval_status")
+      .from("storefront_product_prices").select("id, name, price, old_price, image_url, stock, approval_status, regular_price, price_status, promotion_ends_at")
       .in("id", data.items.map((i) => i.product_id!));
     if(productError)throw new Error("Could not verify product prices. Please try again.");
     const pmap = new Map((dbProds ?? []).map((p) => [p.id, p]));
-    const { data: flash, error: flashError, count: flashCount } = await supabaseAdmin
-      .from("flash_sale_items").select("product_id, sale_price, flash_sales!inner(active, starts_at, ends_at)", {count:"exact"})
-      .in("product_id", data.items.map((i) => i.product_id!));
-    if(flashError||flashCount!==(flash?.length??0))throw new Error("Could not verify promotional prices. Please try again.");
-    const now = Date.now();
-    const flashPrice = new Map<string, number>();
-    for (const f of (flash ?? []) as any[]) {
-      const fs = f.flash_sales;
-      if (fs?.active && new Date(fs.starts_at).getTime() <= now && new Date(fs.ends_at).getTime() > now) {
-        const price=Number(f.sale_price),prior=flashPrice.get(f.product_id);
-        if(!Number.isFinite(price)||price<0||(prior!==undefined&&prior!==price))throw new Error("Conflicting promotion prices. Please return to your cart.");
-        flashPrice.set(f.product_id,price);
-      }
-    }
     data = { ...data, items: data.items.map((i) => {
       const p = pmap.get(i.product_id!);
       if (!p || p.approval_status !== "approved") throw new Error(`${i.name} is no longer available`);
       if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
-      const price=flashPrice.get(p.id)??Number(p.price);
-      if(!Number.isFinite(price)||price<0)throw new Error("Invalid product price");
+      if(!validStorefrontPrice(p))throw new Error("Product pricing unavailable. Please return to your cart.");
+      const price=p.price;
       if(data.expected_order_total!==undefined&&Math.round(price*100)!==Math.round(i.price*100))throw new Error("Product prices changed. Please return to your cart and review the updated prices.");
       return { ...i, name: p.name, price, old_price: p.old_price, image_url: p.image_url };
     }) };

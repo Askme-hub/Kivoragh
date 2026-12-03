@@ -5,6 +5,9 @@ export type Product = {
   id: string;
   name: string;
   price: number;
+  regularPrice?: number;
+  priceStatus?: "regular" | "promotion";
+  promotionEndsAt?: string;
   oldPrice?: number;
   image: string;
   stock?: number;

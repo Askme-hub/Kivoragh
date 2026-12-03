@@ -21,17 +21,18 @@ export function useActiveFlashSale() {
         .select("id, title, starts_at, ends_at")
         .eq("active", true)
         .lte("starts_at", now)
-        .gte("ends_at", now)
+        .gt("ends_at", now)
         .order("ends_at", { ascending: true })
         .limit(1)
         .maybeSingle();
       if (error) throw error;
       if (!sale) return null;
-      const { data: items, error: ie } = await supabase
+      const { data: items, error: ie, count } = await supabase
         .from("flash_sale_items")
-        .select("product_id, sale_price")
+        .select("product_id, sale_price",{count:"exact"})
         .eq("flash_sale_id", sale.id);
       if (ie) throw ie;
+      if(count!==(items?.length??0))throw Error("Incomplete flash sale listing");
       return { ...sale, items: items ?? [] };
     },
   });

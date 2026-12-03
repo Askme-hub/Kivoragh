@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useShop, type Product } from "./store";
+import { validStorefrontPrice, PRICE_REFRESH_MS } from "./pricing";
+import type { Database } from "@/integrations/supabase/types";
 
 export type DbProduct = {
   id: string;
@@ -29,17 +31,25 @@ export const toProduct = (p: DbProduct): Product => ({
   description: p.description ?? undefined,
 });
 
+export type PricedProductRow=Database["public"]["Views"]["storefront_product_prices"]["Row"];
+export function toPricedProduct(row:Omit<PricedProductRow,"image_urls"|"created_at"|"approval_status"|"subcategory_id">):Product{
+  if(!validStorefrontPrice(row))throw Error("Product price unavailable");
+  return {...toProduct({...row,price:row.price}),regularPrice:row.regular_price,priceStatus:row.price_status as "regular"|"promotion",promotionEndsAt:row.promotion_ends_at??undefined};
+}
+export const PRICED_PRODUCT_FIELDS="id,name,description,price,old_price,image_url,stock,discount,category,seller_id,regular_price,price_status,promotion_ends_at" as const;
+
 export const PRODUCT_FIELDS = "id,name,description,price,old_price,image_url,stock,discount,category,seller_id" as const;
 
 export function useProducts(category?: string) {
   return useQuery({
+    refetchInterval: PRICE_REFRESH_MS,
     queryKey: ["products", "available", category ?? "all"],
     queryFn: async () => {
-      let q = supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status", "approved").gt("stock",0).order("created_at", { ascending: false });
+      let q = supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS).not("price","is",null).eq("approval_status", "approved").gt("stock",0).order("created_at", { ascending: false });
       if (category) q = q.eq("category", category);
       const { data, error } = await q;
       if (error) throw error;
-      return (data as DbProduct[]).map(toProduct);
+      return (data??[]).map(toPricedProduct);
     },
   });
 }
@@ -49,10 +59,11 @@ export type CatalogueSort = "newest" | "price-low" | "price-high" | "name";
 export function useCataloguePages(category: string, sort: CatalogueSort, _inStock: boolean, subcategoryId?:string) {
   const size = 24;
   return useInfiniteQuery({
+    refetchInterval: PRICE_REFRESH_MS,
     queryKey: ["products", "catalogue-pages", category, sort, "available", subcategoryId??null],
     initialPageParam: 0,
     queryFn: async ({pageParam, signal}) => {
-      let q = supabase.from("products").select(PRODUCT_FIELDS, { count: "exact" }).eq("approval_status","approved");
+      let q = supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS, { count: "exact" }).not("price","is",null).eq("approval_status","approved");
       if (category) q = q.eq("category",category);
       if (subcategoryId) q=q.eq("subcategory_id",subcategoryId);
       q = q.gt("stock",0);
@@ -61,7 +72,7 @@ export function useCataloguePages(category: string, sort: CatalogueSort, _inStoc
       else q = q.order("created_at",{ascending:false});
       const {data,error,count} = await q.order("id",{ascending:true}).range(pageParam,pageParam+size-1).abortSignal(signal);
       if (error) throw error;
-      return {items:(data??[]).map(p=>toProduct(p as DbProduct)), total:count, offset:pageParam};
+      return {items:(data??[]).map(toPricedProduct), total:count, offset:pageParam};
     },
     getNextPageParam: last => last.items.length === size && (last.total == null || last.offset+size<last.total) ? last.offset+size : undefined,
   });
@@ -70,14 +81,15 @@ export function useCataloguePages(category: string, sort: CatalogueSort, _inStoc
 /** Small, separately cached homepage sections; do not truncate the full catalogue query. */
 export function useProductPreview(category: string | undefined, limit: number, enabled = true) {
   return useQuery({
+    refetchInterval: PRICE_REFRESH_MS,
     queryKey: ["products","preview",category??"all",limit,"available"],
     enabled,
     queryFn: async ({signal}) => {
-      let q=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved").gt("stock",0);
+      let q=supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS).not("price","is",null).eq("approval_status","approved").gt("stock",0);
       if(category) q=q.eq("category",category);
       const {data,error}=await q.order("created_at",{ascending:false}).order("id",{ascending:true}).limit(limit).abortSignal(signal);
       if(error) throw error;
-      return (data??[]).map(p=>toProduct(p as DbProduct));
+      return (data??[]).map(toPricedProduct);
     },
   });
 }
@@ -85,16 +97,17 @@ export function useProductPreview(category: string | undefined, limit: number, e
 export function useProductsByIds(ids: string[],availableOnly=false) {
   const unique = [...new Set(ids)].sort();
   return useQuery({
+    refetchInterval: PRICE_REFRESH_MS,
     queryKey: ["products","by-ids",unique,availableOnly],
     enabled: unique.length>0,
     queryFn: async ({signal}) => {
       const items: Product[]=[];
       for(let i=0;i<unique.length;i+=100){
-        let q=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved").in("id",unique.slice(i,i+100));
+        let q=supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS).not("price","is",null).eq("approval_status","approved").in("id",unique.slice(i,i+100));
         if(availableOnly)q=q.gt("stock",0);
         const {data,error}=await q.abortSignal(signal);
         if(error) throw error;
-        items.push(...(data??[]).map(p=>toProduct(p as DbProduct)));
+        items.push(...(data??[]).map(toPricedProduct));
       }
       return items;
     },

@@ -7,7 +7,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatGHC, useShop } from "@/lib/store";
-import { toProduct, useProductPreview, type DbProduct } from "@/lib/products";
+import { toPricedProduct, useProductPreview, type PricedProductRow } from "@/lib/products";
+import { validStorefrontPrice, PRICE_REFRESH_MS } from "@/lib/pricing";
+import { useQuery } from "@tanstack/react-query";
 import { ProductCard } from "@/components/ProductCard";
 import { useSellerBadge } from "@/lib/stores";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -18,16 +20,13 @@ import { useProductRating } from "@/lib/reviews";
 import { ArrowLeft, Heart, ShoppingCart, Truck, Shield, PackageX, Minus, Plus, ChevronRight, Star, Store } from "lucide-react";
 import { toast } from "sonner";
 
+async function loadPricedDetail(id:string):Promise<PricedProductRow|null>{
+  const {data,error}=await supabase.from("storefront_product_prices").select("*").eq("id",id).maybeSingle();
+  if(error)throw error;
+  return data;
+}
 export const Route = createFileRoute("/products/$id")({
-  loader: async ({ params }) => {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .eq("id", params.id).eq("approval_status", "approved")
-      .maybeSingle();
-    if (error) throw error;
-    return { product: (data ?? null) as DbProduct | null };
-  },
+  loader: async ({ params }) => ({product:await loadPricedDetail(params.id)}),
   head: ({ loaderData }) => {
     const p = loaderData?.product;
     if (!p) return { meta: [{ title: "Product – Kivora Ghana" }] };
@@ -91,7 +90,10 @@ function ProductSkeleton() {
 }
 
 function ProductDetails() {
-  const { product: data } = Route.useLoaderData();
+  const { product: initial } = Route.useLoaderData();
+  const {id}=Route.useParams();
+  const detail=useQuery({queryKey:["products","priced-detail",id],queryFn:()=>loadPricedDetail(id),initialData:initial,staleTime:0,refetchInterval:PRICE_REFRESH_MS});
+  const data=detail.data;
   useEffect(() => { if (data?.id) trackProductView(data.category); }, [data?.id]);
   const router = useRouter();
   const { data: reviewData, isLoading: reviewsLoading, isError: reviewsError } = useProductRating(data?.id);
@@ -101,21 +103,6 @@ function ProductDetails() {
   const updateQty = useShop((s) => s.updateQty);
   const toggleWishlist = useShop((s) => s.toggleWishlist);
   useEffect(() => { if (data?.id) trackViewed(data.id); }, [data?.id]);
-  const productId = data?.id;
-
-  useEffect(() => {
-    if (!productId) return;
-    const channel = supabase
-      .channel(`product-${productId}-${Math.random().toString(36).slice(2)}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "products", filter: `id=eq.${productId}` },
-        () => { void router.invalidate(); }
-      )
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [productId, router]);
-
   const wished = useShop((s) => (data ? s.wishlist.some((w) => w.id === data.id) : false));
   const cartQty = useShop((s) => (data ? s.cart.find((c) => c.product.id === data.id)?.qty ?? 0 : 0));
 
@@ -135,8 +122,9 @@ function ProductDetails() {
     );
   }
 
-  const product = toProduct(data);
-  const images = Array.from(new Set([product.image, ...((data as DbProduct & { image_urls?: string[] }).image_urls ?? [])].filter(Boolean))) as string[];
+  if(detail.isError||!validStorefrontPrice(data))return <div><PageHeader title="Product"/><EmptyState icon={PackageX} title="Price unavailable" description="We cannot confirm the current price. Please try again shortly." action={{label:"Continue shopping",to:"/"}}/><button type="button" onClick={()=>void detail.refetch()} className="mx-auto block min-h-11 font-semibold text-primary">Retry price</button></div>;
+  const product = toPricedProduct(data);
+  const images = Array.from(new Set([product.image, ...(data.image_urls ?? [])].filter(Boolean))) as string[];
   const oldPrice = product.oldPrice && product.oldPrice > product.price ? product.oldPrice : null;
   const savings = oldPrice ? oldPrice - product.price : 0;
   const money = formatGHC;

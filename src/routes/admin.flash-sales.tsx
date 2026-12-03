@@ -59,16 +59,24 @@ function AdminFlashSales() {
     },
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ["admin-flash-sales"] });
+  const invalidate = () => {
+    void qc.invalidateQueries({queryKey:["admin-flash-sales"]});
+    void qc.invalidateQueries({queryKey:["active-flash-sale"]});
+    void qc.invalidateQueries({queryKey:["products"]});
+    void qc.invalidateQueries({queryKey:["store-products"]});
+  };
 
   const create = useMutation({
     mutationFn: async () => {
       if (!form.title.trim()) throw new Error("Enter a title");
       if (!form.ends_at) throw new Error("Set an end date");
+      const start=form.starts_at?new Date(form.starts_at):new Date();
+      const end=new Date(form.ends_at);
+      if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||end.getTime()<=Date.now())throw Error("Set a valid end time after the start and in the future");
       const { error } = await supabase.from("flash_sales").insert({
         title: form.title.trim(),
-        starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : new Date().toISOString(),
-        ends_at: new Date(form.ends_at).toISOString(),
+        starts_at: start.toISOString(),
+        ends_at: end.toISOString(),
       });
       if (error) throw error;
     },
@@ -98,8 +106,10 @@ function AdminFlashSales() {
     mutationFn: async () => {
       if (!addTo || !picked) throw new Error("Pick a product");
       const sp = Number(salePrice);
-      if (!sp || sp <= 0) throw new Error("Enter a sale price");
-      if (sp >= picked.price) throw new Error("Sale price must be below the normal price");
+      if (!Number.isFinite(sp) || sp <= 0 || Math.abs(sp*100-Math.round(sp*100))>0.000001) throw new Error("Enter a positive sale price with no more than two decimal places");
+      const {data:product,error:productError}=await supabase.from("products").select("price,approval_status").eq("id",picked.id).single();
+      if(productError||!product||product.approval_status!=="approved")throw Error("Unable to verify the current product price");
+      if (sp >= Number(product.price)) throw new Error("Sale price must be below the current normal price");
       const { error } = await supabase.from("flash_sale_items").insert({
         flash_sale_id: addTo,
         product_id: picked.id,
