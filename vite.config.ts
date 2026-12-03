@@ -44,16 +44,7 @@ export default defineConfig({
           skipWaiting: true,
           navigationPreload: true,
           runtimeCaching: [
-            {
-              urlPattern: ({ request, url }) =>
-                request.mode === "navigate" && !url.pathname.startsWith("/~oauth") && !url.pathname.startsWith("/api/"),
-              handler: "NetworkFirst",
-              options: {
-                cacheName: "html-navigations",
-                networkTimeoutSeconds: 4,
-                expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 7 },
-              },
-            },
+            // Do not persist HTML navigation responses: orders and account routes can contain private data.
             {
               urlPattern: ({ request, sameOrigin }) =>
                 sameOrigin && ["style", "script", "worker", "font"].includes(request.destination),
@@ -61,10 +52,11 @@ export default defineConfig({
               options: { cacheName: "static-assets" },
             },
             {
-              urlPattern: ({ request }) => request.destination === "image",
+              // Only public catalogue storage images; never cache third-party map tiles or private address imagery.
+              urlPattern: ({ request, url }) => request.destination === "image" && url.pathname.startsWith("/storage/v1/object/public/product-images/"),
               handler: "CacheFirst",
               options: {
-                cacheName: "images",
+                cacheName: "public-catalogue-images-v2",
                 expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
