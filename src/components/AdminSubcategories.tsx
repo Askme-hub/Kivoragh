@@ -49,7 +49,7 @@ export function AdminSubcategories({categories}:{categories:Category[]}){
     setBusy(true);setError("");
     try{
       const payload={category_id:main.id,category_name:main.name,group_name:group,name,image_url:image||null,sort_order:sort};
-      const {error}=draft.id?await supabase.from("category_subcategories").update(payload).eq("id",draft.id).eq("category_id",main.id):await supabase.from("category_subcategories").insert(payload);
+      const {error}=draft.id?await supabase.from("category_subcategories").update(payload).eq("id",draft.id).eq("category_id",main.id).select("id").single():await supabase.from("category_subcategories").insert(payload).select("id").single();
       if(error)throw error;
       await refresh();setDraft(null);toast.success("Subcategory saved");
     }catch(e){const err=e as {code?:string;message?:string};setError(err.code==="23505"?"A subcategory with this name already exists in the group.":err.message||"Could not save subcategory");}
@@ -59,7 +59,7 @@ export function AdminSubcategories({categories}:{categories:Category[]}){
     if(locked||!confirm("Delete "+item.name+"? Products assigned to it must be reclassified first."))return;
     setBusy(true);
     try{
-      const {error}=await supabase.from("category_subcategories").delete().eq("id",item.id).eq("category_id",item.category_id);
+      const {error}=await supabase.from("category_subcategories").delete().eq("id",item.id).eq("category_id",item.category_id).select("id").single();
       if(error)throw error;
       await refresh();toast.success("Subcategory deleted");
     }catch(e){const err=e as {code?:string;message?:string};toast.error(err.code==="23503"?"This subcategory is assigned to products. Reclassify them before deleting.":err.message||"Delete failed");}
