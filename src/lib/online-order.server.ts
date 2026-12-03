@@ -1,3 +1,4 @@
+import { validStorefrontPrice } from "./pricing";
 // Server-only: builds a pending online order with server-computed totals (shared by online payment providers).
 import { doorDeliveryFee, normalizeZones, zoneForRegion } from "./delivery-zones";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -22,7 +23,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
       const p = pmap.get(i.product_id!);
       if (!p || p.approval_status !== "approved") throw new Error(`${i.name} is no longer available`);
       if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
-      if((p.price_status!=="regular"&&p.price_status!=="promotion")||p.price===null||!Number.isFinite(p.price)||p.price<0||!Number.isFinite(p.regular_price)||p.price>p.regular_price)throw new Error("Product pricing unavailable. Please return to your cart.");
+      if(!validStorefrontPrice(p))throw new Error("Product pricing unavailable. Please return to your cart.");
       const price=p.price;
       if(data.expected_order_total!==undefined&&Math.round(price*100)!==Math.round(i.price*100))throw new Error("Product prices changed. Please return to your cart and review the updated prices.");
       return { ...i, name: p.name, price, old_price: p.old_price, image_url: p.image_url };
