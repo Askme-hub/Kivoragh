@@ -28,7 +28,7 @@ export function useSellerDelivery(sellerIds: string[]) {
       return (data ?? []).map((d: any) => ({
         user_id: d.user_id,
         shop_name: d.shop_name,
-        door_delivery_fee: Number(d.door_delivery_fee ?? 25),
+        door_delivery_fee: Number(d.door_delivery_fee ?? 0),
         pickup_enabled: Boolean(d.pickup_enabled),
         pickup_station: d.pickup_station ?? null,
         pickup_region: d.pickup_region ?? null,
