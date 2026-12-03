@@ -12,7 +12,7 @@ type MapInstance={
   on(event:string,fn:()=>void):MapInstance;remove():void;invalidateSize():void;
 };
 type TileLayer={addTo(map:MapInstance):TileLayer;on(event:string,fn:()=>void):TileLayer};
-type Leaflet={map(element:HTMLElement,options:Record<string,unknown>):MapInstance;tileLayer(url:string,options:Record<string,unknown>):TileLayer};
+type Leaflet={circleMarker(point:[number,number],options:Record<string,unknown>):{addTo(map:MapInstance):unknown};map(element:HTMLElement,options:Record<string,unknown>):MapInstance;tileLayer(url:string,options:Record<string,unknown>):TileLayer};
 let pending:Promise<Leaflet>|undefined;
 function loadLeaflet():Promise<Leaflet>{
   if(pending)return pending;
@@ -35,6 +35,7 @@ function loadLeaflet():Promise<Leaflet>{
 const configured=(import.meta.env.VITE_KIVORA_MAP_TILE_URL as string|undefined)?.trim();
 const attribution=(import.meta.env.VITE_KIVORA_MAP_ATTRIBUTION as string|undefined)?.trim();
 const safeConfig=!!configured&&configured.startsWith("https://")&&configured.includes("{z}")&&configured.includes("{x}")&&configured.includes("{y}")&&!!attribution;
+const privateConfig=safeConfig&&!/^(https:\/\/)([^/]+\.)?openstreetmap\.org\//i.test(configured??"");
 function escapeHtml(s:string){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]??c));}
 
 function StreetMap({initial,publicPoint,onConfirm,readOnly=false}:{initial:Coordinates|null;publicPoint:boolean;onConfirm:(p:Coordinates)=>void;readOnly?:boolean}){
@@ -51,11 +52,12 @@ function StreetMap({initial,publicPoint,onConfirm,readOnly=false}:{initial:Coord
     let stopped=false;let instance:MapInstance|null=null;let resize:ResizeObserver|undefined;
     setReady(false);setTileReady(false);setError("");
     const point=start.current??GHANA;
-    if(!publicPoint&&!safeConfig)return;
+    if(!publicPoint&&!privateConfig)return;
     void loadLeaflet().then(L=>{
       if(stopped||!el.current)return;
       instance=L.map(el.current,{scrollWheelZoom:false,minZoom:5,maxZoom:19,zoomControl:true,attributionControl:true}).setView([point.lat,point.lng],start.current?16:7);
       map.current=instance;
+      if(readOnly&&start.current)L.circleMarker([point.lat,point.lng],{radius:9,color:"#ffffff",weight:3,fillColor:"#ff7a00",fillOpacity:1}).addTo(instance);
       const tiles=L.tileLayer(safeConfig?configured!:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:safeConfig?escapeHtml(attribution!):'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',referrerPolicy:"strict-origin-when-cross-origin",updateWhenIdle:true,keepBuffer:1});
       tiles.on("load",()=>{if(!stopped)setTileReady(true);}).on("tileerror",()=>{if(!stopped){setError("Some map images could not load. Try again or use GPS.");setTileReady(false);}}).addTo(instance);
       const update=()=>{if(!instance||stopped)return;const p=instance.getCenter();setCenter(coordinates(p.lat,p.lng));setZoom(instance.getZoom());};
@@ -63,16 +65,16 @@ function StreetMap({initial,publicPoint,onConfirm,readOnly=false}:{initial:Coord
       if(typeof ResizeObserver!=="undefined"){resize=new ResizeObserver(()=>instance?.invalidateSize());resize.observe(el.current);}
     }).catch(()=>{if(!stopped)setError("Map could not load. Check your connection and retry.");});
     return()=>{stopped=true;resize?.disconnect();instance?.remove();map.current=null;};
-  },[publicPoint,retry]);
-  if(!publicPoint&&!safeConfig)return <p className="rounded border border-border p-3 text-xs text-muted-foreground">Private street maps are not configured yet. You can still capture a GPS pin or type your address.</p>;
+  },[publicPoint,retry,readOnly]);
+  if(!publicPoint&&!privateConfig)return <p className="rounded border border-border p-3 text-xs text-muted-foreground">Private street maps are not configured yet. You can still capture a GPS pin or type your address.</p>;
   return <div className="space-y-2">
     <div className="relative isolate overflow-hidden rounded border border-border">
       <div ref={el} aria-label="Interactive street map; use zoom and pan to choose a location" className="h-[300px] w-full bg-muted"/>
-      {ready&&<div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center"><MapPin size={38} fill="#ff7a00" stroke="white" className="-translate-y-1/2 drop-shadow"/></div>}
+      {ready&&!readOnly&&<div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center"><MapPin size={38} fill="#ff7a00" stroke="white" className="-translate-y-1/2 drop-shadow"/></div>}
       {!ready&&!error&&<div className="pointer-events-none absolute inset-0 grid place-items-center text-sm">Loading map…</div>}
     </div>
     {error&&<div role="status" className="flex items-center justify-between gap-2 text-xs"><span>{error}</span><button type="button" onClick={()=>setRetry(n=>n+1)} className="min-h-11 font-semibold text-primary">Retry map</button></div>}
-    {readOnly?<p className="text-xs text-muted-foreground">The pin starts at the saved pickup point. Pan to explore nearby streets.</p>:<>
+    {readOnly?<p className="text-xs text-muted-foreground">The orange marker is the saved pickup point. Pan to explore nearby streets.</p>:<>
       <p className="text-xs text-muted-foreground">Move the map under the pin. Zoom in to street level before confirming.</p>
       <button type="button" disabled={!ready||!tileReady||!!error||!center||zoom<15} onClick={()=>{const p=map.current?.getCenter();const valid=coordinates(p?.lat,p?.lng);if(valid)onConfirm(valid);}} className="min-h-11 w-full rounded bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">Confirm this pin</button>
     </>}
