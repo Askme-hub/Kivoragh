@@ -3,15 +3,15 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, ArrowLeft, SlidersHorizontal } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
-import { useCategories, DEFAULT_CATEGORY_IMAGES, type Category } from "@/lib/categories";
+import { useCategories, useSubcategories, groupSubcategories, DEFAULT_CATEGORY_IMAGES, type Category } from "@/lib/categories";
 import { useCataloguePages, useProductPreview, type CatalogueSort } from "@/lib/products";
 import { trackProductView } from "@/lib/popup-campaigns";
 
-type CategorySearch = { c?: string; browse?: string; view?: "products" };
+type CategorySearch = { c?: string; s?: string; browse?: string; view?: "products" };
 export const Route = createFileRoute("/categories")({
   component: Categories,
   validateSearch: (search: Record<string, unknown>): CategorySearch => {
-    if(typeof search.c==="string"&&search.c.trim())return {c:search.c};
+    if(typeof search.c==="string"&&search.c.trim())return {c:search.c,...(typeof search.s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.s)?{s:search.s}:{})};
     if(search.view==="products")return {view:"products"};
     return typeof search.browse==="string"&&search.browse.trim()?{browse:search.browse}:{};
   },
@@ -33,10 +33,10 @@ function Photo({src,alt,className=""}:{src?:string|null;alt:string;className?:st
 }
 
 function Categories(){
-  const {c,browse,view}=Route.useSearch();
+  const {c,s,browse,view}=Route.useSearch();
   const listing=!!c||view==="products";
   useEffect(()=>{if(c)trackProductView(c);},[c]);
-  return listing?<Catalogue key={c||"all"} category={c||""}/>:<CategoryBrowser browse={browse}/>;
+  return listing?<Catalogue key={JSON.stringify([c,s])} category={c||""} subcategoryId={s}/>:<CategoryBrowser browse={browse}/>;
 }
 
 function CategoryBrowser({browse}:{browse?:string}){
@@ -67,7 +67,10 @@ function CategoryBrowser({browse}:{browse?:string}){
 }
 
 function CategoryPanel({category}:{category:Category}){
-  const {data:items=[],isLoading,isError,refetch}=useProductPreview(category.name,9);
+  const subcategories=useSubcategories(category.id);
+  const groups=groupSubcategories(subcategories.data??[]);
+  const showPreview=subcategories.isError||(subcategories.isSuccess&&!groups.length);
+  const {data:items=[],isLoading,isError,refetch}=useProductPreview(category.name,9,showPreview);
   const photo=category.image_url||items.find(p=>p.image)?.image;
   return <div className="space-y-3">
     <Link to="/categories" search={{c:category.name}} className="flex min-h-12 items-center justify-between gap-2 rounded-lg bg-card px-3 text-sm font-semibold sm:text-base">All products <ChevronRight size={19} className="shrink-0"/></Link>
@@ -77,7 +80,14 @@ function CategoryPanel({category}:{category:Category}){
         <Link to="/categories" search={{c:category.name}} className="flex min-h-11 shrink-0 items-center text-xs font-bold text-primary sm:text-sm">See all</Link>
       </div>
       {photo&&<Link to="/categories" search={{c:category.name}} aria-label={"Shop "+category.name} className="mx-3 mt-3 block aspect-[2/1] overflow-hidden rounded bg-product-backdrop md:max-w-sm"><Photo key={photo} src={photo} alt={category.name}/></Link>}
-      <div className="p-3">
+      {subcategories.isPending?<div className="grid grid-cols-2 gap-2 p-3" aria-label="Loading subcategories">{[0,1,2,3].map(i=><div key={i} className="aspect-square rounded bg-muted"/>)}</div>:groups.length>0?<div className="divide-y divide-border">{groups.map(g=><section key={g.name} className="p-3">
+        <h3 className="mb-3 text-sm font-bold sm:text-base">{g.name}</h3>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-4 min-[400px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{g.items.map(s=><Link key={s.id} to="/categories" search={{c:category.name,s:s.id}} className="flex min-w-0 flex-col gap-1.5 text-center">
+          <div className="aspect-square overflow-hidden rounded bg-product-backdrop"><Photo key={s.image_url??""} src={s.image_url} alt=""/></div><span className="min-h-9 break-words text-xs leading-tight sm:text-sm">{s.name}</span>
+        </Link>)}</div>
+      </section>)}</div>:null}
+      {subcategories.isError&&<button type="button" onClick={()=>void subcategories.refetch()} className="min-h-11 px-3 text-sm font-semibold text-primary">Retry loading subcategories</button>}
+      {showPreview&&<div className="p-3">
         <h3 className="mb-3 text-sm font-semibold">Explore products</h3>
         {isLoading?<div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">{[0,1,2,3,4,5].map(i=><div key={i} className="aspect-square rounded bg-muted"/>)}</div>:isError&&!items.length?<button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry products</button>:!items.length?<p className="text-xs text-muted-foreground">No products in this category yet.</p>:<div className="grid grid-cols-2 gap-x-2 gap-y-4 min-[400px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {items.map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="flex min-w-0 flex-col gap-1.5 text-center">
@@ -85,15 +95,19 @@ function CategoryPanel({category}:{category:Category}){
             <span className="line-clamp-2 min-h-9 break-words text-xs leading-tight sm:text-sm">{p.name}</span>
           </Link>)}
         </div>}
-      </div>
+      </div>}
     </section>
   </div>;
 }
 
-function Catalogue({category}:{category:string}){
+function Catalogue({category,subcategoryId}:{category:string;subcategoryId?:string}){
   const [sort,setSort]=useState<CatalogueSort>("newest");
   const [inStock,setInStock]=useState(false);
-  const {data,isLoading,isError,refetch,fetchNextPage,hasNextPage,isFetchingNextPage,isFetchNextPageError}=useCataloguePages(category,sort,inStock);
+  const {data:categories=[]}=useCategories();
+  const parent=subcategoryId?categories.find(c=>c.name===category):undefined;
+  const subcategories=useSubcategories(parent?.id);
+  const selected=subcategories.data?.find(s=>s.id===subcategoryId);
+  const {data,isLoading,isError,refetch,fetchNextPage,hasNextPage,isFetchingNextPage,isFetchNextPageError}=useCataloguePages(category,sort,inStock,subcategoryId);
   const items=useMemo(()=>{
     const map=new Map<string,NonNullable<typeof data>["pages"][number]["items"][number]>();
     for(const page of data?.pages??[])for(const p of page.items)map.set(p.id,p);
@@ -103,7 +117,8 @@ function Catalogue({category}:{category:string}){
   return <section aria-label="Product results" className="mx-auto w-full max-w-7xl space-y-3 px-3 pb-6 pt-3 sm:px-5">
     <div className="rounded-lg bg-card px-3 py-2">
       <Link to="/categories" search={category?{browse:category}:{}} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={18}/> Categories</Link>
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h1 className="break-words text-xl font-bold">{category||"All products"}</h1><p aria-live="polite" className="text-xs text-muted-foreground">{isLoading?"Loading…":isError&&!data?"Unavailable":total==null?items.length+" loaded":total+" products"}</p></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h1 className="break-words text-xl font-bold">{subcategoryId?(selected?.name||"Subcategory"):category||"All products"}</h1><p aria-live="polite" className="text-xs text-muted-foreground">{isLoading?"Loading…":isError&&!data?"Unavailable":total==null?items.length+" loaded":total+" products"}</p></div>
+      {subcategoryId&&<Link to="/categories" search={{c:category}} className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">See all {category} <ChevronRight size={14}/></Link>}
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2">
         <label className="flex min-w-0 items-center gap-1.5"><SlidersHorizontal size={16}/><span className="sr-only">Sort products</span><select value={sort} onChange={e=>setSort(e.target.value as CatalogueSort)} className="min-h-11 max-w-full rounded border border-border bg-card px-2 text-xs text-foreground sm:text-sm"><option value="newest">Newest first</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select></label>
         <label className="flex min-h-11 items-center gap-2 rounded border border-border px-2 text-xs sm:text-sm"><input type="checkbox" checked={inStock} onChange={e=>setInStock(e.target.checked)} className="h-4 w-4 accent-primary"/> In stock only</label>
