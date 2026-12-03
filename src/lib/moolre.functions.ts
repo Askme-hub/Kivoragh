@@ -40,6 +40,7 @@ export const startMoolrePayment = createServerFn({ method: "POST" })
     items: z.array(ItemSchema).min(1).max(100),
     delivery: DeliverySchema,
     coupon_code: z.string().trim().max(50).optional(),
+    expected_order_total: z.number().finite().min(0).max(1000000000).optional(),
     use_store_credit: z.boolean().optional().default(false),
     store_credit_amount: z.number().min(0).max(1000000000).optional(),
     food_order: z.object({ scheduled_for: z.string().datetime().nullable().optional() }).optional(),
@@ -89,7 +90,7 @@ export const startMoolrePayment = createServerFn({ method: "POST" })
     } catch {
       // A network timeout is ambiguous: the provider may have received the request.
       // Keep the order pending and let the status checker confirm it before retrying.
-      return { order_id: order.id, next: "prompt" as const, message: "We're checking your payment request. Please wait for confirmation before trying again." };
+      return { order_id: order.id, next: "prompt" as const, message: "We're checking your payment request. Please wait for confirmation before trying again.", store_credit_applied: storeCreditApplied, amount_due: amountDue };
     }
     if (r.next === "error") {
       const { error: failError } = await supabaseAdmin.from("orders")
