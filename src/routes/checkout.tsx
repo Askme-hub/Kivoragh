@@ -44,7 +44,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DetectLocationButton } from "@/components/DetectLocationButton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/checkout")({
   component: () => <ClientOnly fallback={<PageHeader title="Checkout" />}><Checkout /></ClientOnly>,
@@ -389,7 +388,7 @@ function Checkout() {
     : !foodSeller?.accepting_orders ? "This food seller is not accepting orders right now."
     : foodTiming === "now" && !foodSeller?.is_open_now ? "This food seller is outside opening hours. Choose a scheduled time if available."
     : foodTiming === "scheduled" && !foodSeller?.scheduled_orders_enabled ? "This food seller does not accept scheduled orders."
-    : foodTiming === "scheduled" && !foodScheduleLocal ? "Choose a date and time for your food order."
+    : foodTiming === "scheduled" && (!foodScheduleLocal || !Number.isFinite(new Date(foodScheduleLocal).getTime()) || new Date(foodScheduleLocal).getTime() <= Date.now()) ? "Choose a future date and time for your food order."
     : null;
 
   const pickupValid=deliveryType!=="pickup"||stations.some(s=>s.label===pickupStation);
@@ -498,6 +497,7 @@ function Checkout() {
         return;
       }
       toast.error(e.message ?? "Checkout failed. Check your orders before trying again.");
+      if(!e?.message)toast.info("If you received a payment request, check your orders before retrying.");
     } finally {payLock.current=false;setPaying(false);}
   };
 
@@ -509,12 +509,14 @@ function Checkout() {
       if (stop) return;
       try {
         const r = await checkMomo({ data: { order_id: momoOrder } });
+        if(stop)return;
         if (r.status === "paid" || r.status === "failed" || r.status === "review") {
           if (r.status === "paid") clearCart();
           router.navigate({ to: "/payment/callback", search: { ref: "", provider: "moolre", order: momoOrder } });
           return;
         }
       } catch { /* keep waiting; the result page will perform its own verification too */ }
+      if(stop)return;
       if (Date.now() - started > 180000) {
         router.navigate({ to: "/payment/callback", search: { ref: "", provider: "moolre", order: momoOrder } });
         return;
@@ -538,7 +540,7 @@ function Checkout() {
   };
 
   // ---------- Order Summary (shared between desktop sticky + mobile) ----------
-  const continueToPayment=()=>{if(deliveryBlocker){toast.info(deliveryBlocker);return;}setMobileStep("payment");window.scrollTo({top:0,behavior:"auto"});};
+  const continueToPayment=()=>{if(deliveryBlocker){toast.info(deliveryBlocker);if(!selected||showForm)document.getElementById("address-section")?.scrollIntoView({block:"start"});return;}setMobileStep("payment");window.scrollTo({top:0,behavior:"auto"});};
   const renderOrderSummary = () => (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -654,6 +656,7 @@ function Checkout() {
 
   return (
     <div className="min-w-0 pb-[calc(220px+env(safe-area-inset-bottom))] md:pb-8">
+      {paying&&!momoStage&&<div role="status" aria-live="polite" className="fixed inset-0 z-[60] grid place-items-center bg-foreground/40 p-4"><div className="w-full max-w-xs rounded-lg bg-card p-5 text-center"><Loader2 size={24} className="mx-auto animate-spin text-primary"/><p className="mt-3 text-sm font-bold">Checking your order</p><p className="mt-1 text-xs text-muted-foreground">Keep this page open while we confirm the request.</p></div></div>}
       {momoStage && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-foreground/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mobile Money payment">
           <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-lg sm:p-6">
@@ -684,8 +687,8 @@ function Checkout() {
               <div className="space-y-4 text-center">
                 <p className="text-lg font-bold">Payment not completed</p>
                 <p className="text-sm text-muted-foreground">{momoMsg}</p>
-                <Button onClick={() => { setMomoStage(null); pay(); }} className="btn-hot h-12 w-full rounded-full text-base font-bold">Try again</Button>
-                <Button variant="ghost" onClick={() => setMomoStage(null)} className="w-full">Close</Button>
+                <Button onClick={() => {if(momoOrder)void router.navigate({to:"/payment/callback",search:{ref:"",provider:"moolre",order:momoOrder}});}} className="h-12 w-full rounded-lg text-base font-bold">Check payment status</Button>
+                <Link to="/orders" className="flex min-h-11 items-center justify-center text-sm font-semibold text-primary">View orders</Link>
               </div>
             )}
           </div>
@@ -1173,7 +1176,7 @@ function Checkout() {
               {mobileStep === "delivery" ? (
                 <Button type="button" className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment <ChevronRight size={16} /></Button>
               ) : (
-                <Button type="button" onClick={pay} disabled={paying || !!blocker} className="h-12 w-full rounded-lg text-sm font-bold">
+                <Button type="button" onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="h-12 w-full rounded-lg text-sm font-bold">
                   {paying ? <><Loader2 size={18} className="animate-spin" /> Processing…</> : <><Lock size={16} /> {paymentMethod === "cod" ? (amountDue <= 0 ? "Place Order · Store Credit" : "Place order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}
                 </Button>
               )}
@@ -1192,7 +1195,7 @@ function Checkout() {
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{mobileStep === "delivery" ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
           {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment<ChevronRight size={16} /></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
-            <Button onClick={pay} disabled={paying || !!blocker} className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
+            <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}
         </div>
       </div>
