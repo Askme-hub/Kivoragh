@@ -17,10 +17,10 @@ export function StorefrontMobileHeader(){
   const count=useShop(s=>s.cartCount());
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
-  if(fullScreenRoutes.has(path)||path.startsWith("/payment/"))return null;
+  if(fullScreenRoutes.has(path)||path==="/cart"||path.startsWith("/payment/"))return null;
   const product=path.startsWith("/products/");
   const search=searchRoutes.has(path)||product||path.startsWith("/store/");
-  const back=()=>router.history.canGoBack()?router.history.back():void router.navigate({to:"/"});
+  const back=()=>router.history.canGoBack()?router.history.back():void router.navigate({to:product?"/categories":"/"});
   return <header className="sticky top-0 z-40 border-b border-border bg-card pt-[env(safe-area-inset-top)] md:hidden">
     <div className="flex min-h-[60px] items-center gap-2 px-3 py-2">
       {path==="/" ? <Link to="/" aria-label="Kivora home" className="grid h-11 w-9 shrink-0 place-items-center"><img src={kivoraIcon} alt="Kivora" width={32} height={32} className="h-8 w-8 object-contain"/></Link> : path!=="/account"&&<button type="button" aria-label="Go back" onClick={back} className="grid h-11 w-9 shrink-0 place-items-center"><ArrowLeft size={23}/></button>}
