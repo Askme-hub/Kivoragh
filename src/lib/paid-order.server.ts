@@ -5,7 +5,7 @@ export type PaymentOutcome = "finalized" | "already_paid" | "review" | "blocked"
 
 export async function finalizePaidOrder(orderId: string, reference: string | null, externalAmount: number): Promise<PaymentOutcome> {
   const { data: outcome, error } = await supabaseAdmin.rpc("finalize_verified_order_payment", {
-    _order_id: orderId, _reference: reference, _external_amount: externalAmount,
+    _order_id: orderId, _reference: reference as string, _external_amount: externalAmount,
   });
   if (error) throw new Error("Payment reconciliation failed: " + error.message);
   if (outcome === "already_paid" || outcome === "review" || outcome === "blocked") return outcome;
