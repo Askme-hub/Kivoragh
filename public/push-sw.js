@@ -24,3 +24,8 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+
+// Remove the previous broad caches when this worker activates.
+self.addEventListener("activate", (event) => {
+  event.waitUntil(Promise.all(["html-navigations","images"].map(name=>caches.delete(name))));
+});
