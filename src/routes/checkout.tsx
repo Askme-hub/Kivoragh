@@ -1,6 +1,6 @@
 import { ClientOnly, createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import {
@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { useShop } from "@/lib/store";
+import { useShoppingQuotes } from "@/lib/shopping-quotes";
 import { supabase } from "@/integrations/supabase/client";
 import { startMoolrePayment, submitMoolreOtp, checkMoolrePayment } from "@/lib/moolre.functions";
 import { placeCODOrder } from "@/lib/cod.functions";
@@ -118,6 +119,10 @@ function Checkout() {
   const clearCart = useShop((s) => s.clearCart);
   const itemsTotal = useShop((s) => s.cartTotal());
   const itemCount = cart.reduce((a, c) => a + c.qty, 0);
+  const quote=useShoppingQuotes(cart.map(c=>c.product.id));
+  const payLock=useRef(false);
+  const quoteIssue=(fresh:typeof quote.data,items=cart)=>!fresh||items.some(c=>{const p=fresh.products[c.product.id];return !p||fresh.conflicts.includes(c.product.id)||p.stock==null||c.qty>p.stock||p.price!==c.product.price||p.sellerId!==c.product.sellerId;});
+  const cartIssue=quote.isError?"Unable to verify current prices":!quote.data?"Checking current prices…":quoteIssue(quote.data)?"Your cart prices or availability changed. Review your cart.":null;
   const startMomo = useServerFn(startMoolrePayment);
   const sendMomoOtp = useServerFn(submitMoolreOtp);
   const checkMomo = useServerFn(checkMoolrePayment);
@@ -161,7 +166,7 @@ function Checkout() {
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
   const [checkingCoupon, setCheckingCoupon] = useState(false);
 
-  const { data: addresses = [], isLoading: loadingAddrs } = useAddresses();
+  const { data: addresses = [], isLoading: loadingAddrs, isError: addressError, refetch: retryAddresses } = useAddresses();
   const saveAddress = useSaveAddress();
   const deleteAddress = useDeleteAddress();
 
@@ -170,7 +175,6 @@ function Checkout() {
   const [deliveryType, setDeliveryType] = useState<"door" | "pickup">("door");
   const [pickupStation, setPickupStation] = useState("");
   const [mobileStep, setMobileStep] = useState<"delivery" | "payment">("delivery");
-  const [paymentChoicesOpen, setPaymentChoicesOpen] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<"online" | "cod">("cod");
   const [foodTiming, setFoodTiming] = useState<"now" | "scheduled">("now");
   const [foodScheduleLocal, setFoodScheduleLocal] = useState("");
@@ -208,15 +212,15 @@ function Checkout() {
     [addresses, selectedId],
   );
   const selectedRegion = selected?.region ?? "Greater Accra";
-  const { data: zones = DELIVERY_ZONES } = useDeliveryZones();
+  const { data: zones = DELIVERY_ZONES, isError: zonesError, isPending: zonesPending } = useDeliveryZones();
   const zone = zoneForRegion(selectedRegion, zones);
 
   const sellerIds = useMemo(
     () => cart.map((c) => c.product.sellerId).filter(Boolean) as string[],
     [cart],
   );
-  const { data: sellerDelivery = [] } = useSellerDelivery(sellerIds);
-  const { data: publicFoodSellers = [] } = useQuery({
+  const { data: sellerDelivery = [], isError: sellerError, isPending: sellerPending } = useSellerDelivery(sellerIds);
+  const { data: publicFoodSellers = [], isError: foodError, isPending: foodPending } = useQuery({
     queryKey: ["public-food-sellers-checkout"],
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("public_food_sellers");
@@ -229,6 +233,7 @@ function Checkout() {
     staleTime: 60_000,
   });
   const cartSellerIds = [...new Set(sellerIds)];
+  const deliveryIssue=zonesError||sellerError||foodError?"Could not verify delivery options. Refresh and try again.":zonesPending||foodPending||(cartSellerIds.length>0&&sellerPending)?"Checking delivery options…":sellerDelivery.length!==cartSellerIds.length?"Some seller delivery settings are unavailable.":null;
   const foodSellerIdsInCart = cartSellerIds.filter((id) => publicFoodSellers.some((seller) => seller.user_id === id));
   const foodSeller = publicFoodSellers.find((seller) => foodSellerIdsInCart.includes(seller.user_id));
   const isFoodOrder = foodSellerIdsInCart.length > 0;
@@ -237,7 +242,7 @@ function Checkout() {
   // Pickup stations offered by the sellers in this cart
   const stations = useMemo(
     () =>
-      sellerDelivery
+      (cartSellerIds.length===1&&cart.every(c=>!!c.product.sellerId)?sellerDelivery:[])
         .filter((s) => s.pickup_enabled && s.pickup_station)
         .map((s) => ({
           id: s.user_id,
@@ -246,14 +251,13 @@ function Checkout() {
           fee: s.pickup_fee,
           shop: s.shop_name,
         })),
-    [sellerDelivery],
+    [sellerDelivery,cartSellerIds.length,cart],
   );
 
   const { shipping, discount, grand } = useMemo(() => {
     let ship: number;
     if (deliveryType === "pickup") {
-      const p = sellerDelivery.filter((s) => s.pickup_enabled).reduce((a, s) => a + s.pickup_fee, 0);
-      ship = p > 0 ? p : 10;
+      ship = stations.find(s=>s.label===pickupStation)?.fee??10;
     } else {
       ship =
         sellerDelivery.length > 0
@@ -272,7 +276,7 @@ function Checkout() {
       discount: couponDiscount,
       grand: Math.max(0, itemsTotal + ship - couponDiscount),
     };
-  }, [deliveryType, itemsTotal, sellerDelivery, appliedCoupon, selectedRegion, zones]);
+  }, [deliveryType, itemsTotal, sellerDelivery, appliedCoupon, selectedRegion, zones, stations, pickupStation]);
 
   const maxStoreCredit = Math.min(storeCreditBalance, grand);
   const appliedStoreCredit = useStoreCredit ? Math.min(maxStoreCredit, Math.max(0, Number(storeCreditAmount) || 0)) : 0;
@@ -291,7 +295,7 @@ function Checkout() {
         const balance = Number(wallet?.promotional_balance ?? 0);
         setStoreCreditBalance(balance);
         setStoreCreditAmount(balance);
-        setUseStoreCredit(balance > 0);
+        // Store credit is opt-in; the shopper chooses whether to spend it.
       }
     });
     return () => { active = false; };
@@ -375,10 +379,10 @@ function Checkout() {
   const farShops = sellerDelivery.filter(
     (s) => !s.deliver_all_regions && (s.store_region ?? "") !== selectedRegion,
   );
-  const codAllowed = !!selected && farShops.length === 0;
+  const codAllowed = !!selected && !deliveryIssue && farShops.length === 0;
   useEffect(() => {
-    if (!codAllowed && paymentMethod === "cod") setPaymentMethod("online");
-  }, [codAllowed, paymentMethod]);
+    if (selected && !deliveryIssue && !codAllowed && paymentMethod === "cod") setPaymentMethod("online");
+  }, [codAllowed, paymentMethod,selected,deliveryIssue]);
 
   const foodBlocker = !isFoodOrder ? null
     : foodCartMixedSeller ? "Food orders must contain items from one food seller only. Remove products from other shops and place a separate order."
@@ -388,9 +392,11 @@ function Checkout() {
     : foodTiming === "scheduled" && !foodScheduleLocal ? "Choose a date and time for your food order."
     : null;
 
-  const blocker = foodBlocker ?? (!selected
+  const pickupValid=deliveryType!=="pickup"||stations.some(s=>s.label===pickupStation);
+  const deliveryBlocker=cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available pickup station":null);
+  const blocker = deliveryBlocker ?? (!selected
     ? "Add a delivery address to continue"
-    : deliveryType === "pickup" && !pickupStation
+    : !pickupValid
       ? "Choose a pickup station to continue"
       : paymentMethod === "online" && amountDue > 0 && momoPhone.replace(/\D/g, "").length < 9
         ? "Enter your Mobile Money number"
@@ -401,6 +407,8 @@ function Checkout() {
           : null);
 
   const pay = async () => {
+    if(payLock.current||momoOrder||momoStage)return;
+    if(blocker){toast.info(blocker);return;}
     if (foodBlocker) {
       toast.error(foodBlocker);
       return;
@@ -408,19 +416,21 @@ function Checkout() {
     if (!selected) {
       toast.error("Add a delivery address");
       setShowForm(true);
-      document.getElementById("address-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("address-section")?.scrollIntoView({ behavior: "auto", block: "start" });
       return;
     }
     if (deliveryType === "pickup" && !pickupStation) {
       toast.error("Pick a pickup station");
-      document.getElementById("delivery-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("delivery-section")?.scrollIntoView({ behavior: "auto", block: "start" });
       return;
     }
     if (cart.length === 0) {
       toast.error("Your cart is empty");
       return;
     }
+    payLock.current=true;
     setPaying(true);
+    const cartSnapshot=JSON.stringify(cart.map(c=>[c.product.id,c.qty,c.product.price,c.product.sellerId]));
     const deliveryPayload = {
       name: selected.full_name,
       phone: selected.phone,
@@ -443,12 +453,15 @@ function Checkout() {
       qty: c.qty,
     }));
     try {
+      const fresh=await quote.refetch({throwOnError:true,cancelRefetch:true});
+      if(quoteIssue(fresh.data)||JSON.stringify(useShop.getState().cart.map(c=>[c.product.id,c.qty,c.product.price,c.product.sellerId]))!==cartSnapshot){toast.error("Your cart changed. Return to your cart and review it before paying.");return;}
       if (paymentMethod === "cod") {
         const res = await placeCOD({
           data: {
             delivery: deliveryPayload,
             items: itemsPayload,
             coupon_code: appliedCoupon?.code,
+            expected_order_total: grand,
             use_store_credit: useStoreCredit,
             store_credit_amount: appliedStoreCredit,
             food_order: foodOrderPayload,
@@ -460,7 +473,7 @@ function Checkout() {
         return;
       }
       const res = await startMomo({
-        data: { delivery: deliveryPayload, items: itemsPayload, coupon_code: appliedCoupon?.code, use_store_credit: useStoreCredit, store_credit_amount: appliedStoreCredit, food_order: foodOrderPayload, channel: momoNet, payer: momoPhone },
+        data: { delivery: deliveryPayload, items: itemsPayload, coupon_code: appliedCoupon?.code, expected_order_total: grand, use_store_credit: useStoreCredit, store_credit_amount: appliedStoreCredit, food_order: foodOrderPayload, channel: momoNet, payer: amountDue<=0?(momoPhone||selected.phone).replace(/[^0-9+]/g,""):momoPhone },
       });
       if (res.next === "paid") {
         clearCart();
@@ -484,8 +497,8 @@ function Checkout() {
         await requestOtp(selected.phone);
         return;
       }
-      toast.error(e.message ?? "Checkout failed");
-    }
+      toast.error(e.message ?? "Checkout failed. Check your orders before trying again.");
+    } finally {payLock.current=false;setPaying(false);}
   };
 
   useEffect(() => {
@@ -513,17 +526,19 @@ function Checkout() {
   }, [momoStage, momoOrder]);
 
   const submitOtp = async () => {
-    if (!momoOrder) return;
+    if (!momoOrder||payLock.current||otpBusy) return;
+    payLock.current=true;
     setOtpBusy(true);
     try {
       await sendMomoOtp({ data: { order_id: momoOrder, channel: momoNet, payer: momoPhone, otp: momoOtp } });
       setMomoStage("prompt");
     } catch (e: any) {
       toast.error(e.message ?? "Code not accepted");
-    } finally { setOtpBusy(false); }
+    } finally { payLock.current=false;setOtpBusy(false); }
   };
 
   // ---------- Order Summary (shared between desktop sticky + mobile) ----------
+  const continueToPayment=()=>{if(deliveryBlocker){toast.info(deliveryBlocker);return;}setMobileStep("payment");window.scrollTo({top:0,behavior:"auto"});};
   const renderOrderSummary = () => (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -588,7 +603,7 @@ function Checkout() {
           </div>
         )}
         {storeCreditBalance > 0 && (
-          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+          <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" checked={useStoreCredit} onChange={(e) => setUseStoreCredit(e.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
               <span className="min-w-0 flex-1">
@@ -638,31 +653,31 @@ function Checkout() {
   );
 
   return (
-    <div className="min-w-0 pb-[calc(250px+env(safe-area-inset-bottom))] md:pb-10">
+    <div className="min-w-0 pb-[calc(220px+env(safe-area-inset-bottom))] md:pb-8">
       {momoStage && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-foreground/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mobile Money payment">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-elevated sm:rounded-3xl sm:p-6">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-lg sm:p-6">
             {momoStage === "otp" && (
               <div className="space-y-4">
-                <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary"><Smartphone size={22} /></div><div><p className="text-base font-bold">Verify your MoMo number</p><p className="text-xs text-muted-foreground">One-time step for {momoPhone}</p></div></div>
+                <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/15 text-primary"><Smartphone size={22} /></div><div><p className="text-base font-bold">Verify your MoMo number</p><p className="text-xs text-muted-foreground">One-time step for {momoPhone}</p></div></div>
                 <p className="text-sm text-muted-foreground">{momoMsg || "Enter the code sent to your phone by SMS."}</p>
                 <Input inputMode="numeric" autoFocus maxLength={10} placeholder="Enter code" value={momoOtp} onChange={(e) => setMomoOtp(e.target.value.replace(/\D/g, ""))} autoComplete="one-time-code" aria-label="Mobile Money verification code" className="h-12 text-center text-lg tracking-[0.25em]" />
-                <Button onClick={submitOtp} disabled={otpBusy || momoOtp.length < 4} className="h-12 w-full rounded-xl bg-primary text-base font-bold text-primary-foreground">{otpBusy ? <Loader2 size={18} className="animate-spin" /> : "Verify & continue"}</Button>
-                <Button variant="ghost" onClick={() => setMomoStage(null)} className="w-full">Cancel</Button>
+                <Button onClick={submitOtp} disabled={otpBusy || momoOtp.length < 4} className="h-12 w-full rounded-lg bg-primary text-base font-bold text-primary-foreground">{otpBusy ? <Loader2 size={18} className="animate-spin" /> : "Verify & continue"}</Button>
+                <Button variant="ghost" disabled={otpBusy} onClick={() => {if(momoOrder)void router.navigate({to:"/payment/callback",search:{ref:"",provider:"moolre",order:momoOrder}});}} className="w-full">Check order status instead</Button>
               </div>
             )}
             {momoStage === "prompt" && (
               <div className="space-y-5 text-center">
-                <div className="mx-auto flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary"><ShieldCheck size={15} /> Kivora payment request</div>
-                <div className="relative mx-auto flex h-24 w-24 items-center justify-center"><span className="absolute inset-0 animate-ping rounded-full bg-primary/15" /><div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-lg"><Smartphone size={34} /></div></div>
+                <div className="mx-auto flex items-center justify-center gap-2 text-xs font-bold uppercase  text-primary"><ShieldCheck size={15} /> Kivora payment request</div>
+                <div className="relative mx-auto flex h-24 w-24 items-center justify-center"><div className="relative flex h-20 w-20 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Smartphone size={34} /></div></div>
                 <div><p className="text-xl font-extrabold">Approve on your phone</p><p className="mt-1 text-sm text-muted-foreground">{momoMsg || "A payment request will appear on your phone. Check the amount before approving."}</p></div>
-                <div className="rounded-2xl border border-border bg-muted/50 p-4">
+                <div className="rounded-lg border border-border bg-muted/50 p-4">
                   <p className="text-xs font-medium text-muted-foreground">Amount to approve</p>
                   <p className="mt-1 text-3xl font-black tracking-tight">{formatGHC(momoAmountDue ?? amountDue)}</p>
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2 break-words text-sm font-semibold"><NetworkLogo network={momoNet} /><span>{momoNet === "MTN" ? "MTN MoMo" : momoNet === "TELECEL" ? "Telecel Cash" : "AT Money"}</span><span className="text-muted-foreground">·</span><span>{momoPhone}</span></div>
                 </div>
-                <div className="flex items-center justify-center gap-2 rounded-xl bg-primary/5 px-3 py-3 text-xs font-semibold text-primary"><Loader2 size={15} className="animate-spin" /> Waiting for your approval</div>
-                <div className="rounded-xl border border-border bg-background px-3.5 py-3 text-left"><p className="text-xs font-semibold">Payment processed by Moolre</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Approve the request on your mobile money phone, then keep this page open while Kivora confirms the result.</p></div><p className="text-xs leading-5 text-muted-foreground">Your MoMo PIN is entered only on your phone. Kivora staff will never ask you to share it in a call, chat or message.</p>
+                <div className="flex items-center justify-center gap-2 rounded-lg bg-primary/5 px-3 py-3 text-xs font-semibold text-primary"><Loader2 size={15} className="animate-spin" /> Waiting for your approval</div>
+                <div className="rounded-lg border border-border bg-background px-3.5 py-3 text-left"><p className="text-xs font-semibold">Payment processed by Moolre</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Approve the request on your mobile money phone, then keep this page open while Kivora confirms the result.</p></div><p className="text-xs leading-5 text-muted-foreground">Your MoMo PIN is entered only on your phone. Kivora staff will never ask you to share it in a call, chat or message.</p>
               </div>
             )}
             {momoStage === "failed" && (
@@ -677,38 +692,39 @@ function Checkout() {
         </div>
       )}
 
-      <div className="mx-auto max-w-5xl px-3 pt-4 sm:px-6 sm:pt-6">
+      <div className="mx-auto max-w-5xl px-3 pt-[calc(8px+env(safe-area-inset-top))] sm:px-6 sm:pt-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/cart" aria-label="Back to cart" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={21}/></Link>
+          <Link to="/cart" aria-label="Back to cart" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-card hover:bg-muted"><ArrowLeft size={21}/></Link>
           <div className="min-w-0 flex-1"><h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Checkout</h1><p className="text-xs text-muted-foreground">Secure delivery &amp; payment</p></div>
           <ShieldCheck size={23} className="shrink-0 text-primary"/>
         </div>
-        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-border bg-card p-2 sm:p-3" aria-label="Checkout progress">
-          <button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-current={mobileStep === "delivery" ? "step" : undefined} className={cn("flex min-h-12 items-center justify-center rounded-xl px-2", mobileStep === "delivery" && "bg-primary-soft")}><StepBadge n={1} label="Delivery" active={mobileStep === "delivery"} done={mobileStep === "payment"}/></button>
+        <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-border bg-card p-2 sm:p-3" aria-label="Checkout progress">
+          <button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "auto" }); }} aria-current={mobileStep === "delivery" ? "step" : undefined} className={cn("flex min-h-12 items-center justify-center rounded-lg px-2", mobileStep === "delivery" && "bg-primary-soft")}><StepBadge n={1} label="Delivery" active={mobileStep === "delivery"} done={mobileStep === "payment"}/></button>
           <ChevronRight size={16} className="text-muted-foreground"/>
-          <div aria-current={mobileStep === "payment" ? "step" : undefined} className={cn("flex min-h-12 items-center justify-center rounded-xl px-2", mobileStep === "payment" && "bg-primary-soft")}><StepBadge n={2} label="Payment" active={mobileStep === "payment"}/></div>
+          <div aria-current={mobileStep === "payment" ? "step" : undefined} className={cn("flex min-h-12 items-center justify-center rounded-lg px-2", mobileStep === "payment" && "bg-primary-soft")}><StepBadge n={2} label="Payment" active={mobileStep === "payment"}/></div>
         </div>
       </div>
 
-      <div className="mx-auto min-w-0 max-w-5xl px-3 py-4 sm:px-6 md:py-6">
+      <div className="mx-auto min-w-0 max-w-5xl px-3 py-3 sm:px-6 md:py-4">
+        {(cartIssue||deliveryIssue||addressError)&&<div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"><span>{cartIssue??deliveryIssue??"Could not load delivery addresses"}</span>{cartIssue?<Link to="/cart" className="min-h-11 inline-flex items-center text-primary font-semibold">Review cart</Link>:addressError?<button type="button" onClick={()=>void retryAddresses()} className="min-h-11 font-semibold text-primary">Retry addresses</button>:<button type="button" onClick={()=>window.location.reload()} className="min-h-11 font-semibold text-primary">Refresh</button>}</div>}
         <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(240px,300px)] md:items-start lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* ============ LEFT COLUMN – Form ============ */}
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-2">
             {/* Delivery methods remain available before an address is saved. */}
-            <section id="delivery-section" className={cn("min-w-0 overflow-hidden rounded-2xl border border-border bg-card", mobileStep !== "delivery" && "hidden")}>
+            <section id="delivery-section" className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "delivery" && "hidden")}>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Truck size={18} className="text-primary" /></div>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Truck size={18} className="text-primary" /></div>
                 <div><h2 className="text-sm font-semibold">How would you like to receive it?</h2><p className="text-xs text-muted-foreground">Choose delivery or pickup</p></div>
               </div>
               <div className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-2 px-3 pt-3 sm:px-4 md:px-5">
                 {([
                   { v: "door", icon: Truck, title: "Door Delivery", sub: `${zone.eta}`, fee: shipping },
-                  { v: "pickup", icon: Store, title: "Pickup Station", sub: stations.length ? `${stations.length} available` : "Not available", fee: null },
+                  { v: "pickup", icon: Store, title: "Pickup Station", sub: stations.length ? `${stations.length} available` : cartSellerIds.length>1?"One seller per pickup order":"Not available", fee: null },
                 ] as const).map((o) => {
                   const on = deliveryType === o.v;
                   return (
-                    <button key={o.v} type="button" aria-pressed={on} onClick={() => setDeliveryType(o.v)}
-                      className={cn("relative flex min-h-24 min-w-0 flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition", on ? "border-primary bg-primary-soft" : "border-border hover:border-primary/40")}>
+                    <button key={o.v} type="button" aria-pressed={on} disabled={o.v==="pickup"&&!stations.length} onClick={() => {setDeliveryType(o.v);if(o.v==="door")setPickupStation("");}}
+                      className={cn("relative flex min-h-20 min-w-0 flex-col items-start gap-1 rounded-lg border-2 p-3 text-left transition", on ? "border-primary bg-primary-soft" : "border-border hover:border-primary/40")}>
                       <o.icon size={20} className={on ? "text-primary" : "text-muted-foreground"} />
                       <span className="text-sm font-semibold">{o.title}</span>
                       <span className="text-[11px] text-muted-foreground">{o.sub}</span>
@@ -729,16 +745,16 @@ function Checkout() {
             </section>
 
             {isFoodOrder && foodSeller && (
-              <section className="overflow-hidden rounded-2xl border border-primary/20 bg-card shadow-sm">
+              <section className="overflow-hidden rounded-lg border border-primary/20 bg-card">
                 <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Clock3 size={18} className="text-primary" /></div>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Clock3 size={18} className="text-primary" /></div>
                   <div><h2 className="text-sm font-semibold">Food order timing</h2><p className="text-xs text-muted-foreground">{foodSeller.shop_name} · {foodSeller.default_preparation_minutes} min preparation</p></div>
                 </div>
                 <div className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-2 p-3 sm:p-4">
-                  <button type="button" aria-pressed={foodTiming === "now"} onClick={() => setFoodTiming("now")} className={cn("rounded-xl border-2 p-3 text-left", foodTiming === "now" ? "border-primary bg-primary/5" : "border-border")}>
+                  <button type="button" aria-pressed={foodTiming === "now"} onClick={() => setFoodTiming("now")} className={cn("rounded-lg border-2 p-3 text-left", foodTiming === "now" ? "border-primary bg-primary/5" : "border-border")}>
                     <span className="block text-sm font-semibold">Order now</span><span className="mt-1 block text-xs text-muted-foreground">{foodSeller.is_open_now ? "Prepare as soon as possible" : "Currently outside opening hours"}</span>
                   </button>
-                  <button type="button" disabled={!foodSeller.scheduled_orders_enabled} aria-pressed={foodTiming === "scheduled"} onClick={() => { setFoodTiming("scheduled"); if (!foodScheduleLocal) setFoodScheduleLocal(toLocalDateTimeInput(new Date(Date.now() + (foodSeller.default_preparation_minutes + 30) * 60_000))); }} className={cn("rounded-xl border-2 p-3 text-left disabled:opacity-50", foodTiming === "scheduled" ? "border-primary bg-primary/5" : "border-border")}>
+                  <button type="button" disabled={!foodSeller.scheduled_orders_enabled} aria-pressed={foodTiming === "scheduled"} onClick={() => { setFoodTiming("scheduled"); if (!foodScheduleLocal) setFoodScheduleLocal(toLocalDateTimeInput(new Date(Date.now() + (foodSeller.default_preparation_minutes + 30) * 60_000))); }} className={cn("rounded-lg border-2 p-3 text-left disabled:opacity-50", foodTiming === "scheduled" ? "border-primary bg-primary/5" : "border-border")}>
                     <span className="block text-sm font-semibold">Schedule for later</span><span className="mt-1 block text-xs text-muted-foreground">{foodSeller.scheduled_orders_enabled ? "Choose a collection or delivery time" : "Not available from this seller"}</span>
                   </button>
                 </div>
@@ -756,10 +772,10 @@ function Checkout() {
             {/* ---- Delivery Address ---- */}
             <section
               id="address-section"
-              className={cn("min-w-0 overflow-hidden rounded-2xl border border-border bg-card", mobileStep !== "delivery" && "hidden")}
+              className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "delivery" && "hidden")}
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   <MapPin size={18} className="text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -874,7 +890,7 @@ function Checkout() {
                           value={form.region}
                           onChange={(e) => set("region", e.target.value)}
                           className={cn(
-                            "w-full min-h-12 rounded-xl border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20",
+                            "w-full min-h-12 rounded-lg border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20",
                             errors.region ? "border-destructive" : "border-border",
                           )}
                         >
@@ -906,7 +922,7 @@ function Checkout() {
                       textarea
                     />
 
-                    <details className="rounded-xl border border-border px-3.5 py-3">
+                    <details className="rounded-lg border border-border px-3.5 py-3">
                       <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Add delivery instructions (optional)</summary>
                       <div className="pt-3">
                         <Field
@@ -934,7 +950,7 @@ function Checkout() {
                       type="button"
                       onClick={submitNewAddress}
                       disabled={saveAddress.isPending}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-foreground py-3 text-sm font-semibold text-background transition hover:opacity-90 disabled:opacity-60"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground py-3 text-sm font-semibold text-background transition hover:opacity-90 disabled:opacity-60"
                     >
                       {saveAddress.isPending ? (
                         <>
@@ -950,11 +966,11 @@ function Checkout() {
             </section>
 
             {/* ---- Payment Method ---- */}
-            {mobileStep === "payment" && <button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="mb-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={16}/> Edit delivery details</button>}
-            {mobileStep === "payment" && selected && <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1"><h2 className="flex items-center gap-2 text-sm font-semibold"><MapPin size={17} className="shrink-0 text-primary"/> {deliveryType === "pickup" ? "Pickup details" : "Deliver to"}</h2><p className="mt-2 break-words text-sm font-semibold">{selected.full_name}</p><p className="mt-1 break-words text-xs text-muted-foreground">{deliveryType === "pickup" ? pickupStation : `${selected.address}, ${selected.city}, ${selected.region}`}</p><p className="mt-1 break-words text-xs text-muted-foreground">{selected.phone}</p></div><button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="min-h-11 shrink-0 text-xs font-semibold text-primary">Edit</button></div></section>}
-            <section className={cn("min-w-0 overflow-hidden rounded-2xl border border-border bg-card", mobileStep !== "payment" && "hidden")}>
+            {mobileStep === "payment" && <button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "auto" }); }} className="mb-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={16}/> Edit delivery details</button>}
+            {mobileStep === "payment" && selected && <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1"><h2 className="flex items-center gap-2 text-sm font-semibold"><MapPin size={17} className="shrink-0 text-primary"/> {deliveryType === "pickup" ? "Pickup details" : "Deliver to"}</h2><p className="mt-2 break-words text-sm font-semibold">{selected.full_name}</p><p className="mt-1 break-words text-xs text-muted-foreground">{deliveryType === "pickup" ? pickupStation : `${selected.address}, ${selected.city}, ${selected.region}`}</p><p className="mt-1 break-words text-xs text-muted-foreground">{selected.phone}</p></div><button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "auto" }); }} className="min-h-11 shrink-0 text-xs font-semibold text-primary">Edit</button></div></section>}
+            <section className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "payment" && "hidden")}>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   <CreditCard size={18} className="text-primary" />
                 </div>
                 <div>
@@ -964,11 +980,11 @@ function Checkout() {
               </div>
 
               <div className="min-w-0 space-y-3 p-3 sm:p-4 md:p-5">
-                <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/30 p-3.5"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white"><ShieldCheck size={23} className="text-success" /></div><div className="min-w-0"><p className="text-sm font-semibold">Protected payment process</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Your payment request is handled by Moolre. You approve it securely on your own phone.</p></div></div>
+                <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3.5"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white"><ShieldCheck size={23} className="text-success" /></div><div className="min-w-0"><p className="text-sm font-semibold">Protected payment process</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Your payment request is handled by Moolre. You approve it securely on your own phone.</p></div></div>
                 {/* Mobile Money (Moolre) */}
-                <div className={cn("rounded-lg border-2 transition", paymentMethod === "online" ? "border-primary bg-primary/5 shadow-sm" : "border-border")}>
+                <div className={cn("rounded-lg border-2 transition", paymentMethod === "online" ? "border-primary bg-primary/5" : "border-border")}>
                   <button type="button" aria-pressed={paymentMethod === "online"} onClick={() => { setPaymentMethod("online"); if (!momoPhone && selected?.phone) { setMomoPhone(selected.phone); setMomoNet(guessNet(selected.phone)); } }} className="flex w-full items-start gap-3.5 px-4 py-3.5 text-left">
-                    <div className={cn("mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", paymentMethod === "online" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}><Smartphone size={20} /></div>
+                    <div className={cn("mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", paymentMethod === "online" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}><Smartphone size={20} /></div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold">Mobile Money <span className="font-normal text-muted-foreground">· Moolre</span></p>
@@ -981,7 +997,7 @@ function Checkout() {
                     <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">
                       <div className="grid min-w-0 grid-cols-1 gap-2 min-[480px]:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
                         {MOMO_NETS.map((n) => (
-                          <button key={n.id} type="button" aria-pressed={momoNet === n.id} onClick={() => setMomoNet(n.id)} className={cn("flex min-h-14 min-w-0 flex-row items-center justify-start gap-2 rounded-xl border-2 px-2 py-2 text-xs min-[480px]:min-h-[84px] min-[480px]:flex-col min-[480px]:justify-center min-[480px]:text-[11px] md:min-h-14 md:flex-row md:justify-start md:text-xs lg:min-h-[84px] lg:flex-col lg:justify-center lg:text-[11px] font-semibold transition", momoNet === n.id ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-background hover:border-primary/40")}>
+                          <button key={n.id} type="button" aria-pressed={momoNet === n.id} onClick={() => setMomoNet(n.id)} className={cn("flex min-h-14 min-w-0 flex-row items-center justify-start gap-2 rounded-lg border-2 px-2 py-2 text-xs min-[480px]:min-h-[84px] min-[480px]:flex-col min-[480px]:justify-center min-[480px]:text-[11px] md:min-h-14 md:flex-row md:justify-start md:text-xs lg:min-h-[84px] lg:flex-col lg:justify-center lg:text-[11px] font-semibold transition", momoNet === n.id ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40")}>
                             <NetworkLogo network={n.id} />
                             <span className="min-w-0 break-words text-foreground">{n.label}</span>
                             {momoNet === n.id && <span className="text-[9px] font-bold uppercase tracking-wide text-primary">Selected</span>}
@@ -990,7 +1006,7 @@ function Checkout() {
                       </div>
                       <div>
                         <Label htmlFor="momo-phone" className="text-xs">Mobile Money number</Label>
-                        <Input id="momo-phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="024 000 0000" value={momoPhone} maxLength={16} onChange={(e) => { setMomoPhone(e.target.value); if (e.target.value.replace(/\D/g, "").length >= 3) setMomoNet(guessNet(e.target.value)); }} className="mt-1 h-11" />
+                        <Input id="momo-phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="024 000 0000" value={momoPhone} maxLength={16} onChange={(e) => setMomoPhone(e.target.value)} className="mt-1 h-11" />
                         <div className="mt-2 flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-success" /><span>A payment request for {formatGHC(amountDue)} will be sent to this number. Confirm the amount on your phone before entering your PIN. Kivora will never ask you for your PIN.</span></div>
                       </div>
                     </div>
@@ -1016,13 +1032,13 @@ function Checkout() {
                     !codAllowed
                       ? "cursor-not-allowed border-border opacity-50"
                       : paymentMethod === "cod"
-                        ? "border-primary bg-primary/5 shadow-sm"
+                        ? "border-primary bg-primary/5"
                         : "border-border hover:border-primary/40",
                   )}
                 >
                   <div
                     className={cn(
-                      "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                      "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
                       paymentMethod === "cod" && codAllowed
                         ? "bg-primary/15 text-primary"
                         : "bg-muted text-muted-foreground",
@@ -1063,7 +1079,7 @@ function Checkout() {
                     </div>
                   )}
                 </Button>
-                <div className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/10 p-3.5">
+                <div className="flex items-start gap-3 rounded-lg border border-success/30 bg-success/10 p-3.5">
                   <ShieldCheck size={20} className="mt-0.5 shrink-0 text-success" />
                   <div>
                     <p className="text-sm font-semibold">Kivora Buyer Protection</p>
@@ -1074,9 +1090,9 @@ function Checkout() {
             </section>
 
             {/* ---- Coupon ---- */}
-            <section className={cn("min-w-0 overflow-hidden rounded-2xl border border-border bg-card", mobileStep !== "payment" && "hidden")}>
+            <section className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "payment" && "hidden")}>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   <TicketPercent size={18} className="text-primary" />
                 </div>
                 <div>
@@ -1087,7 +1103,7 @@ function Checkout() {
 
               <div className="p-4 md:p-5">
                 {appliedCoupon ? (
-                  <div className="flex items-center justify-between gap-3 rounded-xl bg-success/10 px-4 py-3">
+                  <div className="flex items-center justify-between gap-3 rounded-lg bg-success/10 px-4 py-3">
                     <div>
                       <p className="text-sm font-bold text-success">{appliedCoupon.code}</p>
                       <p className="text-xs text-success/90">
@@ -1112,13 +1128,13 @@ function Checkout() {
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                       placeholder="Enter code"
                       aria-label="Coupon code"
-                      className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 py-2.5 text-base uppercase tracking-wide outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3.5 py-2.5 text-base uppercase tracking-wide outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                     <Button variant="ghost"
                       type="button"
                       onClick={applyCoupon}
                       disabled={checkingCoupon || !couponInput.trim()}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
                     >
                       {checkingCoupon && <Loader2 size={14} className="animate-spin" />}
                       Apply
@@ -1129,7 +1145,7 @@ function Checkout() {
             </section>
 
             {/* Mobile-only order summary (appears above sticky bar) */}
-            <section className={cn("min-w-0 overflow-hidden rounded-2xl border border-border bg-card md:hidden", mobileStep !== "payment" && "hidden")}>
+            <section className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card md:hidden", mobileStep !== "payment" && "hidden")}>
               <div className="p-4">
                 {renderOrderSummary()}
               </div>
@@ -1139,30 +1155,25 @@ function Checkout() {
           {/* ============ RIGHT COLUMN – Sticky summary (desktop) ============ */}
           <aside className="hidden min-w-0 md:block">
             <div className="sticky top-4 space-y-4">
-              <div className="overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <div className="overflow-hidden rounded-lg border border-border bg-card p-5">
                 {renderOrderSummary()}
               </div>
 
               {mobileStep === "payment" && (
-                <button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="w-full py-1 text-xs font-semibold text-primary hover:underline">
+                <button type="button" onClick={() => { setMobileStep("delivery"); window.scrollTo({ top: 0, behavior: "auto" }); }} className="w-full py-1 text-xs font-semibold text-primary hover:underline">
                   ← Edit delivery details
                 </button>
               )}
               {mobileStep === "payment" && blocker && (
-                <div className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-xs font-medium text-warning">
+                <div className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-xs font-medium text-warning">
                   {blocker}
                 </div>
               )}
 
               {mobileStep === "delivery" ? (
-                <Button type="button" className="min-h-12 h-auto w-full whitespace-normal rounded-xl px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={() => {
-                  if (!selected || showForm) { toast.info("Save your delivery address to continue"); document.getElementById("address-section")?.scrollIntoView({ behavior: "smooth" }); return; }
-                  if (deliveryType === "pickup" && !pickupStation) { toast.info("Choose a pickup station to continue"); document.getElementById("delivery-section")?.scrollIntoView({ behavior: "smooth" }); return; }
-                  setMobileStep("payment");
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}>Continue to Payment <ChevronRight size={16} /></Button>
+                <Button type="button" className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment <ChevronRight size={16} /></Button>
               ) : (
-                <Button type="button" onClick={pay} disabled={paying || !!blocker} className="h-12 w-full rounded-xl text-sm font-bold">
+                <Button type="button" onClick={pay} disabled={paying || !!blocker} className="h-12 w-full rounded-lg text-sm font-bold">
                   {paying ? <><Loader2 size={18} className="animate-spin" /> Processing…</> : <><Lock size={16} /> {paymentMethod === "cod" ? (amountDue <= 0 ? "Place Order · Store Credit" : "Place order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}
                 </Button>
               )}
@@ -1176,16 +1187,12 @@ function Checkout() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto max-w-md px-4 py-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{mobileStep === "delivery" ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
-          {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-xl px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={() => {
-            if (!selected || showForm) { toast.info("Save your delivery address to continue"); document.getElementById("address-section")?.scrollIntoView({ behavior: "smooth" }); return; }
-            if (deliveryType === "pickup" && !pickupStation) { toast.info("Choose a pickup station to continue"); document.getElementById("delivery-section")?.scrollIntoView({ behavior: "smooth" }); return; }
-            setMobileStep("payment"); window.scrollTo({ top: 0, behavior: "instant" });
-          }}>Continue to Payment<ChevronRight size={16} /></Button> : <>
+          {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment<ChevronRight size={16} /></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
-            <Button onClick={pay} disabled={paying || !!blocker} className="min-h-12 h-auto w-full whitespace-normal rounded-xl px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
+            <Button onClick={pay} disabled={paying || !!blocker} className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}
         </div>
       </div>
@@ -1193,7 +1200,7 @@ function Checkout() {
       {/* OTP modal (kept from original) */}
       {otpPhone && (
         <div role="dialog" aria-modal="true" aria-label="Verify phone number" className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 sm:items-center">
-          <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl">
+          <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-lg border border-border bg-card p-4 ">
             <h3 className="text-base font-semibold">Verify your phone</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Enter the code sent to <span className="font-medium text-foreground">{otpPhone}</span>
@@ -1205,7 +1212,7 @@ function Checkout() {
               aria-label="Phone verification code"
               autoComplete="one-time-code"
               inputMode="numeric"
-              className="mt-4 w-full rounded-xl border border-border bg-background px-3.5 py-3 text-center text-lg font-semibold tracking-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="mt-4 w-full rounded-lg border border-border bg-background px-3.5 py-3 text-center text-lg font-semibold tracking-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             <div className="mt-4 flex gap-2">
               <Button variant="ghost"
@@ -1214,7 +1221,7 @@ function Checkout() {
                   setOtpPhone(null);
                   setOtpCode("");
                 }}
-                className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold"
+                className="flex-1 rounded-lg border border-border py-2.5 text-sm font-semibold"
               >
                 Cancel
               </Button>
@@ -1228,8 +1235,7 @@ function Checkout() {
                     toast.success("Phone verified");
                     setOtpPhone(null);
                     setOtpCode("");
-                    // Retry payment
-                    pay();
+                    toast.success("Phone verified. Review your order and confirm again.");
                   } catch (e: any) {
                     toast.error(e.message ?? "Invalid code");
                   } finally {
@@ -1271,7 +1277,7 @@ function StepBadge({ n, label, active, done }: { n: number; label: string; activ
         className={cn(
           "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold",
           done ? "bg-success text-success-foreground" : active
-            ? "bg-primary text-primary-foreground ring-4 ring-primary/15"
+            ? "bg-primary text-primary-foreground "
             : "bg-muted text-muted-foreground",
         )}
       >
@@ -1305,8 +1311,8 @@ function AddressCard({
   return (
     <div
       className={cn(
-        "rounded-xl border-2 transition",
-        selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/30",
+        "rounded-lg border-2 transition",
+        selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/30",
       )}
     >
       <Button variant="ghost" type="button" onClick={onSelect} aria-pressed={selected} className="flex h-auto min-h-12 w-full justify-start gap-3 whitespace-normal p-3.5 text-left">
@@ -1376,7 +1382,7 @@ function Field({
 }) {
   const id = useId();
   const cls = cn(
-    "w-full min-w-0 min-h-12 rounded-xl border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20",
+    "w-full min-w-0 min-h-12 rounded-lg border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20",
     error ? "border-destructive" : "border-border",
   );
   return (
