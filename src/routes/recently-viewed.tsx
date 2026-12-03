@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { ProductCard } from "@/components/ProductCard";
-import { toProduct, type DbProduct } from "@/lib/products";
+import { toPricedProduct, PRICED_PRODUCT_FIELDS } from "@/lib/products";
+import { PRICE_REFRESH_MS } from "@/lib/pricing";
 import { clearRecentlyViewed, getRecentlyViewed } from "@/lib/recently-viewed";
 
 export const Route = createFileRoute("/recently-viewed")({
@@ -27,12 +28,13 @@ function RecentlyViewed() {
   useEffect(() => setIds(getRecentlyViewed()), []);
   const { data = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["products","recently-viewed",ids,"available"],
+    refetchInterval: PRICE_REFRESH_MS,
     enabled: !!ids && ids.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("products").select("*").in("id", ids!).eq("approval_status", "approved").gt("stock",0);
+      const { data, error } = await supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS).not("price","is",null).in("id", ids!).eq("approval_status", "approved").gt("stock",0);
       if (error) throw error;
-      const map = new Map((data as DbProduct[]).map((p) => [p.id, toProduct(p)]));
-      return ids!.map((id) => map.get(id)).filter(Boolean) as ReturnType<typeof toProduct>[];
+      const map = new Map((data??[]).map((p) => [p.id, toPricedProduct(p)] as const));
+      return ids!.map((id) => map.get(id)).filter(Boolean) as ReturnType<typeof toPricedProduct>[];
     },
   });
 
