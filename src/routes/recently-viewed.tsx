@@ -25,11 +25,11 @@ export const Route = createFileRoute("/recently-viewed")({
 function RecentlyViewed() {
   const [ids, setIds] = useState<string[] | null>(null);
   useEffect(() => setIds(getRecentlyViewed()), []);
-  const { data = [], isLoading } = useQuery({
-    queryKey: ["recently-viewed", ids],
+  const { data = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ["products","recently-viewed",ids,"available"],
     enabled: !!ids && ids.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("products").select("*").in("id", ids!).eq("approval_status", "approved");
+      const { data, error } = await supabase.from("products").select("*").in("id", ids!).eq("approval_status", "approved").gt("stock",0);
       if (error) throw error;
       const map = new Map((data as DbProduct[]).map((p) => [p.id, toProduct(p)]));
       return ids!.map((id) => map.get(id)).filter(Boolean) as ReturnType<typeof toProduct>[];
@@ -52,6 +52,8 @@ function RecentlyViewed() {
           </div>
         )}
         {isLoading && ids && ids.length > 0 && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {ids&&ids.length>0&&!isLoading&&isError&&<button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Could not load history. Retry</button>}
+        {ids&&ids.length>0&&!isLoading&&!isError&&!data.length&&<p className="py-8 text-sm text-muted-foreground">None of your recently viewed products are available right now.</p>}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {data.map((p) => <ProductCard key={p.id} product={p} />)}
         </div>
