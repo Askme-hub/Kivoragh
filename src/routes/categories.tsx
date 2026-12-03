@@ -89,7 +89,7 @@ function CategoryPanel({category}:{category:Category}){
       {subcategories.isError&&<button type="button" onClick={()=>void subcategories.refetch()} className="min-h-11 px-3 text-sm font-semibold text-primary">Retry loading subcategories</button>}
       {showPreview&&<div className="p-3">
         <h3 className="mb-3 text-sm font-semibold">Explore products</h3>
-        {isLoading?<div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">{[0,1,2,3,4,5].map(i=><div key={i} className="aspect-square rounded bg-muted"/>)}</div>:isError&&!items.length?<button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry products</button>:!items.length?<p className="text-xs text-muted-foreground">No products in this category yet.</p>:<div className="grid grid-cols-2 gap-x-2 gap-y-4 min-[400px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        {isLoading?<div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">{[0,1,2,3,4,5].map(i=><div key={i} className="aspect-square rounded bg-muted"/>)}</div>:isError&&!items.length?<button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry products</button>:!items.length?<p className="text-xs text-muted-foreground">No available products in this category right now.</p>:<div className="grid grid-cols-2 gap-x-2 gap-y-4 min-[400px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {items.map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="flex min-w-0 flex-col gap-1.5 text-center">
             <div className="aspect-square overflow-hidden rounded bg-product-backdrop"><Photo key={p.image} src={p.image} alt=""/></div>
             <span className="line-clamp-2 min-h-9 break-words text-xs leading-tight sm:text-sm">{p.name}</span>
@@ -102,12 +102,11 @@ function CategoryPanel({category}:{category:Category}){
 
 function Catalogue({category,subcategoryId}:{category:string;subcategoryId?:string}){
   const [sort,setSort]=useState<CatalogueSort>("newest");
-  const [inStock,setInStock]=useState(false);
   const {data:categories=[]}=useCategories();
   const parent=subcategoryId?categories.find(c=>c.name===category):undefined;
   const subcategories=useSubcategories(parent?.id);
   const selected=subcategories.data?.find(s=>s.id===subcategoryId);
-  const {data,isLoading,isError,refetch,fetchNextPage,hasNextPage,isFetchingNextPage,isFetchNextPageError}=useCataloguePages(category,sort,inStock,subcategoryId);
+  const {data,isLoading,isError,refetch,fetchNextPage,hasNextPage,isFetchingNextPage,isFetchNextPageError}=useCataloguePages(category,sort,true,subcategoryId);
   const items=useMemo(()=>{
     const map=new Map<string,NonNullable<typeof data>["pages"][number]["items"][number]>();
     for(const page of data?.pages??[])for(const p of page.items)map.set(p.id,p);
@@ -121,11 +120,11 @@ function Catalogue({category,subcategoryId}:{category:string;subcategoryId?:stri
       {subcategoryId&&<Link to="/categories" search={{c:category}} className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">See all {category} <ChevronRight size={14}/></Link>}
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2">
         <label className="flex min-w-0 items-center gap-1.5"><SlidersHorizontal size={16}/><span className="sr-only">Sort products</span><select value={sort} onChange={e=>setSort(e.target.value as CatalogueSort)} className="min-h-11 max-w-full rounded border border-border bg-card px-2 text-xs text-foreground sm:text-sm"><option value="newest">Newest first</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select></label>
-        <label className="flex min-h-11 items-center gap-2 rounded border border-border px-2 text-xs sm:text-sm"><input type="checkbox" checked={inStock} onChange={e=>setInStock(e.target.checked)} className="h-4 w-4 accent-primary"/> In stock only</label>
-        {(inStock||sort!=="newest")&&<button type="button" onClick={()=>{setInStock(false);setSort("newest");}} className="min-h-11 text-xs font-semibold text-primary">Reset filters</button>}
+        <span className="text-xs text-muted-foreground">Available products only</span>
+        {sort!=="newest"&&<button type="button" onClick={()=>setSort("newest")} className="min-h-11 text-xs font-semibold text-primary">Reset filters</button>}
       </div>
     </div>
-    {isLoading?<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{Array.from({length:8},(_,i)=><ProductCardSkeleton key={i}/>)}</div>:isError&&!data?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>Products could not be loaded.</p><button type="button" onClick={()=>void refetch()} className="mt-2 min-h-11 rounded bg-primary px-4 font-bold text-primary-foreground">Try again</button></div>:!items.length?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>{inStock?"No in-stock products":"No products yet"}</p>{inStock?<button type="button" onClick={()=>setInStock(false)} className="min-h-11 font-semibold text-primary">Show all stock statuses</button>:<Link to="/categories" search={{view:"products"}} className="inline-flex min-h-11 items-center font-semibold text-primary">Browse all products</Link>}</div>:<>
+    {isLoading?<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{Array.from({length:8},(_,i)=><ProductCardSkeleton key={i}/>)}</div>:isError&&!data?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>Products could not be loaded.</p><button type="button" onClick={()=>void refetch()} className="mt-2 min-h-11 rounded bg-primary px-4 font-bold text-primary-foreground">Try again</button></div>:!items.length?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>No available products right now.</p><Link to="/categories" search={category?{view:"products"}:{}} className="inline-flex min-h-11 items-center font-semibold text-primary">{category?"Browse all products":"Browse categories"}</Link></div>:<>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{items.map(p=><ProductCard key={p.id} product={p}/>)}</div>
       {(hasNextPage||isFetchNextPageError)&&<div className="rounded-lg bg-card p-3 text-center"><p className="mb-2 text-xs text-muted-foreground">Showing {items.length}{total!=null?" of "+total:""} products</p><button type="button" disabled={isFetchingNextPage} onClick={()=>void fetchNextPage()} className="min-h-11 rounded border border-border px-5 text-sm font-bold text-primary disabled:opacity-50">{isFetchingNextPage?"Loading…":isFetchNextPageError?"Retry loading more":"Load more products"}</button></div>}
     </>}
