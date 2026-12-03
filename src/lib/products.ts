@@ -33,9 +33,9 @@ export const PRODUCT_FIELDS = "id,name,description,price,old_price,image_url,sto
 
 export function useProducts(category?: string) {
   return useQuery({
-    queryKey: ["products", category ?? "all"],
+    queryKey: ["products", "available", category ?? "all"],
     queryFn: async () => {
-      let q = supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status", "approved").order("created_at", { ascending: false });
+      let q = supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status", "approved").gt("stock",0).order("created_at", { ascending: false });
       if (category) q = q.eq("category", category);
       const { data, error } = await q;
       if (error) throw error;
@@ -46,16 +46,16 @@ export function useProducts(category?: string) {
 
 export type CatalogueSort = "newest" | "price-low" | "price-high" | "name";
 
-export function useCataloguePages(category: string, sort: CatalogueSort, inStock: boolean, subcategoryId?:string) {
+export function useCataloguePages(category: string, sort: CatalogueSort, _inStock: boolean, subcategoryId?:string) {
   const size = 24;
   return useInfiniteQuery({
-    queryKey: ["products", "catalogue-pages", category, sort, inStock, subcategoryId??null],
+    queryKey: ["products", "catalogue-pages", category, sort, "available", subcategoryId??null],
     initialPageParam: 0,
     queryFn: async ({pageParam, signal}) => {
       let q = supabase.from("products").select(PRODUCT_FIELDS, { count: "exact" }).eq("approval_status","approved");
       if (category) q = q.eq("category",category);
       if (subcategoryId) q=q.eq("subcategory_id",subcategoryId);
-      if (inStock) q = q.gt("stock",0);
+      q = q.gt("stock",0);
       if (sort === "price-low" || sort === "price-high") q = q.order("price",{ascending:sort==="price-low"});
       else if (sort === "name") q = q.order("name",{ascending:true});
       else q = q.order("created_at",{ascending:false});
@@ -70,10 +70,10 @@ export function useCataloguePages(category: string, sort: CatalogueSort, inStock
 /** Small, separately cached homepage sections; do not truncate the full catalogue query. */
 export function useProductPreview(category: string | undefined, limit: number, enabled = true) {
   return useQuery({
-    queryKey: ["products","preview",category??"all",limit],
+    queryKey: ["products","preview",category??"all",limit,"available"],
     enabled,
     queryFn: async ({signal}) => {
-      let q=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved");
+      let q=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved").gt("stock",0);
       if(category) q=q.eq("category",category);
       const {data,error}=await q.order("created_at",{ascending:false}).order("id",{ascending:true}).limit(limit).abortSignal(signal);
       if(error) throw error;
@@ -82,15 +82,17 @@ export function useProductPreview(category: string | undefined, limit: number, e
   });
 }
 
-export function useProductsByIds(ids: string[]) {
+export function useProductsByIds(ids: string[],availableOnly=false) {
   const unique = [...new Set(ids)].sort();
   return useQuery({
-    queryKey: ["products","by-ids",unique],
+    queryKey: ["products","by-ids",unique,availableOnly],
     enabled: unique.length>0,
     queryFn: async ({signal}) => {
       const items: Product[]=[];
       for(let i=0;i<unique.length;i+=100){
-        const {data,error}=await supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved").in("id",unique.slice(i,i+100)).abortSignal(signal);
+        let q=supabase.from("products").select(PRODUCT_FIELDS).eq("approval_status","approved").in("id",unique.slice(i,i+100));
+        if(availableOnly)q=q.gt("stock",0);
+        const {data,error}=await q.abortSignal(signal);
         if(error) throw error;
         items.push(...(data??[]).map(p=>toProduct(p as DbProduct)));
       }

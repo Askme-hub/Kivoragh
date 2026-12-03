@@ -111,11 +111,10 @@ function StorePage() {
   const [cat, setCat] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
   const [limit, setLimit] = useState(24);
-  const [inStock, setInStock] = useState(false);
   const [tab, setTab] = useState<"products" | "reviews" | "about">("products");
 
-  useEffect(() => { setQ(""); setCat(null); setSort("newest"); setInStock(false); setTab("products"); setLimit(24); }, [slug]);
-  useEffect(() => { setLimit(24); }, [q, cat, sort, inStock]);
+  useEffect(() => { setQ(""); setCat(null); setSort("newest"); setTab("products"); setLimit(24); }, [slug]);
+  useEffect(() => { setLimit(24); }, [q, cat, sort]);
 
   const { data: foodSellers } = useQuery({
     queryKey: ["public-food-sellers"],
@@ -149,7 +148,7 @@ function StorePage() {
     const term = q.trim().toLowerCase();
     let list = (products ?? []).filter(
       (p) =>
-        (!inStock || (p.stock ?? 0) > 0) &&
+        (p.stock ?? 0) > 0 &&
         (!cat || p.category === cat) &&
         (!term ||
           p.name.toLowerCase().includes(term) ||
@@ -170,7 +169,7 @@ function StorePage() {
         break;
     }
     return list;
-  }, [products, q, cat, sort, inStock]);
+  }, [products, q, cat, sort]);
 
   if (!store) {
     return (
@@ -324,10 +323,10 @@ function StorePage() {
                   <option value="price-desc">Price: High → Low</option>
                   <option value="name">Name A–Z</option>
                 </select>
-                <label className="flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-2 text-xs font-semibold"><input type="checkbox" checked={inStock} onChange={e => setInStock(e.target.checked)} className="h-4 w-4 accent-primary"/> In stock</label>
+                <span className="text-xs text-muted-foreground">Available products only</span>
               </div>
             </div>
-            {(q || cat || sort !== "newest" || inStock) && <button type="button" onClick={() => { setQ(""); setCat(null); setSort("newest"); setInStock(false); }} className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary"><X size={15}/> Reset filters</button>}
+            {(q || cat || sort !== "newest" ) && <button type="button" onClick={() => { setQ(""); setCat(null); setSort("newest"); }} className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary"><X size={15}/> Reset filters</button>}
 
             {categories.length > 0 && (
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -376,7 +375,7 @@ function StorePage() {
                   title={
                     products && products.length > 0
                       ? "No matching products"
-                      : "No products yet"
+                      : "No available products right now"
                   }
                   description={
                     products && products.length > 0

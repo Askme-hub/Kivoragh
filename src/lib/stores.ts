@@ -55,13 +55,14 @@ export function usePublicStore(slug: string) {
 
 export function useStoreProducts(sellerId: string | undefined) {
   return useQuery({
-    queryKey: ["store-products", sellerId],
+    queryKey: ["store-products", sellerId,"available"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
         .select(PRODUCT_FIELDS)
         .eq("seller_id", sellerId!)
         .eq("approval_status", "approved")
+        .gt("stock",0)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data as DbProduct[]).map(toProduct);

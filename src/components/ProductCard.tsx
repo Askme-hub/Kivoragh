@@ -27,6 +27,8 @@ export const ProductCard=memo(function ProductCard({product,eager=false}:{produc
     if(current>=stock)return;
     if(addToCart(product)){if(current===0)toast.success("Added to cart");}else toast.error("Not enough stock");
   };
+  // Defensive fallback for any legacy caller supplying an unavailable item.
+  if(!Number.isFinite(stock)||stock<=0)return null;
   return <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground">
     <div className="relative">
       <Link to="/products/$id" params={{id:product.id}} className="block aspect-square overflow-hidden bg-product-backdrop" aria-label={"View "+product.name}>
@@ -41,7 +43,7 @@ export const ProductCard=memo(function ProductCard({product,eager=false}:{produc
       {old!==undefined&&<div className="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span className="text-xs text-muted-foreground line-through">{formatGHC(old)}</span>{discount>0&&<span className="rounded bg-success-soft px-1.5 py-0.5 text-xs font-bold text-success-ink">-{discount}%</span>}</div>}
       {rating&&rating.count>0&&<div className="flex items-center gap-1 text-xs text-muted-foreground"><Star size={13} className="shrink-0 text-warning" fill="currentColor"/><span className="font-semibold text-foreground">{rating.avg.toFixed(1)}</span><span>({rating.count})</span></div>}
       <div className="mt-auto">
-        {stock<=0?<p className="text-xs font-semibold text-destructive">Out of stock</p>:stock<=5?<p className="text-xs text-warning-ink">Only {stock} left</p>:null}
+        {stock<=5?<p className="text-xs text-warning-ink">Only {stock} left</p>:null}
         {qty>0&&<div className="flex items-center justify-between gap-1 pt-1">
           <button type="button" aria-label={"Decrease "+product.name+" quantity"} onClick={()=>updateQty(product.id,(useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??1)-1)} className="grid h-11 w-11 shrink-0 place-items-center rounded border border-border bg-card"><Minus size={17}/></button>
           <span className="text-sm font-bold" aria-live="polite">{qty}</span>
