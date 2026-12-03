@@ -46,14 +46,15 @@ export function useProducts(category?: string) {
 
 export type CatalogueSort = "newest" | "price-low" | "price-high" | "name";
 
-export function useCataloguePages(category: string, sort: CatalogueSort, inStock: boolean) {
+export function useCataloguePages(category: string, sort: CatalogueSort, inStock: boolean, subcategoryId?:string) {
   const size = 24;
   return useInfiniteQuery({
-    queryKey: ["products", "catalogue-pages", category, sort, inStock],
+    queryKey: ["products", "catalogue-pages", category, sort, inStock, subcategoryId??null],
     initialPageParam: 0,
     queryFn: async ({pageParam, signal}) => {
       let q = supabase.from("products").select(PRODUCT_FIELDS, { count: "exact" }).eq("approval_status","approved");
       if (category) q = q.eq("category",category);
+      if (subcategoryId) q=q.eq("subcategory_id",subcategoryId);
       if (inStock) q = q.gt("stock",0);
       if (sort === "price-low" || sort === "price-high") q = q.order("price",{ascending:sort==="price-low"});
       else if (sort === "name") q = q.order("name",{ascending:true});

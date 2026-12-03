@@ -62,3 +62,38 @@ export function useCategories() {
 
   return useQuery({ queryKey: CATEGORIES_KEY, staleTime: 5 * 60_000, queryFn: fetchCategories });
 }
+
+export type Subcategory = {
+  id:string; category_id:string; category_name:string; group_name:string;
+  name:string; image_url:string|null; sort_order:number;
+};
+export const SUBCATEGORIES_KEY=["category_subcategories"] as const;
+export function useSubcategories(categoryId?:string){
+  return useQuery({
+    queryKey:[...SUBCATEGORIES_KEY,categoryId??""],
+    enabled:!!categoryId,
+    staleTime:60_000,
+    queryFn:async({signal}):Promise<Subcategory[]>=>{
+      if(!categoryId)return [];
+      const {data,error}=await supabase.from("category_subcategories")
+        .select("id,category_id,category_name,group_name,name,image_url,sort_order")
+        .eq("category_id",categoryId)
+        .order("group_name",{ascending:true})
+        .order("sort_order",{ascending:true})
+        .order("name",{ascending:true})
+        .order("id",{ascending:true})
+        .abortSignal(signal);
+      if(error)throw error;
+      return data??[];
+    },
+  });
+}
+export function groupSubcategories(items:Subcategory[]){
+  const groups=new Map<string,Subcategory[]>();
+  for(const item of items){
+    const key=item.group_name.toLowerCase();
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key)!.push(item);
+  }
+  return Array.from(groups.values()).map(items=>({name:items[0].group_name,items}));
+}

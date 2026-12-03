@@ -4,7 +4,7 @@ import { X, ImagePlus, Loader2, ChevronDown, Camera, Globe, Star } from "lucide-
 import { ImageFinder } from "@/components/ImageFinder";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useCategories } from "@/lib/categories";
+import { useCategories, useSubcategories, groupSubcategories } from "@/lib/categories";
 import { formatGHC } from "@/lib/store";
 
 type ProductRow = {
@@ -18,6 +18,7 @@ type ProductRow = {
   stock?: number;
   discount?: number | null;
   category?: string | null;
+  subcategory_id?: string | null;
   approval_status?: string;
 };
 
@@ -45,6 +46,10 @@ export function ProductForm({
   const [oldPrice, setOldPrice] = useState(initial?.old_price != null ? String(initial.old_price) : "");
   const [stock, setStock] = useState(initial?.stock != null ? String(initial.stock) : "1");
   const [category, setCategory] = useState(initial?.category ?? "");
+  const [subcategoryId,setSubcategoryId]=useState(initial?.subcategory_id??"");
+  const parent=categories.find(c=>c.name===category);
+  const subcategories=useSubcategories(parent?.id);
+  const subcategoryGroups=groupSubcategories(subcategories.data??[]);
   const [images, setImages] = useState<string[]>(() => {
     const list = initial?.image_urls?.length ? [...initial.image_urls] : [];
     if (initial?.image_url && !list.includes(initial.image_url)) list.unshift(initial.image_url);
@@ -111,6 +116,7 @@ export function ProductForm({
     const s = Number(stock || 0);
     if (!Number.isInteger(s) || s < 0) e.stock = "Stock must be a whole number";
     if ((description ?? "").length > 2000) e.description = "Description is too long";
+    if(subcategoryId&&(subcategoryId!==initial?.subcategory_id||category!==(initial?.category??""))&&(!subcategories.isSuccess||!subcategories.data?.some(s=>s.id===subcategoryId&&s.category_name===category)))e.subcategory="Choose a valid subcategory or leave it unassigned";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -133,6 +139,7 @@ export function ProductForm({
       stock: Number(stock || 0),
       discount,
       category: category || null,
+      subcategory_id: subcategoryId || null,
     };
     if (!initial?.id) {
       payload.seller_id = asAdmin ? null : user.id;
@@ -239,7 +246,7 @@ export function ProductForm({
           <Field label="Category">
             <select
               value={category ?? ""}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => { setCategory(e.target.value); setSubcategoryId(""); }}
               className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground"
             >
               <option value="">No category</option>
@@ -253,6 +260,14 @@ export function ProductForm({
               )}
             </select>
           </Field>
+          {category&&<Field label="Subcategory (optional)" error={errors.subcategory}>
+            <select value={subcategoryId} onChange={e=>setSubcategoryId(e.target.value)} disabled={!parent||subcategories.isPending||subcategories.isError} className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-60">
+              <option value="">No subcategory</option>
+              {subcategoryId&&!subcategories.data?.some(s=>s.id===subcategoryId)&&<option value={subcategoryId}>Current assignment</option>}
+              {subcategoryGroups.map(g=><optgroup key={g.name} label={g.name}>{g.items.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
+            </select>
+            {parent&&subcategories.isPending?<p className="mt-1 text-xs text-muted-foreground">Loading subcategories…</p>:subcategories.isError?<button type="button" onClick={()=>void subcategories.refetch()} className="min-h-11 text-xs font-semibold text-primary">Retry subcategories</button>:!subcategoryGroups.length?<p className="mt-1 text-xs text-muted-foreground">No subcategories available. You can still save under the main category.</p>:<p className="mt-1 text-xs text-muted-foreground">Help customers find this product in the right section.</p>}
+          </Field>}
         </div>
       </section>
 
