@@ -62,6 +62,8 @@ export type PushPayload = { title: string; body?: string | null; url?: string | 
 
 /** Send a push; returns HTTP status (404/410 mean the subscription is gone). */
 export async function sendPush(sub: { endpoint: string; p256dh: string; auth: string }, payload: PushPayload) {
+  const { isAllowedPushEndpoint } = await import("./allowed-origins");
+  if (!isAllowedPushEndpoint(sub.endpoint)) return 410;
   const body = await encrypt(sub.p256dh, sub.auth, enc.encode(JSON.stringify(payload)));
   const res = await fetch(sub.endpoint, {
     method: "POST",

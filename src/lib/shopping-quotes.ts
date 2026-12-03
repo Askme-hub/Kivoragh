@@ -21,7 +21,7 @@ export function useShoppingQuotes(ids:string[]){
         if(error)throw error;
         if(count!==(data?.length??0))throw Error("Incomplete shopping prices");
         for(const row of data??[]){
-          if(!validStorefrontPrice(row)){conflicts.add(row.id);continue;}
+          if(!validStorefrontPrice(row)){if(row.id)conflicts.add(row.id);continue;}
           products[row.id]=toPricedProduct(row);
         }
       }

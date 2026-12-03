@@ -1,6 +1,7 @@
 import { doorDeliveryFee, normalizeZones, zoneForRegion } from "./delivery-zones";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isAllowedAppOrigin } from "./allowed-origins";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -31,7 +32,7 @@ export const initiatePaystackCheckout = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z.object({
       items: z.array(ItemSchema).min(1).max(100),
-      callbackOrigin: z.string().url(),
+      callbackOrigin: z.string().url().refine(isAllowedAppOrigin, "Invalid return address"),
       delivery: DeliverySchema,
       coupon_code: z.string().trim().max(50).optional(),
     }).parse(input)

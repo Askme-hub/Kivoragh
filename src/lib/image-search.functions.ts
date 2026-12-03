@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { isPublicHttpsUrl } from "./allowed-origins";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type ImageHit = { id: string; thumbnail: string; url: string; title?: string };
@@ -52,12 +53,12 @@ export const searchProductImages = createServerFn({ method: "POST" })
 export const importProductImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { url: string }) => {
-    if (!/^https:\/\//.test(d.url)) throw new Error("Invalid link");
+    if (!isPublicHttpsUrl(d.url)) throw new Error("Invalid link");
     return { url: d.url };
   })
   .handler(async ({ data, context }) => {
     try {
-      const r = await fetch(data.url, { headers: { "User-Agent": "KivoraMarketplace/1.0 (https://kivoragh.shop)" } });
+      const r = await fetch(data.url, { redirect: "error", headers: { "User-Agent": "KivoraMarketplace/1.0 (https://kivoragh.shop)" } });
       const type = r.headers.get("content-type") ?? "";
       if (!r.ok || !type.startsWith("image/")) return { url: null, error: "Couldn't download that photo. Try another." };
       const buf = await r.arrayBuffer();

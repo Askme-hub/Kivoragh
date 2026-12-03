@@ -29,7 +29,7 @@ export const Route = createFileRoute("/products/$id")({
   loader: async ({ params }) => ({product:await loadPricedDetail(params.id)}),
   head: ({ loaderData }) => {
     const p = loaderData?.product;
-    if (!p) return { meta: [{ title: "Product – Kivora Ghana" }] };
+    if (!p || !p.name) return { meta: [{ title: "Product – Kivora Ghana" }] };
     const desc = (p.description ?? `Buy ${p.name} on Kivora Ghana with fast delivery and secure payments.`).slice(0, 155);
     return {
       meta: [
@@ -96,7 +96,7 @@ function ProductDetails() {
   const data=detail.data;
   useEffect(() => { if (data?.id) trackProductView(data.category); }, [data?.id]);
   const router = useRouter();
-  const { data: reviewData, isLoading: reviewsLoading, isError: reviewsError } = useProductRating(data?.id);
+  const { data: reviewData, isLoading: reviewsLoading, isError: reviewsError } = useProductRating(data?.id ?? undefined);
   const reviewCount=reviewData?.count??0;
   const avgRating=reviewData?.avg??null;
   const addToCart = useShop((s) => s.addToCart);

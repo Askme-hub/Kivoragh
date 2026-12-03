@@ -260,6 +260,13 @@
       "when": 1796295862335,
       "tag": "0036_restrict_seller_order_item_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796297505148,
+      "tag": "0037_tighten_seller_reads_and_plan_lookup",
+      "breakpoints": true
     }
   ]
 }

@@ -164,6 +164,8 @@ export const updateFoodOrderStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { userId } = context;
+    const { data: isSeller } = await supabaseAdmin.from("user_roles").select("id").eq("user_id", userId).eq("role", "seller").maybeSingle();
+    if (!isSeller) throw new Error("Only active sellers can update food orders.");
 
     const { data: foodOrder, error: foodError } = await supabaseAdmin
       .from("food_order_details")
@@ -281,8 +283,8 @@ export const updateItemFulfillment = createServerFn({ method: "POST" })
       .object({
         itemIds: z.array(z.string().uuid()).min(1).max(100),
         status: z.enum(["processing", "shipped", "delivered"]),
-        rider_name: z.string().trim().max(80).optional(),
-        rider_phone: z.string().trim().max(20).optional(),
+        rider_name: z.string().trim().max(60).regex(/^[\p{L}\p{M} .'-]*$/u, "Rider name can only contain letters").optional(),
+        rider_phone: z.string().trim().max(20).regex(/^\+?[0-9 ]*$/, "Enter a valid rider phone").optional(),
         tracking_note: z.string().trim().max(300).optional(),
       })
       .parse(input)

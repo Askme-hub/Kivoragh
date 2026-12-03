@@ -2,6 +2,7 @@ import { validStorefrontPrice } from "./pricing";
 import { doorDeliveryFee, normalizeZones, zoneForRegion } from "./delivery-zones";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { smsSafe } from "./allowed-origins";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const ItemSchema = z.object({
@@ -76,8 +77,8 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     data.items = data.items.map((i) => {
       const p = pmap.get(i.product_id!);
       if (!p || p.approval_status !== "approved") throw new Error(`${i.name} is no longer available`);
-      if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
       if(!validStorefrontPrice(p))throw new Error("Product pricing unavailable. Please return to your cart.");
+      if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
       const price=p.price;
       if(data.expected_order_total!==undefined&&Math.round(price*100)!==Math.round(i.price*100))throw new Error("Product prices changed. Please return to your cart and review the updated prices.");
       return { ...i, name: p.name, price, old_price: p.old_price, image_url: p.image_url };
@@ -239,7 +240,7 @@ if (total <= 0) throw new Error("Invalid cart total");
     const dest =
       order.delivery_type === "pickup"
         ? `Pickup: ${order.pickup_station ?? "station"}`
-        : `Delivery: ${[order.delivery_address, order.delivery_city, order.delivery_region].filter(Boolean).join(", ")}`;
+        : `Delivery: ${[smsSafe(order.delivery_address, 120), smsSafe(order.delivery_city, 40), smsSafe(order.delivery_region, 40)].filter(Boolean).join(", ")}`;
     const { data: __shopItems } = await supabaseAdmin.from("order_items").select("seller_id").eq("order_id", order.id);
       const __sids = [...new Set((__shopItems ?? []).map((i: any) => i.seller_id).filter(Boolean))] as string[];
       const { data: __shops } = __sids.length ? await supabaseAdmin.from("seller_profiles").select("user_id, shop_name").in("user_id", __sids) : { data: [] as any[] };
@@ -270,7 +271,7 @@ if (total <= 0) throw new Error("Invalid cart total");
         if (sp.phone && normalizeGhanaPhone(sp.phone)) {
           await trySendSMS(
             sp.phone,
-            `KIVORA GH - ${sp.shop_name}\nNew PAY ON DELIVERY order #${orderRef}.\nItems: ${itemLines}\nCollect GH${"\u20B5"} ${amountDue.toFixed(2)} on delivery.\nBuyer: ${order.delivery_name ?? ""} (${order.delivery_phone ?? "n/a"})\n${dest}\nLog in to your Seller Hub to process it.`
+            `KIVORA GH - ${sp.shop_name}\nNew PAY ON DELIVERY order #${orderRef}.\nItems: ${itemLines}\nCollect GH${"\u20B5"} ${amountDue.toFixed(2)} on delivery.\nBuyer: ${smsSafe(order.delivery_name, 60)} (${order.delivery_phone ?? "n/a"})\n${dest}\nLog in to your Seller Hub to process it.`
           );
 
         }

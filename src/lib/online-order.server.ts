@@ -22,8 +22,8 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     data = { ...data, items: data.items.map((i) => {
       const p = pmap.get(i.product_id!);
       if (!p || p.approval_status !== "approved") throw new Error(`${i.name} is no longer available`);
-      if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
       if(!validStorefrontPrice(p))throw new Error("Product pricing unavailable. Please return to your cart.");
+      if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
       const price=p.price;
       if(data.expected_order_total!==undefined&&Math.round(price*100)!==Math.round(i.price*100))throw new Error("Product prices changed. Please return to your cart and review the updated prices.");
       return { ...i, name: p.name, price, old_price: p.old_price, image_url: p.image_url };
