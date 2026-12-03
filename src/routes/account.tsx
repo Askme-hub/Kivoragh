@@ -73,6 +73,7 @@ function Account() {
         <Link to="/categories" className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-primary">Continue shopping</Link>
       </div>
       <section className="rounded-2xl border border-border bg-card p-3"><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><AccountRow icon={Store} label="Sell on Kivora" to="/seller"/></section>
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
   );
 
@@ -131,6 +132,7 @@ function Account() {
         {isAdmin && <Link to="/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></Link>}
       </section>
       <button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><LogOut size={18}/>{signingOut ? "Signing out…" : "Log out"}</button>
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
   );
 }
