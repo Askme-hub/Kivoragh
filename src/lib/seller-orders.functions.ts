@@ -26,6 +26,8 @@ export type SellerOrder = {
   delivery_type: string;
   pickup_station: string | null;
   delivery_notes: string | null;
+  destination_latitude:number|null;
+  destination_longitude:number|null;
   customer_email: string | null;
   customer_name: string | null;
   items: SellerOrderItem[];
@@ -97,6 +99,8 @@ async function buildSellerOrders(
       delivery_name: o.delivery_name,
       delivery_phone: o.delivery_phone,
       delivery_address: o.delivery_address,
+      destination_latitude:orderFilter?o.destination_latitude??null:null,
+      destination_longitude:orderFilter?o.destination_longitude??null:null,
       delivery_city: o.delivery_city,
       delivery_region: o.delivery_region,
       delivery_type: o.delivery_type,
