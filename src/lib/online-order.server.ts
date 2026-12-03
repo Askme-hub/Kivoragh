@@ -18,10 +18,10 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
       .in("id", data.items.map((i) => i.product_id!));
     if(productError)throw new Error("Could not verify product prices. Please try again.");
     const pmap = new Map((dbProds ?? []).map((p) => [p.id, p]));
-    const { data: flash, error: flashError } = await supabaseAdmin
-      .from("flash_sale_items").select("product_id, sale_price, flash_sales!inner(active, starts_at, ends_at)")
+    const { data: flash, error: flashError, count: flashCount } = await supabaseAdmin
+      .from("flash_sale_items").select("product_id, sale_price, flash_sales!inner(active, starts_at, ends_at)", {count:"exact"})
       .in("product_id", data.items.map((i) => i.product_id!));
-    if(flashError)throw new Error("Could not verify promotional prices. Please try again.");
+    if(flashError||flashCount!==(flash?.length??0))throw new Error("Could not verify promotional prices. Please try again.");
     const now = Date.now();
     const flashPrice = new Map<string, number>();
     for (const f of (flash ?? []) as any[]) {
