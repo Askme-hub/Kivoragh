@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { PRODUCT_FIELDS, toProduct, type DbProduct } from "./products";
+import { PRICED_PRODUCT_FIELDS, toPricedProduct } from "./products";
+import { PRICE_REFRESH_MS } from "./pricing";
 
 export type PublicStore = {
   user_id: string;
@@ -56,16 +57,18 @@ export function usePublicStore(slug: string) {
 export function useStoreProducts(sellerId: string | undefined) {
   return useQuery({
     queryKey: ["store-products", sellerId,"available"],
+    refetchInterval: PRICE_REFRESH_MS,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("products")
-        .select(PRODUCT_FIELDS)
+        .from("storefront_product_prices")
+        .select(PRICED_PRODUCT_FIELDS)
+        .not("price","is",null)
         .eq("seller_id", sellerId!)
         .eq("approval_status", "approved")
         .gt("stock",0)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data as DbProduct[]).map(toProduct);
+      return (data??[]).map(toPricedProduct);
     },
     enabled: !!sellerId,
   });
