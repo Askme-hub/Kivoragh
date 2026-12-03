@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { enablePush } from "@/lib/push";
-import { useRouterState } from "@tanstack/react-router";
 import { Bell, Zap, Wifi, Share, PlusSquare, Download } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import kivoraIcon from "@/assets/kivora-icon.png";
 import {
-  useInstallPrompt, useInstallSheet, bumpEngagement, recentlyDismissed,
-  markInstallDismissed, ENGAGEMENT_THRESHOLD,
+  useInstallPrompt, useInstallSheet, markInstallDismissed,
 } from "@/lib/pwa";
 
 /** Requests notification permission and, for signed-in users, registers this device for alerts. */
@@ -83,26 +81,11 @@ const perks = [
   { icon: Wifi, label: "Less data used" },
 ];
 
-/** Native-style bottom sheet for installing Kivora, auto-suggested once shoppers show intent. */
+/** Native-style install sheet opened only by a shopper's explicit action. */
 export function InstallSheet() {
   const { available, installed, isIOS, promptInstall } = useInstallPrompt();
   const { user } = useAuth();
   const [open, setOpen] = useInstallSheet();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const lastPath = useRef<string | null>(null);
-
-  // Smart timing: count product page visits, suggest after the threshold.
-  useEffect(() => {
-    if (lastPath.current === pathname) return;
-    lastPath.current = pathname;
-    if (!pathname.startsWith("/products/")) return;
-    const n = bumpEngagement();
-    if (installed || !(available || isIOS) || recentlyDismissed()) return;
-    if (n >= ENGAGEMENT_THRESHOLD) {
-      const t = setTimeout(() => setOpen(true), 2500);
-      return () => clearTimeout(t);
-    }
-  }, [pathname, installed, available, isIOS, setOpen]);
 
   if (installed) return null;
 

@@ -10,14 +10,13 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { MobileTopBar } from "@/components/AppDrawer";
+import { StorefrontMobileHeader, isMobileFocusRoute } from "@/components/StorefrontMobileHeader";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { TopNav } from "@/components/TopNav";
 import { Footer } from "@/components/Footer";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { useLiveStock } from "@/lib/products";
 import { Toaster } from "@/components/ui/sonner";
-import { PromoPopup } from "@/components/PromoPopup";
 import { themeInitScript } from "@/lib/theme";
 import { registerServiceWorker } from "@/lib/register-sw";
 import { useEffect } from "react";
@@ -25,7 +24,7 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { OfflineScreen } from "@/components/OfflineScreen";
 import { InstallSheet, InstalledNotificationPrompt } from "@/components/InstallSheet";
 import { CompleteAccountPrompt } from "@/components/CompleteAccountPrompt";
-import { Preloader, RouteProgress } from "@/components/Preloader";
+import { RouteProgress } from "@/components/Preloader";
 
 import appCss from "../styles.css?url";
 
@@ -150,10 +149,14 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const path = useRouterState({ select: state => state.location.pathname });
+  const path = useRouterState({ select: state => state.location.pathname.replace(/\/$/, "") || "/" });
   const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
   const workspace = path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
+
+  const mobileNav = !workspace && !isMobileFocusRoute(path);
+  const mobileFooter = !["/","/categories","/wishlist","/account","/food"].includes(path) && !path.startsWith("/products/");
+  const paymentFlow = path === "/checkout" || path.startsWith("/payment/");
 
   useEffect(() => {
     void registerServiceWorker();
@@ -164,27 +167,25 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Preloader />
       <RouteProgress />
       <AuthProvider>
       <LiveStockSync />
-      <div className="min-h-screen flex flex-col bg-background">
-        {!workspace && <MobileTopBar />}
-        {!workspace && path !== "/checkout" && <TopNav />}
-        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${showFooter || path === "/cart" || path === "/checkout" ? "" : "pb-24 md:pb-0"}`}>
+      <div className={workspace ? "min-h-screen flex flex-col bg-background" : "storefront-shell min-h-dvh flex flex-col bg-background"}>
+        {!workspace && <StorefrontMobileHeader />}
+        {!workspace && !paymentFlow && <TopNav />}
+        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${mobileNav && path !== "/cart" && !(showFooter && mobileFooter) ? "pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
           <Outlet />
         </main>
-        {showFooter && <Footer />}
-        {!workspace && <MobileBottomNav />}
-        {!workspace && <WhatsAppSupport />}
+        {showFooter && <div className={mobileFooter ? "contents" : "hidden md:contents"}><Footer /></div>}
+        {mobileNav && <MobileBottomNav />}
+        {!workspace && !paymentFlow && <div className="hidden md:contents"><WhatsAppSupport /></div>}
       </div>
 
       <OfflineBanner />
       {!workspace && <InstallSheet />}
-      {!workspace && <InstalledNotificationPrompt />}
+      {!workspace && path === "/account" && <InstalledNotificationPrompt />}
       {!workspace && <CompleteAccountPrompt />}
       <Toaster position="top-center" />
-      {!workspace && <PromoPopup />}
       </AuthProvider>
     </QueryClientProvider>
   );

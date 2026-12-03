@@ -290,7 +290,7 @@
   }
 
   html {
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
   }
 
   body {
@@ -300,12 +300,6 @@
     min-height: 100vh;
     overflow-x: hidden;
 
-    background-image:
-      radial-gradient(
-        circle at top right,
-        rgba(255, 122, 0, 0.08),
-        transparent 30%
-      );
   }
 }
 
@@ -547,3 +541,40 @@
 .kivora-startup-splash { animation: kivora-splash-failsafe 0.2s ease-out 2s forwards; }
 @keyframes kivora-splash-failsafe { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .kivora-startup-splash { animation-duration: 0.01s; animation-delay: 0s; } }
+
+
+/* Customer storefront: flat surfaces and immediate feedback, independent of seller workspaces. */
+.storefront-shell {
+  --background: #f3f3f3;
+  --card: #ffffff;
+  --muted: #efefef;
+  --border: #e4e4e4;
+  --product-backdrop: #f7f7f7;
+  --foreground: #292929;
+  --card-foreground: #292929;
+  --muted-foreground: #626262;
+  --radius: 0.5rem;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.dark .storefront-shell {
+  --background: #171717;
+  --card: #212121;
+  --muted: #303030;
+  --border: #383838;
+  --product-backdrop: #282828;
+  --foreground: #f5f5f5;
+  --card-foreground: #f5f5f5;
+  --muted-foreground: #b9b9b9;
+}
+.storefront-shell .shadow-soft,
+.storefront-shell .shadow-elevated,
+.storefront-shell .kivora-glow,
+.storefront-shell .kivora-shadow { box-shadow: none; }
+.storefront-shell .hover-lift:hover { transform: none; box-shadow: none; }
+.storefront-shell .animate-fade-in-up { animation: none; }
+.storefront-shell .skeleton-shimmer::after { animation: none; content: none; }
+.storefront-shell .animate-pulse { animation: none; }
+@media (max-width: 767px) {
+  .storefront-shell [class*="backdrop-blur"] { backdrop-filter: none; }
+}
