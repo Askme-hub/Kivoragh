@@ -1,0 +1,9 @@
+{
+  "appId": "shop.kivoragh.app",
+  "appName": "Kivora",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}
