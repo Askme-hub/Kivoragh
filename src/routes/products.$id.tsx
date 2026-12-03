@@ -14,7 +14,7 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { MessageSellerButton } from "@/components/MessageSellerButton";
 import { ProductGallery } from "@/components/ProductGallery";
 import { ProductReviews } from "@/components/ProductReviews";
-import { useProductReviews } from "@/lib/reviews";
+import { useProductRating } from "@/lib/reviews";
 import { ArrowLeft, Heart, ShoppingCart, Truck, Shield, PackageX, Minus, Plus, ChevronRight, Star, Store } from "lucide-react";
 import { toast } from "sonner";
 
@@ -94,11 +94,9 @@ function ProductDetails() {
   const { product: data } = Route.useLoaderData();
   useEffect(() => { if (data?.id) trackProductView(data.category); }, [data?.id]);
   const router = useRouter();
-  const { data: reviewData, isLoading: reviewsLoading, isError: reviewsError } = useProductReviews(data?.id);
-  const reviewCount = reviewData?.length ?? 0;
-  const avgRating = reviewCount > 0
-    ? Math.round((reviewData!.reduce((a, r) => a + r.rating, 0) / reviewCount) * 10) / 10
-    : null;
+  const { data: reviewData, isLoading: reviewsLoading, isError: reviewsError } = useProductRating(data?.id);
+  const reviewCount=reviewData?.count??0;
+  const avgRating=reviewData?.avg??null;
   const addToCart = useShop((s) => s.addToCart);
   const updateQty = useShop((s) => s.updateQty);
   const toggleWishlist = useShop((s) => s.toggleWishlist);
@@ -237,7 +235,7 @@ function ProductDetails() {
               </p>
             </div>
 
-            <div id="reviews" className="order-4 mt-2 scroll-mt-28 lg:mt-0"><ProductReviews productId={data.id} /></div>
+            <div id="reviews" className="order-4 mt-2 scroll-mt-28 lg:mt-0"><ProductReviews key={data.id} productId={data.id} /></div>
           </div>
 
           {/* RIGHT: buy box */}
