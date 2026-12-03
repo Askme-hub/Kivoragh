@@ -172,6 +172,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "campaign_events_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
         ]
       }
       categories: {
@@ -368,6 +375,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "conversations_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
         ]
       }
       coupons: {
@@ -480,6 +494,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flash_sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
             referencedColumns: ["id"]
           },
         ]
@@ -1056,6 +1077,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
             referencedColumns: ["id"]
           },
         ]
@@ -1757,6 +1785,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
         ]
       }
       seller_profiles: {
@@ -2354,32 +2389,37 @@ export type Database = {
     Views: {
       storefront_product_prices: {
         Row: {
-          id: string
-          name: string
+          approval_status: string | null
+          category: string | null
+          created_at: string | null
           description: string | null
+          discount: number | null
+          id: string | null
           image_url: string | null
           image_urls: string[] | null
-          category: string | null
-          subcategory_id: string | null
-          seller_id: string | null
-          stock: number
-          created_at: string
-          approval_status: string
-          regular_price: number
-          price: number | null
+          name: string | null
           old_price: number | null
-          discount: number
-          price_status: string
+          price: number | null
+          price_status: string | null
           promotion_ends_at: string | null
+          regular_price: number | null
+          seller_id: string | null
+          stock: number | null
+          subcategory_id: string | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "products_subcategory_fk"
+            columns: ["subcategory_id", "category"]
+            isOneToOne: false
+            referencedRelation: "category_subcategories"
+            referencedColumns: ["id", "category_name"]
+          },
+        ]
       }
     }
     Functions: {
-      get_public_product_ratings: {
-        Args: { _product_ids: string[] }
-        Returns: { product_id: string; average_rating: number; review_count: number }[]
-      }
       accept_store_staff_invite: { Args: { _token: string }; Returns: Json }
       active_seller_plan: {
         Args: { _user_id: string }
@@ -2500,6 +2540,14 @@ export type Database = {
         Returns: {
           code: string
           user_type: string
+        }[]
+      }
+      get_public_product_ratings: {
+        Args: { _product_ids: string[] }
+        Returns: {
+          average_rating: number
+          product_id: string
+          review_count: number
         }[]
       }
       get_staff_pos_catalog: {
