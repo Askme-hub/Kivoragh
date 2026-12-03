@@ -1,6 +1,9 @@
 import { useEffect,useRef,useState } from "react";
 import { LocateFixed,MapPin,X } from "lucide-react";
-import { resolveMapConfig } from "@/lib/map-config";
+import { resolveMapConfig,type MapConfig } from "@/lib/map-config";
+import { getPublicMapConfig } from "@/lib/map-config.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 
 export type Coordinates={lat:number;lng:number};
 export function coordinates(lat:unknown,lng:unknown):Coordinates|null{
@@ -33,7 +36,7 @@ function loadLeaflet():Promise<Leaflet>{
   }).catch(e=>{pending=undefined;throw e;});
   return pending;
 }
-const config=resolveMapConfig({
+const buildConfig=resolveMapConfig({
   geoapifyKey:import.meta.env.VITE_KIVORA_GEOAPIFY_KEY,
   tileUrl:import.meta.env.VITE_KIVORA_MAP_TILE_URL,
   attribution:import.meta.env.VITE_KIVORA_MAP_ATTRIBUTION,
@@ -41,13 +44,20 @@ const config=resolveMapConfig({
   allowOsmTest:import.meta.env.VITE_KIVORA_OSM_TEST,
   development:import.meta.env.DEV,
 });
-function providerAvailable(publicPoint:boolean){return !!config&&(publicPoint||config.privateAllowed);}
-function ProviderNotice(){
+function useMapConfiguration(open:boolean){
+  const fetchConfig=useServerFn(getPublicMapConfig);
+  return useQuery({queryKey:["public-map-configuration"],enabled:open,staleTime:60_000,gcTime:300_000,retry:false,queryFn:async()=>{
+    const runtime=await fetchConfig();
+    return runtime??buildConfig;
+  }});
+}
+function providerAvailable(config:MapConfig|null|undefined,publicPoint:boolean){return !!config&&(publicPoint||config.privateAllowed);}
+function ProviderNotice({config}:{config:MapConfig|null|undefined}){
   if(!config)return null;
   return <p className="text-xs text-muted-foreground">Opening the map sends requests for the viewed area to {config?.provider}. {config?.privacyUrl&&<a href={config.privacyUrl} target="_blank" rel="noopener noreferrer" className="underline">Provider privacy policy</a>}. GPS capture without a map does not send map requests.</p>;
 }
 
-function StreetMap({initial,publicPoint,onConfirm,readOnly=false}:{initial:Coordinates|null;publicPoint:boolean;onConfirm:(p:Coordinates)=>void;readOnly?:boolean}){
+function StreetMap({config,initial,publicPoint,onConfirm,readOnly=false}:{config:MapConfig;initial:Coordinates|null;publicPoint:boolean;onConfirm:(p:Coordinates)=>void;readOnly?:boolean}){
   const el=useRef<HTMLDivElement>(null);
   const map=useRef<MapInstance|null>(null);
   const start=useRef(initial);
@@ -62,7 +72,7 @@ function StreetMap({initial,publicPoint,onConfirm,readOnly=false}:{initial:Coord
     let stopped=false;let instance:MapInstance|null=null;let resize:ResizeObserver|undefined;
     setReady(false);setTileReady(false);setError("");setMoving(false);
     const point=start.current??GHANA;
-    if(!config||!providerAvailable(publicPoint))return;
+    if(!config||!providerAvailable(config,publicPoint))return;
     const provider=config;
     void loadLeaflet().then(L=>{
       if(stopped||!el.current)return;
@@ -77,8 +87,8 @@ function StreetMap({initial,publicPoint,onConfirm,readOnly=false}:{initial:Coord
       if(typeof ResizeObserver!=="undefined"){resize=new ResizeObserver(()=>instance?.invalidateSize());resize.observe(el.current);}
     }).catch(()=>{if(!stopped)setError("Map could not load. Check your connection and retry.");});
     return()=>{stopped=true;resize?.disconnect();instance?.remove();map.current=null;};
-  },[publicPoint,retry,readOnly]);
-  if(!providerAvailable(publicPoint))return <p className="rounded border border-border p-3 text-xs text-muted-foreground">Street maps are not configured for this location yet. You can still capture a GPS pin or type your address.</p>;
+  },[config,publicPoint,retry,readOnly]);
+  if(!providerAvailable(config,publicPoint))return <p className="rounded border border-border p-3 text-xs text-muted-foreground">Street maps are not configured for this location yet. You can still capture a GPS pin or type your address.</p>;
   return <div className="space-y-2">
     <div className="relative isolate overflow-hidden rounded border border-border">
       <div ref={el} aria-label="Interactive street map; use zoom and pan to choose a location" className="h-[300px] w-full bg-muted"/>
@@ -95,6 +105,8 @@ function StreetMap({initial,publicPoint,onConfirm,readOnly=false}:{initial:Coord
 }
 export function LocationPicker({value,onChange,publicPoint=false,disabled=false}:{value:Coordinates|null;onChange:(p:Coordinates|null)=>void;publicPoint?:boolean;disabled?:boolean}){
   const [open,setOpen]=useState(false);
+  const mapQuery=useMapConfiguration(open&&!disabled);
+  const config=mapQuery.data;
   const [consent,setConsent]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -120,10 +132,13 @@ export function LocationPicker({value,onChange,publicPoint=false,disabled=false}
     <div className="flex flex-wrap gap-2"><button type="button" disabled={disabled||busy} onClick={locate} className="inline-flex min-h-11 items-center gap-1 rounded border border-border px-3 text-sm font-semibold text-primary"><LocateFixed size={17}/>{busy?"Finding GPS…":"Use current location"}</button><button type="button" disabled={disabled||busy} onClick={()=>{setOpen(o=>!o);setConsent(false);}} className="inline-flex min-h-11 items-center gap-1 rounded border border-border px-3 text-sm font-semibold text-primary">{open?<X size={16}/>:<MapPin size={16}/>} {open?"Close map":"Choose on map"}</button></div>
     {candidate&&<div className="space-y-1 rounded bg-muted p-2 text-xs"><p>GPS accuracy: approximately {Math.round(candidate.accuracy)} m. Confirm only if this is the correct location.</p><button type="button" disabled={disabled} onClick={()=>{onChange({lat:candidate.lat,lng:candidate.lng});setCandidate(null);setOpen(false);}} className="min-h-11 font-bold text-primary">Confirm GPS pin</button><button type="button" onClick={()=>setCandidate(null)} className="ml-3 min-h-11">Discard</button></div>}
     {error&&<p role="alert" className="text-xs text-destructive">{error}</p>}
-    {open&&!disabled&&(!providerAvailable(publicPoint)?<p className="text-xs text-muted-foreground">Street maps are not configured yet. Use GPS or your written address.</p>:!consent?<div className="space-y-2 rounded border border-border p-3"><ProviderNotice/><button type="button" onClick={()=>setConsent(true)} className="min-h-11 rounded bg-primary px-3 text-sm font-semibold text-primary-foreground">Open street map</button></div>:<StreetMap initial={candidate??value} publicPoint={publicPoint} onConfirm={p=>{onChange(p);setCandidate(null);setOpen(false);setConsent(false);}}/>)}
+    {open&&!disabled&&(mapQuery.isPending?<p role="status" className="text-xs text-muted-foreground">Checking map configuration…</p>:mapQuery.isError?<div role="status" className="text-xs">Could not check map configuration. <button type="button" onClick={()=>void mapQuery.refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div>:!config||!providerAvailable(config,publicPoint)?<p className="text-xs text-muted-foreground">Street maps are not configured yet. Use GPS or your written address.</p>:!consent?<div className="space-y-2 rounded border border-border p-3"><ProviderNotice config={config}/><button type="button" onClick={()=>setConsent(true)} className="min-h-11 rounded bg-primary px-3 text-sm font-semibold text-primary-foreground">Open street map</button></div>:<StreetMap config={config} initial={candidate??value} publicPoint={publicPoint} onConfirm={p=>{onChange(p);setCandidate(null);setOpen(false);setConsent(false);}}/>)}
   </div>;
 }
 export function PickupMap({point}:{point:Coordinates}){
   const [open,setOpen]=useState(false);
-  return <div className="mt-2"><ProviderNotice/><button type="button" onClick={()=>setOpen(v=>!v)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary"><MapPin size={17}/>{open?"Close map":"View pickup on map"}</button>{open&&<StreetMap initial={point} publicPoint readOnly onConfirm={()=>{}}/>}</div>;
+  const mapQuery=useMapConfiguration(open);
+  const config=mapQuery.data;
+  const [consent,setConsent]=useState(false);
+  return <div className="mt-2"><button type="button" onClick={()=>{setOpen(v=>!v);setConsent(false);}} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary"><MapPin size={17}/>{open?"Close map":"View pickup on map"}</button>{open&&(mapQuery.isPending?<p role="status" className="text-xs text-muted-foreground">Checking map configuration…</p>:mapQuery.isError?<button type="button" onClick={()=>void mapQuery.refetch()} className="min-h-11 text-xs font-semibold text-primary">Retry map configuration</button>:!config?<p className="text-xs text-muted-foreground">Street maps are not configured yet.</p>:!consent?<div className="space-y-2 rounded border border-border p-3"><ProviderNotice config={config}/><button type="button" onClick={()=>setConsent(true)} className="min-h-11 rounded bg-primary px-3 text-sm font-semibold text-primary-foreground">Open street map</button></div>:<StreetMap config={config} initial={point} publicPoint readOnly onConfirm={()=>{}}/>)}</div>;
 }

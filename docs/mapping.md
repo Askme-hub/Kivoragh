@@ -4,9 +4,9 @@
 
 1. Create a project in https://myprojects.geoapify.com/ (review the current commercial terms, quotas and privacy/DPA).
 2. Generate a dedicated browser key. Restrict HTTP referrers to the actual production host, https://kivoragh.shop/ (and www only if actually used). Use a separate restricted preview key for development. See https://myprojects.geoapify.com/help/api-keys/. Do not commit or share an unrestricted key.
-3. Add `VITE_KIVORA_GEOAPIFY_KEY` in the deployment **build-time environment**, with the restricted browser key as its value. Rebuild/redeploy. VITE values are public in the browser bundle; never use a server secret.
+3. In Lovable Cloud Secrets add `KIVORA_GEOAPIFY_KEY` (no VITE prefix) with the dedicated, referrer-restricted browser key. Publish the project. The server function returns only the intended public map configuration when the map is opened. This key is visible in browser requests; never use an unrestricted or server-only credential. For other deployment environments, `VITE_KIVORA_GEOAPIFY_KEY` remains a build-time fallback.
 4. Verify the public pickup map and attribution. The default style is osm-bright, 256px raster tiles. Linked Geoapify, OpenMapTiles and OpenStreetMap attribution is included automatically.
-5. After the operator has reviewed the provider privacy terms/DPA and accepted the use of map tile requests for personal delivery locations, set `VITE_KIVORA_PRIVATE_MAPS=true` and rebuild. Customers must separately choose to open the map after seeing the provider notice. GPS capture and written addresses remain available without a provider.
+5. After the operator has reviewed the provider privacy terms/DPA and accepted the use of map tile requests for personal delivery locations, add `KIVORA_PRIVATE_MAPS` with value `true` in Lovable Secrets and publish. Build-time-only deployments may instead use `VITE_KIVORA_PRIVATE_MAPS=true`. Customers must separately choose to open the map after seeing the provider notice. GPS capture and written addresses remain available without a provider.
 
 Geoapify currently offers a commercial free plan within usage limits and attribution conditions: https://www.geoapify.com/pricing/. Monitor project statistics and limits. No provider account, key, or subscription is created by this repository change.
 
