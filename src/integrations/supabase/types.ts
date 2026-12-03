@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       addresses: {
         Row: {
+          latitude: number | null
+          longitude: number | null
           address: string
           city: string
           created_at: string
@@ -32,6 +34,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          latitude?: number | null
+          longitude?: number | null
           address: string
           city: string
           created_at?: string
@@ -48,6 +52,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          latitude?: number | null
+          longitude?: number | null
           address?: string
           city?: string
           created_at?: string
@@ -1062,6 +1068,8 @@ export type Database = {
       }
       orders: {
         Row: {
+          destination_latitude: number | null
+          destination_longitude: number | null
           amount_paid: number | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -1094,6 +1102,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          destination_latitude?: number | null
+          destination_longitude?: number | null
           amount_paid?: number | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -1126,6 +1136,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          destination_latitude?: number | null
+          destination_longitude?: number | null
           amount_paid?: number | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -1591,6 +1603,8 @@ export type Database = {
       }
       seller_profiles: {
         Row: {
+          pickup_latitude: number | null
+          pickup_longitude: number | null
           banner_url: string | null
           bio: string | null
           business_category: string | null
@@ -1618,6 +1632,8 @@ export type Database = {
           whatsapp_number: string | null
         }
         Insert: {
+          pickup_latitude?: number | null
+          pickup_longitude?: number | null
           banner_url?: string | null
           bio?: string | null
           business_category?: string | null
@@ -1645,6 +1661,8 @@ export type Database = {
           whatsapp_number?: string | null
         }
         Update: {
+          pickup_latitude?: number | null
+          pickup_longitude?: number | null
           banner_url?: string | null
           bio?: string | null
           business_category?: string | null
