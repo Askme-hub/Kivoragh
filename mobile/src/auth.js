@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {accountClient} from "./catalogue";
 import {disablePush} from "./push";
+import {installSocialCallback} from "./social-auth";
 
 const origin="https://kivoragh.shop";
 function requireClient(){if(!accountClient)throw Error("Kivora connection is not configured.");return accountClient;}
@@ -23,7 +24,9 @@ export function useMobileAuth(){
   });
   return()=>{alive=false;subscription.unsubscribe()};
  },[]);
- return state;
+ const [socialError,setSocialError]=useState("");
+ useEffect(()=>installSocialCallback(setSocialError),[]);
+ return {...state,socialError};
 }
 export async function loginEmail(email,password){
  const {error}=await requireClient().auth.signInWithPassword({email:emailAddress(email),password});
