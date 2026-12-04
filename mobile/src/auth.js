@@ -57,3 +57,40 @@ export async function accountDetails(id,signal){
  ]);
  return {profile:profile.error?null:profile.data,profileError:!!profile.error,balance:credit.error?null:Number(credit.data?.promotional_balance??0),balanceError:!!credit.error};
 }
+
+async function mobileAuth(body,authenticated=false){
+ const headers={"Content-Type":"application/json"};
+ if(authenticated){
+  const {data,error}=await requireClient().auth.getSession();
+  if(error||!data.session)throw Error("Sign in again.");
+  headers.Authorization="Bearer "+data.session.access_token;
+ }
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+ try{
+  const response=await fetch(origin+"/api/public/mobile-auth",{method:"POST",headers,body:JSON.stringify(body),signal:controller.signal,credentials:"omit",cache:"no-store"});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!data)throw Error(typeof data?.error==="string"?data.error:"Mobile authentication is unavailable.");
+  return data;
+ }finally{clearTimeout(timer);}
+}
+export async function loginCustomer(identifier,password){
+ if(identifier.includes("@"))return loginEmail(identifier,password);
+ const phone=normalizePhone(identifier);
+ if(!phone)throw Error("Enter a valid Ghana phone number or email address.");
+ const result=await mobileAuth({action:"login",phone,password});
+ if(typeof result.access_token!=="string"||typeof result.refresh_token!=="string")throw Error("Invalid session response.");
+ const {error}=await requireClient().auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});
+ if(error)throw Error("Could not start your session. Sign in again.");
+}
+export async function requestPhoneCode(raw){
+ const phone=normalizePhone(raw);
+ if(!phone)throw Error("Enter a valid Ghana phone number.");
+ const {challenge}=await mobileAuth({action:"send",phone},true);
+ if(typeof challenge!=="string")throw Error("Invalid verification response.");
+ return {challenge,phone};
+}
+export async function verifyPhoneCode({phone,challenge,code}){
+ if(!/^\d{6}$/.test(code))throw Error("Enter the six-digit code.");
+ const result=await mobileAuth({action:"verify",phone,challenge,code},true);
+ if(result.ok!==true)throw Error("Could not verify your phone.");
+}

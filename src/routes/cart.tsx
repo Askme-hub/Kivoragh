@@ -10,9 +10,10 @@ import { ProductCard } from "@/components/ProductCard";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useState, useRef } from "react";
+import {MobileCartImport} from "@/components/MobileCartImport";
 
 export const Route=createFileRoute("/cart")({
-  component:()=> <ClientOnly fallback={<PageHeader title="Cart"/>}><Cart/></ClientOnly>,
+  component:()=> <ClientOnly fallback={<PageHeader title="Cart"/>}><MobileCartImport/><Cart/></ClientOnly>,
   head:()=>({meta:[{title:"Your Cart – Kivora Ghana"},{name:"robots",content:"noindex"},{name:"description",content:"Review your Kivora cart and check out."}]}),
 });
 type CartItem={product:Product;qty:number};
