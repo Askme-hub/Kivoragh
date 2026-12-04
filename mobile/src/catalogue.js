@@ -55,7 +55,7 @@ export async function catalogue({search="",category="",subcategory="",promotion=
 }
 export async function productDetail(id,signal){
   if(!client)throw Error("Mobile catalogue configuration is missing.");
-  const {data,error}=await withDeadline(client.from("storefront_product_prices").select("id,name,description,price,old_price,image_url,image_urls,stock,category").eq("id",id).eq("approval_status","approved").maybeSingle(),signal);
+  const {data,error}=await withDeadline(client.from("storefront_product_prices").select("id,name,description,price,old_price,image_url,image_urls,stock,category,seller_id").eq("id",id).eq("approval_status","approved").maybeSingle(),signal);
   if(error)throw error;
   return data;
 }
