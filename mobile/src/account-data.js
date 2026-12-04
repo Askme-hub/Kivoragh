@@ -33,3 +33,10 @@ export async function saveName(id,name){
  const {data,error}=await c.from("profiles").update({display_name:value}).eq("id",id).select("id").maybeSingle();
  if(error||!data)throw Error("Could not update your profile.");
 }
+
+export async function loadNotifications(id,signal){
+ const {data,error}=await client().from("notifications").select("id,title,body,read,created_at").eq("user_id",id).order("created_at",{ascending:false}).limit(30).abortSignal(signal);if(error)throw error;return data??[];
+}
+export async function markNotificationRead(id,n){
+ const c=await verified(id);const {data,error}=await c.from("notifications").update({read:true}).eq("user_id",id).eq("id",n).select("id").maybeSingle();if(error||!data)throw Error("Could not mark notification read.");
+}

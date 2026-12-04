@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {accountClient} from "./catalogue";
+import {disablePush} from "./push";
 
 const origin="https://kivoragh.shop";
 function requireClient(){if(!accountClient)throw Error("Kivora connection is not configured.");return accountClient;}
@@ -46,6 +47,8 @@ export async function resetEmail(email){
  if(error)throw Error("Could not request recovery. Please try again later.");
 }
 export async function logout(){
+ // Best-effort unregister before sign-out. Generic alerts and expiring registration limit residual exposure.
+ await disablePush().catch(()=>{});
  const {error}=await requireClient().auth.signOut({scope:"local"});
  if(error)throw Error("Could not sign out. Check your connection and retry.");
 }
