@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import {secureSessionAvailable} from "./secure-session";
 import {UserRound,Eye,EyeOff,MailCheck,LogOut,Wallet,ShieldCheck,RefreshCw} from "lucide-react";
 import {loginCustomer,registerEmail,resetEmail,logout,accountDetails,requestPhoneCode,verifyPhoneCode} from "./auth";
 
@@ -118,7 +119,7 @@ function SignedIn({user}){
    <section className="detail-panel">
     {error&&<p className="auth-error" role="alert">{error}</p>}
     <button className="auth-logout" disabled={busy} onClick={signOut}>{busy?<Loader label="Signing out"/>:<LogOut size={18}/>} {busy?"Signing out…":"Sign out"}</button>
-    <p className="auth-footnote">Sign-in lasts while this app process is open. Cart and wishlist are still stored on this device, not synced to your account.</p>
+    <p className="auth-footnote">{secureSessionAvailable?"Sign-in can be restored using Android secure storage.":"Sign-in lasts while this app process is open."} Cart and wishlist are still stored on this device, not synced to your account.</p>
    </section>
   </>
  );
