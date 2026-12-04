@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {ArrowLeft,Package,MapPin,Pencil,Gift,HelpCircle,ChevronRight,RefreshCw,Bell} from "lucide-react";
 import {loadOrders,loadAddresses,addAddress,deleteAddress,saveName,loadNotifications,markNotificationRead} from "./account-data";
 import {enablePush,disablePush,pushAvailable} from "./push";
+import OrderDetail from "./OrderDetail";
 const regions=["Greater Accra","Ashanti","Western","Central","Eastern","Volta","Northern","Upper East","Upper West","Bono","Bono East","Ahafo","Western North","Oti","Savannah","North East"];
 const empty={label:"Home",full_name:"",phone:"",region:"",city:"",address:"",notes:""};
 function Loader(){return <div className="refresh-status"><span className="spinner small" role="status" aria-label="Loading"/> Checking…</div>}
@@ -11,10 +12,11 @@ function useRows(fn,id){
  return {...state,retry:()=>refresh(n=>n+1)};
 }
 function Orders({id}){
- const {rows,error,retry}=useRows(loadOrders,id),[filter,setFilter]=useState("all");
+ const {rows,error,retry}=useRows(loadOrders,id),[filter,setFilter]=useState("all"),[selected,setSelected]=useState(null);
+ if(selected)return <OrderDetail key={selected} user={id} id={selected} onBack={()=>{setSelected(null);retry()}}/>;
  const filtered=rows?.filter(o=>filter==="all"||(filter==="completed"?["completed","delivered"].includes(o.display_status):filter==="cancelled"?o.status==="cancelled":!["completed","delivered","cancelled"].includes(o.display_status)));
  return <section className="detail-panel"><h2>Order history <button className="plain-icon" onClick={retry} aria-label="Refresh orders"><RefreshCw size={17}/></button></h2><div className="order-filters">{["all","ongoing","completed","cancelled"].map(f=><button key={f} className={filter===f?"chosen":""} onClick={()=>setFilter(f)}>{f}</button>)}</div>
- {error?<button className="retry-button" onClick={retry}>Unable to load orders · Retry</button>:!rows?<Loader/>:filtered.length===0?<p>No orders in this view.</p>:filtered.map(o=><article className="order-record" key={o.id}><div><strong>#{o.order_number}</strong><span>{String(o.display_status).replaceAll("_"," ")}</span></div><p>{o.order_items?.[0]?.name||"Order"} · {o.item_count} items</p><p>{new Date(o.created_at).toLocaleDateString("en-GH")} · Payment: {String(o.payment_status||"unknown").replaceAll("_"," ")}</p><div><strong>GH₵ {Number(o.total).toFixed(2)}</strong><a target="_blank" rel="noopener noreferrer" href={"https://kivoragh.shop/orders/"+encodeURIComponent(o.id)}>Full details ↗</a></div></article>)}
+ {error?<button className="retry-button" onClick={retry}>Unable to load orders · Retry</button>:!rows?<Loader/>:filtered.length===0?<p>No orders in this view.</p>:filtered.map(o=><article className="order-record" key={o.id}><div><strong>#{o.order_number}</strong><span>{String(o.display_status).replaceAll("_"," ")}</span></div><p>{o.order_items?.[0]?.name||"Order"} · {o.item_count} items</p><p>{new Date(o.created_at).toLocaleDateString("en-GH")} · Payment: {String(o.payment_status||"unknown").replaceAll("_"," ")}</p><div><strong>GH₵ {Number(o.total).toFixed(2)}</strong><button className="text-button" onClick={()=>setSelected(o.id)}>View details <ChevronRight size={14}/></button></div></article>)}
  {rows?.length===100&&<p>Showing 100 recent orders. See all orders on the website.</p>}</section>;
 }
 function Addresses({id}){

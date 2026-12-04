@@ -11,7 +11,7 @@ export type OnlineOrderInput = {
   food_order?: { scheduled_for?: string | null };
 };
 
-export async function createPendingOnlineOrder(userId: string, data: OnlineOrderInput) {
+export async function prepareOnlineOrder(userId: string, data: OnlineOrderInput) {
     // Re-price every item from the database (never trust client prices)
     if (data.items.some((i) => !i.product_id) || new Set(data.items.map(i=>i.product_id)).size !== data.items.length) throw new Error("Invalid or duplicate cart item");
     const { data: dbProds, error: productError } = await supabaseAdmin
@@ -30,7 +30,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     }) };
 
     // Validate food seller ownership, opening hours and scheduling on the server.
-    const { validateFoodCheckout, saveFoodOrderDetails } = await import("./food-orders.server");
+    const { validateFoodCheckout } = await import("./food-orders.server");
     const foodOrderDetails = await validateFoodCheckout(supabaseAdmin, data.items, data.delivery, data.food_order);
 
     // server-side total (don't trust client)
@@ -85,6 +85,12 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     if(data.expected_order_total!==undefined&&Math.round(total*100)!==Math.round(data.expected_order_total*100))throw new Error("Order total changed. Review your cart and delivery fees before confirming.");
     if (total <= 0) throw new Error("Invalid cart total");
 
+    return {data, itemsTotal, itemCount, total, shipping, discount, destination, zones, foodOrderDetails};
+}
+
+export async function createPendingOnlineOrder(userId: string, input: OnlineOrderInput) {
+    const {data, itemCount, total, shipping, discount, destination, zones, foodOrderDetails}=await prepareOnlineOrder(userId,input);
+    const {saveFoodOrderDetails}=await import("./food-orders.server");
     // fetch user email
     const { data: profile } = await supabaseAdmin
       .from("profiles").select("email").eq("id", userId).maybeSingle();

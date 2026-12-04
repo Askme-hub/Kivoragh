@@ -9,19 +9,19 @@ const inputSchema=z.discriminatedUnion("action",[
  z.object({action:z.literal("send"),phone:phoneSchema}),
  z.object({action:z.literal("verify"),phone:phoneSchema,challenge:z.string().uuid(),code:z.string().regex(/^\d{6}$/)})
 ]);
-const origins=new Set(["https://localhost","https://kivoragh.shop"]);
+export const origins=new Set(["https://localhost","https://kivoragh.shop"]);
 function headers(request:Request){
  const origin=request.headers.get("origin")||"";
  const h=new Headers({"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"});
  if(origins.has(origin)){h.set("Access-Control-Allow-Origin",origin);h.set("Access-Control-Allow-Headers","content-type, authorization");h.set("Access-Control-Allow-Methods","POST, OPTIONS");}
  return h;
 }
-function reply(request:Request,status:number,body:object){return new Response(JSON.stringify(body),{status,headers:headers(request)})}
+export function reply(request:Request,status:number,body:object){return new Response(JSON.stringify(body),{status,headers:headers(request)})}
 export function options(request:Request){
  if(!origins.has(request.headers.get("origin")||""))return reply(request,403,{error:"Origin not allowed"});
  return new Response(null,{status:204,headers:headers(request)});
 }
-function publicClient(){
+export function publicClient(){
  const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key)throw Error("Unavailable");
  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
@@ -33,13 +33,13 @@ async function digest(value:string){
  const enc=new TextEncoder(),key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,enc.encode(value))),b=>b.toString(16).padStart(2,"0")).join("");
 }
-async function rate(bucket:string,seconds:number,limit:number){
+export async function rate(bucket:string,seconds:number,limit:number){
  // Generated types are updated after the manual migration; fail closed if RPC missing.
  const {data,error}=await (supabaseAdmin as any).rpc("mobile_auth_rate_hit",{p_bucket:bucket,p_seconds:seconds,p_limit:limit});
  if(error)throw Error("Unavailable");
  return data===true;
 }
-async function readBody(request:Request){
+export async function readBody(request:Request){
  if(!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))throw Error("Invalid request");
  if(!request.body)throw Error("Invalid request");
  const reader=request.body.getReader(),decoder=new TextDecoder();let size=0,body="";

@@ -40,3 +40,15 @@ export async function loadNotifications(id,signal){
 export async function markNotificationRead(id,n){
  const c=await verified(id);const {data,error}=await c.from("notifications").update({read:true}).eq("user_id",id).eq("id",n).select("id").maybeSingle();if(error||!data)throw Error("Could not mark notification read.");
 }
+
+export async function loadOrderDetail(user,id,signal){
+ const c=client();
+ const {data:order,error}=await c.from("orders").select("id,order_number,status,payment_status,payment_method,total,amount_paid,store_credit_applied,shipping_fee,discount,refund_status,created_at,delivery_type,delivery_address,delivery_city,delivery_region,pickup_station,order_items(id,name,price,qty,fulfillment_status,rider_name,rider_phone,tracking_note),order_status_history(status,created_at)").eq("id",id).eq("user_id",user).maybeSingle().abortSignal(signal);
+ if(error||!order)throw Error("Order unavailable.");
+ const {data:food,error:foodError}=await c.from("food_order_details").select("status,requested_for,accepted_at,preparing_at,ready_at,dispatched_at,completed_at").eq("order_id",id).maybeSingle().abortSignal(signal);
+ if(foodError)throw foodError;
+ const timeline=[...(order.order_status_history??[])];
+ if(food)for(const [status,field] of [["accepted","accepted_at"],["preparing","preparing_at"],["ready","ready_at"],["out_for_delivery","dispatched_at"],["completed","completed_at"]])if(food[field])timeline.push({status,created_at:food[field]});
+ timeline.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+ return {order,food,timeline};
+}
