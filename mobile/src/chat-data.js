@@ -27,7 +27,7 @@ export async function startChat(user,product){
 export async function loadChat(user,id,signal){
  const row=await ownThread(user,id),other=peer(row,user);
  const [m,b]=await Promise.all([c.from("messages").select("id,sender_id,body,created_at,read,delivered").eq("conversation_id",id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100).abortSignal(signal),c.from("chat_blocks").select("blocker_id").or("and(blocker_id.eq."+user+",blocked_id.eq."+other+"),and(blocker_id.eq."+other+",blocked_id.eq."+user+")").abortSignal(signal)]);
- const blocks=check(b)??[];return {messages:(check(m)??[]).reverse(),blocked:!!blocks.length,ownBlock:blocks.some(x=>x.blocker_id===user)};
+ const blocks=check(b)??[];return {messages:(check(m)??[]).reverse(),peer:other,blocked:!!blocks.length,ownBlock:blocks.some(x=>x.blocker_id===user)};
 }
 export async function markRead(user,id,ids){if(!ids.length)return;await ownThread(user,id);check(await c.from("messages").update({read:true,delivered:true}).eq("conversation_id",id).neq("sender_id",user).in("id",ids).eq("read",false))}
 export async function send(user,id,text,product){

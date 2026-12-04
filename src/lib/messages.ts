@@ -377,8 +377,8 @@ export function useChatPresence(
   useEffect(() => {
     if (!conversationId || !userId) return;
 
-    const channel = supabase.channel(`presence:chat:${conversationId}`, {
-      config: { presence: { key: userId } },
+    const channel = supabase.channel(`kivora-private-chat:${conversationId}`, {
+      config: { private: true, presence: { key: userId } },
     });
     channelRef.current = channel;
 
@@ -425,16 +425,19 @@ export function useChatPresence(
         }
       })
       .on("broadcast", { event: "typing" }, ({ payload }) => {
-        if (!payload || payload.user_id === userId) return;
+        if (!payload || payload.user_id === userId || !otherUserId || payload.user_id !== otherUserId || typeof payload.typing !== "boolean") return;
         setPartner((p) => ({ ...p, typing: !!payload.typing }));
+        if (typingTimeout.current) clearTimeout(typingTimeout.current);
         if (payload.typing) {
-          if (typingTimeout.current) clearTimeout(typingTimeout.current);
           typingTimeout.current = setTimeout(() => {
             setPartner((p) => ({ ...p, typing: false }));
           }, 3000);
         }
       })
       .subscribe(async (status) => {
+        if (status !== "SUBSCRIBED") {
+          setPartner(p => ({...p, online:false, typing:false}));
+        }
         if (status === "SUBSCRIBED") {
           await channel.track({
             user_id: userId,
