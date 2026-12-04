@@ -14,7 +14,8 @@ function validUrl(value){
   try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==="/";}catch{return false;}
 }
 export const configured=validUrl(url)&&publicKey(key);
-const client=configured?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):null;
+const client=configured?createClient(url,key,{auth:{storageKey:"kivora-public-catalogue",persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):null;
+export const accountClient=configured?createClient(url,key,{auth:{storageKey:"kivora-mobile-account-memory",persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}):null;
 
 const websiteOrigin="https://kivoragh.shop";
 const categoryAssets=import.meta.glob("../../src/assets/categories/*.jpg.asset.json",{eager:true,import:"default"});
