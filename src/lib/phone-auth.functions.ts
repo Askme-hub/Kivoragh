@@ -5,8 +5,12 @@ import { z } from "zod";
 const phoneEmail = (p: string) => `p${p}@phone.kivora.shop`;
 
 async function tokensFor(email: string, password: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.auth.signInWithPassword({ email, password });
+  const { createClient } = await import("@supabase/supabase-js");
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new Error("Authentication temporarily unavailable");
+  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error || !data.session) return null;
   return { access_token: data.session.access_token, refresh_token: data.session.refresh_token };
 }
@@ -16,11 +20,11 @@ export const phoneLogin = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { normalizeGhanaPhone } = await import("./sms.server");
     const phone = normalizeGhanaPhone(data.phone);
-    if (!phone) throw new Error("Enter a valid Ghana phone number");
+    if (!/^233[235]\d{8}$/.test(phone)) throw new Error("Enter a valid Ghana phone number");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const candidates = [phoneEmail(phone)];
     const { data: rows } = await supabaseAdmin.from("profiles").select("email")
-      .eq("phone", phone).order("phone_verified_at", { ascending: false, nullsFirst: false }).limit(3);
+      .eq("phone", phone).not("phone_verified_at", "is", null).limit(2);
     for (const r of rows ?? []) if (r.email && !candidates.includes(r.email)) candidates.push(r.email);
     for (const email of candidates) {
       const t = await tokensFor(email, data.password);
@@ -39,7 +43,7 @@ export const phoneSignup = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { normalizeGhanaPhone } = await import("./sms.server");
     const phone = normalizeGhanaPhone(data.phone);
-    if (!phone) throw new Error("Enter a valid Ghana phone number");
+    if (!/^233[235]\d{8}$/.test(phone)) throw new Error("Enter a valid Ghana phone number");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: taken } = await supabaseAdmin.from("profiles").select("id").eq("phone", phone).limit(1);
     if (taken?.length) throw new Error("This phone number already has an account. Please log in.");
