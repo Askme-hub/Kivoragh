@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import {secureSessionAvailable,secureSessionStorage} from "./secure-session";
 
 const url=import.meta.env.VITE_KIVORA_SUPABASE_URL?.trim();
 const key=import.meta.env.VITE_KIVORA_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -15,7 +16,7 @@ function validUrl(value){
 }
 export const configured=validUrl(url)&&publicKey(key);
 const client=configured?createClient(url,key,{auth:{storageKey:"kivora-public-catalogue",persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):null;
-export const accountClient=configured?createClient(url,key,{auth:{storageKey:"kivora-mobile-account-memory",persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+export const accountClient=configured?createClient(url,key,{auth:{storageKey:"kivora-mobile-account-memory",persistSession:secureSessionAvailable,...(secureSessionAvailable?{storage:secureSessionStorage}:{}),autoRefreshToken:true,detectSessionInUrl:false}}):null;
 
 const websiteOrigin="https://kivoragh.shop";
 const categoryAssets=import.meta.glob("../../src/assets/categories/*.jpg.asset.json",{eager:true,import:"default"});
