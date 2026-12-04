@@ -1,19 +1,21 @@
 import React,{useEffect,useRef,useState} from "react";
 import {secureSessionAvailable} from "./secure-session";
+import {beginSocial,cancelSocial,socialReady} from "./social-auth";
 import {UserRound,Eye,EyeOff,MailCheck,LogOut,Wallet,ShieldCheck,RefreshCw} from "lucide-react";
 import {loginCustomer,registerEmail,resetEmail,logout,accountDetails,requestPhoneCode,verifyPhoneCode} from "./auth";
 
 function Loader({label="Loading"}){return <span className="spinner small" role="status" aria-label={label}/>}
 
-function AuthForm(){
+function AuthForm({socialError}){
  const [mode,setMode]=useState("login"),[email,setEmail]=useState(""),[name,setName]=useState(""),[phone,setPhone]=useState(""),[password,setPassword]=useState(""),[referral,setReferral]=useState(""),[agree,setAgree]=useState(false),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
  const running=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
- function changeMode(next){setMode(next);setPassword("");setShow(false);setError("");setMessage("")}
+ async function social(provider){if(running.current)return;running.current=true;setBusy(true);setError("");setMessage("");try{await beginSocial(provider);if(alive.current)setMessage("Complete sign-in in your browser and return to Kivora.")}catch(e){if(alive.current)setError(e.message)}finally{running.current=false;if(alive.current)setBusy(false)}}
+ function changeMode(next){cancelSocial();setMode(next);setPassword("");setShow(false);setError("");setMessage("")}
  async function submit(e){
   e.preventDefault();if(running.current)return;running.current=true;setBusy(true);setError("");setMessage("");
   try{
-   if(mode==="login"){await loginCustomer(email,password);}
+   if(mode==="login"){cancelSocial();await loginCustomer(email,password);}
    else if(mode==="register"){
     const result=await registerEmail({name,email,phone,password,referral,agree});
     if(alive.current&&!result.signedIn){setMode("confirm");setMessage("If confirmation is required, check your inbox and spam folder. Activate the account on Kivora's website, then return here to sign in.")}
@@ -38,6 +40,7 @@ function AuthForm(){
     <>
      <h1>{mode==="register"?"Create your account":mode==="reset"?"Reset your password":"Welcome to Kivora"}</h1>
      <p className="auth-intro">{mode==="register"?"Join the same Kivora marketplace.":mode==="reset"?"Recover your email-based account.":"Sign in with your existing phone number or email and password."}</p>
+     {mode==="login"&&<div className="auth-form"><button type="button" className="auth-logout" disabled={busy||!socialReady()} onClick={()=>void social("google")}>Continue with Google</button><button type="button" className="auth-logout" disabled={busy||!socialReady()} onClick={()=>void social("apple")}>Continue with Apple</button>{!socialReady()?<p className="auth-footnote">Social sign-in requires provider and Android App Link configuration.</p>:<button type="button" className="text-button" disabled={busy} onClick={()=>{cancelSocial();setMessage("");setError("")}}>Cancel browser sign-in</button>}{socialError&&<p className="auth-error" role="alert">{socialError}</p>}</div>}
      <form className="auth-form" onSubmit={submit}>
       {mode==="register"&&(
        <>
@@ -126,5 +129,5 @@ function SignedIn({user}){
 }
 export default function AccountPanel({auth}){
  if(auth.loading)return <section className="auth-card auth-confirm"><Loader label="Checking sign-in"/><p>Checking your account…</p></section>;
- return auth.user?<SignedIn key={auth.user.id} user={auth.user}/>:<AuthForm/>;
+ return auth.user?<SignedIn key={auth.user.id} user={auth.user}/>:<AuthForm socialError={auth.socialError}/>;
 }
