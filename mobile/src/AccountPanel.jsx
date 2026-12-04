@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {UserRound,Eye,EyeOff,MailCheck,LogOut,Wallet,ShieldCheck,RefreshCw} from "lucide-react";
-import {loginEmail,registerEmail,resetEmail,logout,accountDetails} from "./auth";
+import {loginCustomer,registerEmail,resetEmail,logout,accountDetails,requestPhoneCode,verifyPhoneCode} from "./auth";
 
 function Loader({label="Loading"}){return <span className="spinner small" role="status" aria-label={label}/>}
 
@@ -12,7 +12,7 @@ function AuthForm(){
  async function submit(e){
   e.preventDefault();if(running.current)return;running.current=true;setBusy(true);setError("");setMessage("");
   try{
-   if(mode==="login"){await loginEmail(email,password);}
+   if(mode==="login"){await loginCustomer(email,password);}
    else if(mode==="register"){
     const result=await registerEmail({name,email,phone,password,referral,agree});
     if(alive.current&&!result.signedIn){setMode("confirm");setMessage("If confirmation is required, check your inbox and spam folder. Activate the account on Kivora's website, then return here to sign in.")}
@@ -36,7 +36,7 @@ function AuthForm(){
    ):(
     <>
      <h1>{mode==="register"?"Create your account":mode==="reset"?"Reset your password":"Welcome to Kivora"}</h1>
-     <p className="auth-intro">{mode==="register"?"Join the same Kivora marketplace.":mode==="reset"?"Recover your email-based account.":"Sign in with your existing email and password."}</p>
+     <p className="auth-intro">{mode==="register"?"Join the same Kivora marketplace.":mode==="reset"?"Recover your email-based account.":"Sign in with your existing phone number or email and password."}</p>
      <form className="auth-form" onSubmit={submit}>
       {mode==="register"&&(
        <>
@@ -44,7 +44,7 @@ function AuthForm(){
         <label>Ghana phone number<input required type="tel" autoComplete="tel" maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="024 123 4567"/></label>
        </>
       )}
-      <label>Email address<input required type="email" autoComplete="email" maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
+      <label>{mode==="login"?"Phone number or email":"Email address"}<input required type={mode==="login"?"text":"email"} autoComplete={mode==="login"?"username":"email"} maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder={mode==="login"?"024 123 4567 or email":"you@example.com"}/></label>
       {mode!=="reset"&&(
        <label>Password
         <span className="password-field">
@@ -65,12 +65,27 @@ function AuthForm(){
       <button className="primary auth-submit" type="submit" disabled={busy||(mode==="register"&&!agree)}>{busy&&<Loader label="Submitting"/>}{busy?"Please wait…":mode==="register"?"Create account":mode==="reset"?"Send recovery email":"Sign in"}</button>
      </form>
      <button type="button" className="text-button auth-switch" disabled={busy} onClick={()=>changeMode(mode==="login"?"register":"login")}>{mode==="login"?"New to Kivora? Create an account":"Back to sign in"}</button>
-     <p className="auth-footnote">Phone-only and Google/Apple accounts: use the <a href="https://kivoragh.shop/login" target="_blank" rel="noopener noreferrer">Kivora website</a> for now. This internal build signs in with email only.</p>
+     <p className="auth-footnote">Phone-only registration and Google/Apple sign-in are available on the <a href="https://kivoragh.shop/login" target="_blank" rel="noopener noreferrer">Kivora website</a>. For phone password recovery, use <a href="https://kivoragh.shop/forgot-password" target="_blank" rel="noopener noreferrer">website recovery</a>.</p>
     </>
    )}
   </section>
  );
 }
+function PhoneVerification({initialPhone,onVerified}){
+ const [phone,setPhone]=useState(initialPhone),[challenge,setChallenge]=useState(null),[code,setCode]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[cooldown,setCooldown]=useState(0);
+ const lock=useRef(false);
+ useEffect(()=>{if(!cooldown)return;const t=setTimeout(()=>setCooldown(n=>Math.max(0,n-1)),1000);return()=>clearTimeout(t)},[cooldown]);
+ async function send(e){e.preventDefault();if(lock.current||cooldown)return;lock.current=true;setBusy(true);setError("");setMessage("");setChallenge(null);setCode("");
+  try{const result=await requestPhoneCode(phone);setChallenge(result);setCooldown(60);setMessage("Enter the code sent to your phone. It expires in five minutes.");}catch(e){setError(e.message)}finally{lock.current=false;setBusy(false)}
+ }
+ async function verify(e){e.preventDefault();if(lock.current||!challenge)return;lock.current=true;setBusy(true);setError("");
+  try{await verifyPhoneCode({...challenge,code});setChallenge(null);setCode("");setMessage("Phone verified.");onVerified();}catch(e){setError(e.message)}finally{lock.current=false;setBusy(false)}
+ }
+ return <section className="detail-panel"><h2>Verify phone number</h2><form className="auth-form" onSubmit={send}><label>Ghana phone number<input type="tel" autoComplete="tel" required maxLength={20} value={phone} disabled={busy||!!challenge} onChange={e=>setPhone(e.target.value)}/></label><button className="primary auth-submit" disabled={busy||cooldown>0}>{busy&&!challenge?<Loader/>:null}{cooldown?"Resend in "+cooldown+"s":challenge?"Resend code":"Send SMS code"}</button></form>
+ {challenge&&<form className="auth-form" onSubmit={verify}><label>Verification code<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))}/></label><button className="primary auth-submit" disabled={busy||code.length!==6}>{busy?<Loader/>:null}Verify code</button><button type="button" className="text-button" disabled={busy} onClick={()=>{setChallenge(null);setCode("");setMessage("")}}>Change number</button></form>}
+ {message&&<p className="auth-message" role="status">{message}</p>}{error&&<p className="auth-error" role="alert">{error}</p>}</section>;
+}
+
 function SignedIn({user}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[revision,retry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const lock=useRef(false);
@@ -91,9 +106,10 @@ function SignedIn({user}){
     <div className="account-avatar"><UserRound size={28}/></div>
     <p>Welcome back</p>
     <h1>{name}</h1>
-    <p className="auth-email">{user.email}</p>
+    <p className="auth-email">{user.email?.endsWith("@phone.kivora.shop")?(data?.profile?.phone||"Phone account"):user.email}</p>
     {loading?<p className="auth-status"><Loader/> Checking profile…</p>:data?.profileError?<button className="text-button" onClick={()=>retry(n=>n+1)}><RefreshCw size={14}/> Retry profile</button>:<p className="auth-status"><ShieldCheck size={17}/>{data?.profile?.phone_verified_at?"Phone verified":"Phone verification required for applicable account features"}</p>}
    </section>
+   {!loading&&!data?.profileError&&<PhoneVerification initialPhone={data?.profile?.phone||""} onVerified={()=>retry(n=>n+1)}/>}
    <section className="detail-panel auth-wallet">
     <h2><Wallet size={19}/> Store credit</h2>
     {loading?<div className="skeleton-line price-line shimmer" role="status" aria-label="Checking credit"/>:data?.balanceError?<button className="text-button" onClick={()=>retry(n=>n+1)}>Balance unavailable · Retry</button>:<strong>{Number.isFinite(data?.balance)?"GH₵ "+data.balance.toFixed(2):"Unavailable"}</strong>}
