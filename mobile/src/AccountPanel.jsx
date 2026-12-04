@@ -92,7 +92,7 @@ function SignedIn({user}){
     <p>Welcome back</p>
     <h1>{name}</h1>
     <p className="auth-email">{user.email}</p>
-    {loading?<p className="auth-status"><Loader/> Checking profile…</p>:data?.profileError?<button className="text-button" onClick={()=>retry(n=>n+1)}><RefreshCw size={14}/> Retry profile</button>:<p className="auth-status"><ShieldCheck size={17}/>{data?.profile?.phone_verified_at?"Phone verified":"Phone verification still required before applicable account features"}</p>}
+    {loading?<p className="auth-status"><Loader/> Checking profile…</p>:data?.profileError?<button className="text-button" onClick={()=>retry(n=>n+1)}><RefreshCw size={14}/> Retry profile</button>:<p className="auth-status"><ShieldCheck size={17}/>{data?.profile?.phone_verified_at?"Phone verified":"Phone verification required for applicable account features"}</p>}
    </section>
    <section className="detail-panel auth-wallet">
     <h2><Wallet size={19}/> Store credit</h2>
