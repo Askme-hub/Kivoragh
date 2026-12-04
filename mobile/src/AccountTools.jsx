@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
-import {ArrowLeft,Package,MapPin,Pencil,Gift,HelpCircle,ChevronRight,RefreshCw} from "lucide-react";
-import {loadOrders,loadAddresses,addAddress,deleteAddress,saveName} from "./account-data";
+import {ArrowLeft,Package,MapPin,Pencil,Gift,HelpCircle,ChevronRight,RefreshCw,Bell} from "lucide-react";
+import {loadOrders,loadAddresses,addAddress,deleteAddress,saveName,loadNotifications,markNotificationRead} from "./account-data";
+import {enablePush,disablePush,pushAvailable} from "./push";
 const regions=["Greater Accra","Ashanti","Western","Central","Eastern","Volta","Northern","Upper East","Upper West","Bono","Bono East","Ahafo","Western North","Oti","Savannah","North East"];
 const empty={label:"Home",full_name:"",phone:"",region:"",city:"",address:"",notes:""};
 function Loader(){return <div className="refresh-status"><span className="spinner small" role="status" aria-label="Loading"/> Checking…</div>}
@@ -31,8 +32,22 @@ function Profile({user}){
  const [name,setName]=useState(user.user_metadata?.display_name||""),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
  return <section className="detail-panel"><h2>Edit profile</h2><form className="auth-form" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setMsg("");try{await saveName(user.id,name);setMsg("Profile saved. Return to your account to refresh.")}catch(e){setMsg(e.message)}finally{setBusy(false)}}}><label>Display name<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label><button disabled={busy} className="primary auth-submit">{busy?"Saving…":"Save name"}</button>{msg&&<p role="status">{msg}</p>}</form><p className="auth-footnote">Other profile changes are available in website settings.</p></section>;
 }
+function Notifications({id}){
+ const {rows,error,retry}=useRows(loadNotifications,id),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const lock=useRef(false);
+ useEffect(()=>{const timer=setInterval(()=>{if(document.visibilityState==="visible"&&!lock.current)retry()},30000);return()=>clearInterval(timer)},[id]);
+ async function action(fn,success){if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{await fn();setMessage(success);retry()}catch(e){setMessage(e.message)}finally{lock.current=false;setBusy(false)}}
+ return <section className="detail-panel"><h2>Notifications</h2><p className="auth-footnote">Account alerts are loaded from Kivora. Device alerts contain no private message content.</p>
+ <button className="primary auth-submit" disabled={busy||!pushAvailable()} onClick={()=>void action(()=>enablePush(id),"Device registration accepted. Delivery still requires the configured FCM worker.")}>Enable device notifications</button>
+ <button className="text-button" disabled={busy||!pushAvailable()} onClick={()=>void action(disablePush,"Device notifications disabled.")}>Disable device notifications</button>
+ {!pushAvailable()&&<p className="auth-footnote">Android push plugin is not included in this build.</p>}
+ <button className="text-button" disabled={busy} onClick={retry}>Refresh inbox</button>
+ {error?<button className="retry-button" onClick={retry}>Unable to load notifications · Retry</button>:!rows?<Loader/>:!rows.length?<p>No notifications yet.</p>:rows.map(n=><article className="order-record" key={n.id}><div><strong>{n.title}</strong>{!n.read&&<span>New</span>}</div><p>{n.body}</p><p>{new Date(n.created_at).toLocaleString("en-GH")}</p>{!n.read&&<button className="text-button" disabled={busy} onClick={()=>void action(()=>markNotificationRead(id,n.id),"Marked as read")}>Mark as read</button>}</article>)}
+ {message&&<p className="auth-message" role="status">{message}</p>}<p className="auth-footnote">Latest 30 notifications. Device registration expires after seven days; enable again to renew.</p></section>;
+}
+
 export default function AccountTools({user}){
  const [screen,setScreen]=useState("");
- const options=[["orders","My orders",Package],["addresses","Delivery addresses",MapPin],["profile","Edit profile",Pencil]];
- return <>{screen?<><button className="text-button" onClick={()=>setScreen("")}><ArrowLeft size={18}/> Back to account tools</button>{screen==="orders"?<Orders id={user.id}/>:screen==="addresses"?<Addresses id={user.id}/>:<Profile user={user}/>}</>:<>{options.map(([id,label,Icon])=><button className="account-row" key={id} onClick={()=>setScreen(id)}><Icon size={20}/>{label}<ChevronRight size={18}/></button>)}<a className="account-row external-account" href="https://kivoragh.shop/referrals" target="_blank" rel="noopener noreferrer"><Gift size={20}/> Invite & earn <small>Website ↗</small></a><a className="account-row external-account" href="https://kivoragh.shop/settings" target="_blank" rel="noopener noreferrer"><Pencil size={20}/> Account settings <small>Website ↗</small></a></>}<a className="account-row external-account" href="https://kivoragh.shop/help" target="_blank" rel="noopener noreferrer"><HelpCircle size={20}/> Help & support <small>Website ↗</small></a></>;
+ const options=[["orders","My orders",Package],["addresses","Delivery addresses",MapPin],["profile","Edit profile",Pencil],["notifications","Notifications",Bell]];
+ return <>{screen?<><button className="text-button" onClick={()=>setScreen("")}><ArrowLeft size={18}/> Back to account tools</button>{screen==="orders"?<Orders id={user.id}/>:screen==="addresses"?<Addresses id={user.id}/>:screen==="notifications"?<Notifications id={user.id}/>:<Profile user={user}/>}</>:<>{options.map(([id,label,Icon])=><button className="account-row" key={id} onClick={()=>setScreen(id)}><Icon size={20}/>{label}<ChevronRight size={18}/></button>)}<a className="account-row external-account" href="https://kivoragh.shop/referrals" target="_blank" rel="noopener noreferrer"><Gift size={20}/> Invite & earn <small>Website ↗</small></a><a className="account-row external-account" href="https://kivoragh.shop/settings" target="_blank" rel="noopener noreferrer"><Pencil size={20}/> Account settings <small>Website ↗</small></a></>}<a className="account-row external-account" href="https://kivoragh.shop/help" target="_blank" rel="noopener noreferrer"><HelpCircle size={20}/> Help & support <small>Website ↗</small></a></>;
 }
