@@ -1,28 +1,47 @@
 import React,{useEffect,useRef,useState} from "react";
 import {secureSessionAvailable} from "./secure-session";
 import {UserRound,Eye,EyeOff,MailCheck,LogOut,Wallet,ShieldCheck,RefreshCw} from "lucide-react";
-import {loginCustomer,registerEmail,resetEmail,logout,accountDetails,requestPhoneCode,verifyPhoneCode} from "./auth";
+import {loginCustomer,registerEmail,requestRegistrationCode,registerPhone,resetEmail,requestRecoveryCode,resetPhonePassword,logout,accountDetails,requestPhoneCode,verifyPhoneCode} from "./auth";
 
 function Loader({label="Loading"}){return <span className="spinner small" role="status" aria-label={label}/>}
 
 function AuthForm(){
  const [mode,setMode]=useState("login"),[email,setEmail]=useState(""),[name,setName]=useState(""),[phone,setPhone]=useState(""),[password,setPassword]=useState(""),[referral,setReferral]=useState(""),[agree,setAgree]=useState(false),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [signupChallenge,setSignupChallenge]=useState(null),[signupCode,setSignupCode]=useState("");
+ const [recoveryChallenge,setRecoveryChallenge]=useState(null),[recoveryCode,setRecoveryCode]=useState(""),[confirmPassword,setConfirmPassword]=useState("");
  const running=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
- function changeMode(next){setMode(next);setPassword("");setShow(false);setError("");setMessage("")}
+ function changeMode(next){setMode(next);setPassword("");setShow(false);setError("");setMessage("");setSignupChallenge(null);setSignupCode("");setRecoveryChallenge(null);setRecoveryCode("");setConfirmPassword("")}
  async function submit(e){
   e.preventDefault();if(running.current)return;running.current=true;setBusy(true);setError("");setMessage("");
   try{
    if(mode==="login"){await loginCustomer(email,password);}
    else if(mode==="register"){
-    const result=await registerEmail({name,email,phone,password,referral,agree});
+    const details={name,email,phone,password,referral,agree};
+    let result;
+    if(!email.trim()){
+     if(!signupChallenge){
+      const challenge=await requestRegistrationCode(details);
+      if(alive.current){setSignupChallenge(challenge);setSignupCode("");setMessage("If registration is available for this number, an SMS code will be sent. It expires in five minutes.");}
+      return;
+     }
+     result=await registerPhone(details,signupChallenge,signupCode);
+    }else result=await registerEmail(details);
     if(alive.current&&!result.signedIn){setMode("confirm");setMessage("If confirmation is required, check your inbox and spam folder. Activate the account on Kivora's website, then return here to sign in.")}
    }else if(mode==="reset"){
-    await resetEmail(email);
-    if(alive.current)setMessage("If an account exists for this email, follow the recovery instructions sent to your inbox. Return here after changing your password.");
+    if(email.includes("@")){
+     await resetEmail(email);
+     if(alive.current)setMessage("If an account exists for this email, follow the recovery instructions sent to your inbox. Return here after changing your password.");
+    }else if(!recoveryChallenge){
+     const challenge=await requestRecoveryCode(email);
+     if(alive.current){setRecoveryChallenge(challenge);setRecoveryCode("");setMessage("If this phone number has a verified account, an SMS code will be sent. It expires in five minutes.");}
+    }else{
+     await resetPhonePassword(email,recoveryChallenge,recoveryCode,password,confirmPassword);
+     if(alive.current){changeMode("login");setMessage("Password updated. Sign in with your new password.");}
+    }
    }
   }catch(e){if(alive.current)setError(e?.message||"Something went wrong. Try again.")}
-  finally{running.current=false;if(alive.current){setBusy(false);setPassword("");setShow(false)}}
+  finally{running.current=false;if(alive.current){setBusy(false);if(mode!=="register")setPassword("");setShow(false)}}
  }
  return (
   <section className="auth-card">
@@ -37,22 +56,29 @@ function AuthForm(){
    ):(
     <>
      <h1>{mode==="register"?"Create your account":mode==="reset"?"Reset your password":"Welcome to Kivora"}</h1>
-     <p className="auth-intro">{mode==="register"?"Join the same Kivora marketplace.":mode==="reset"?"Recover your email-based account.":"Sign in with your existing phone number or email and password."}</p>
+     <p className="auth-intro">{mode==="register"?"Join the same Kivora marketplace.":mode==="reset"?"Recover your account using a verified phone number or email.":"Sign in with your existing phone number or email and password."}</p>
      <form className="auth-form" onSubmit={submit}>
       {mode==="register"&&(
        <>
         <label>Full name<input required autoComplete="name" maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="Your full name"/></label>
-        <label>Ghana phone number<input required type="tel" autoComplete="tel" maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="024 123 4567"/></label>
+        <label>Ghana phone number<input required type="tel" autoComplete="tel" maxLength={20} value={phone} disabled={busy} onChange={e=>{setPhone(e.target.value);setSignupChallenge(null);setSignupCode("");setMessage("")}} placeholder="024 123 4567"/></label>
        </>
       )}
-      <label>{mode==="login"?"Phone number or email":"Email address"}<input required type={mode==="login"?"text":"email"} autoComplete={mode==="login"?"username":"email"} maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder={mode==="login"?"024 123 4567 or email":"you@example.com"}/></label>
-      {mode!=="reset"&&(
-       <label>Password
+      <label>{mode==="login"?"Phone number or email":mode==="register"?"Email address (optional)":"Phone number or email"}<input required={mode!=="register"} disabled={busy} type={mode==="register"?"email":"text"} autoComplete={mode==="register"?"email":"username"} maxLength={255} value={email} onChange={e=>{setEmail(e.target.value);setSignupChallenge(null);setSignupCode("");setRecoveryChallenge(null);setRecoveryCode("");setPassword("");setConfirmPassword("");setMessage("");setError("")}} placeholder={mode==="register"?"you@example.com":"024 123 4567 or email"}/></label>
+      {(mode!=="reset"||recoveryChallenge)&&(
+       <label>{mode==="reset"?"New password":"Password"}
         <span className="password-field">
-         <input required type={show?"text":"password"} autoComplete={mode==="register"?"new-password":"current-password"} minLength={mode==="register"?8:1} maxLength={72} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="register"?"At least 8 characters":"Enter password"}/>
+         <input required type={show?"text":"password"} autoComplete={mode==="login"?"current-password":"new-password"} minLength={mode==="login"?1:8} maxLength={72} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="login"?"Enter password":"At least 8 characters"} disabled={busy}/>
          <button type="button" aria-label={show?"Hide password":"Show password"} onClick={()=>setShow(v=>!v)}>{show?<EyeOff size={20}/>:<Eye size={20}/>}</button>
         </span>
        </label>
+      )}
+      {mode==="reset"&&recoveryChallenge&&(
+       <>
+        <label>Confirm new password<input required type="password" autoComplete="new-password" minLength={8} maxLength={72} disabled={busy} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label>
+        <label>SMS verification code<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" disabled={busy} value={recoveryCode} onChange={e=>setRecoveryCode(e.target.value.replace(/\D/g,""))}/></label>
+        <button type="button" className="text-button" disabled={busy} onClick={()=>{setRecoveryChallenge(null);setRecoveryCode("");setPassword("");setConfirmPassword("");setMessage("");setError("")}}>Request a new code</button>
+       </>
       )}
       {mode==="register"&&(
        <>
@@ -60,13 +86,19 @@ function AuthForm(){
         <label className="auth-terms"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span>I accept Kivora's <a href="https://kivoragh.shop/terms" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="https://kivoragh.shop/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span></label>
        </>
       )}
+      {mode==="register"&&!email.trim()&&signupChallenge&&(
+       <>
+        <label>SMS verification code<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" disabled={busy} value={signupCode} onChange={e=>setSignupCode(e.target.value.replace(/\D/g,""))} placeholder="Six-digit code"/></label>
+        <button type="button" className="text-button" disabled={busy} onClick={()=>{setSignupChallenge(null);setSignupCode("");setMessage("");setError("")}}>Request a new code</button>
+       </>
+      )}
       {mode==="login"&&<button type="button" className="text-button forgot" disabled={busy} onClick={()=>changeMode("reset")}>Forgot password?</button>}
       {error&&<p className="auth-error" role="alert">{error}</p>}
       {message&&<p className="auth-message" role="status">{message}</p>}
-      <button className="primary auth-submit" type="submit" disabled={busy||(mode==="register"&&!agree)}>{busy&&<Loader label="Submitting"/>}{busy?"Please wait…":mode==="register"?"Create account":mode==="reset"?"Send recovery email":"Sign in"}</button>
+      <button className="primary auth-submit" type="submit" disabled={busy||(mode==="register"&&!agree)}>{busy&&<Loader label="Submitting"/>}{busy?"Please wait…":mode==="register"?(!email.trim()&&!signupChallenge?"Send SMS code":"Create account"):mode==="reset"?(email.includes("@")?"Send recovery email":recoveryChallenge?"Reset password":"Send SMS code"):"Sign in"}</button>
      </form>
      <button type="button" className="text-button auth-switch" disabled={busy} onClick={()=>changeMode(mode==="login"?"register":"login")}>{mode==="login"?"New to Kivora? Create an account":"Back to sign in"}</button>
-     <p className="auth-footnote">Phone-only registration and Google/Apple sign-in are available on the <a href="https://kivoragh.shop/login" target="_blank" rel="noopener noreferrer">Kivora website</a>. For phone password recovery, use <a href="https://kivoragh.shop/forgot-password" target="_blank" rel="noopener noreferrer">website recovery</a>.</p>
+     <p className="auth-footnote">Google/Apple sign-in is available on the <a href="https://kivoragh.shop/login" target="_blank" rel="noopener noreferrer">Kivora website</a>.</p>
     </>
    )}
   </section>

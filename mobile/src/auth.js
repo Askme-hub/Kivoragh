@@ -97,3 +97,46 @@ export async function verifyPhoneCode({phone,challenge,code}){
  const result=await mobileAuth({action:"verify",phone,challenge,code},true);
  if(result.ok!==true)throw Error("Could not verify your phone.");
 }
+
+function registrationDetails({name,phone,password,referral,agree}){
+ const cleanName=name.trim(),cleanPhone=normalizePhone(phone);
+ if(cleanName.length<2||cleanName.length>80)throw Error("Enter your full name.");
+ if(!cleanPhone)throw Error("Enter a valid Ghana phone number.");
+ if(password.length<8||new TextEncoder().encode(password).length>72)throw Error("Use a password of at least 8 characters and at most 72 bytes.");
+ if(!agree)throw Error("Accept Kivora's terms and privacy policy.");
+ return {name:cleanName,phone:cleanPhone,password,referral_code:(referral||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,16),agree:true};
+}
+export async function requestRegistrationCode(details){
+ requireClient();
+ const {phone}=registrationDetails(details);
+ const {challenge}=await mobileAuth({action:"signup_send",phone});
+ if(typeof challenge!=="string"||!/^[0-9a-f-]{36}$/i.test(challenge))throw Error("Invalid registration response.");
+ return {phone,challenge};
+}
+export async function registerPhone(details,challenge,code){
+ const client=requireClient(),input=registrationDetails(details);
+ if(!challenge||input.phone!==challenge.phone)throw Error("Request a new SMS code for this number.");
+ if(!/^\d{6}$/.test(code))throw Error("Enter the six-digit code.");
+ const result=await mobileAuth({action:"signup_finish",...input,challenge:challenge.challenge,code});
+ if(typeof result.access_token!=="string"||typeof result.refresh_token!=="string")throw Error("Invalid session response. Try signing in.");
+ const {error}=await client.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});
+ if(error)throw Error("Account may have been created. Try signing in.");
+ return {signedIn:true};
+}
+
+export async function requestRecoveryCode(raw){
+ const phone=normalizePhone(raw);
+ if(!phone)throw Error("Enter a valid Ghana phone number.");
+ const {challenge}=await mobileAuth({action:"recovery_send",phone});
+ if(typeof challenge!=="string"||!/^[0-9a-f-]{36}$/i.test(challenge))throw Error("Invalid recovery response.");
+ return {phone,challenge};
+}
+export async function resetPhonePassword(raw,challenge,code,password,confirm){
+ const phone=normalizePhone(raw);
+ if(!challenge||phone!==challenge.phone)throw Error("Request a new SMS code for this number.");
+ if(!/^\d{6}$/.test(code))throw Error("Enter the six-digit code.");
+ if(password.length<8||new TextEncoder().encode(password).length>72)throw Error("Use at least 8 characters and at most 72 bytes.");
+ if(password!==confirm)throw Error("Passwords do not match.");
+ const result=await mobileAuth({action:"recovery_finish",phone,challenge:challenge.challenge,code,password});
+ if(result.ok!==true)throw Error("Could not confirm the password reset. Try signing in or request a new code.");
+}
