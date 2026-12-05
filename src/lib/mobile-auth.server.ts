@@ -5,6 +5,8 @@ import {sendSMS} from "@/lib/sms.server";
 
 const phoneSchema=z.string().regex(/^233[235][0-9]{8}$/);
 const inputSchema=z.discriminatedUnion("action",[
+ z.object({action:z.literal("signup_send"),phone:phoneSchema}),
+ z.object({action:z.literal("signup_finish"),phone:phoneSchema,challenge:z.string().uuid(),code:z.string().regex(/^\d{6}$/),name:z.string().trim().min(2).max(80),password:z.string().min(8).max(72),referral_code:z.string().max(16).optional(),agree:z.literal(true)}),
  z.object({action:z.literal("login"),phone:phoneSchema,password:z.string().min(1).max(72)}),
  z.object({action:z.literal("send"),phone:phoneSchema}),
  z.object({action:z.literal("verify"),phone:phoneSchema,challenge:z.string().uuid(),code:z.string().regex(/^\d{6}$/)})
@@ -60,6 +62,19 @@ export async function handleMobileAuth(request:Request){
  if(!parsed.success)return reply(request,400,{error:"Invalid request"});
  const input=parsed.data;
  const limited=()=>reply(request,429,{error:"Too many requests. Try again later."});
+ if(input.action==="signup_send"||input.action==="signup_finish"){
+  try{
+   const {requestSignupCode,finishPhoneSignup}=await import("./phone-signup.server");
+   const result=input.action==="signup_send"?await requestSignupCode(input.phone):await finishPhoneSignup(input);
+   return reply(request,200,result);
+  }catch(e){
+   const message=e instanceof Error?e.message:"";
+   if(message==="Too many requests. Try again later.")return limited();
+   if(message==="Registration temporarily unavailable."||message==="Could not send SMS. Try again later.")return reply(request,503,{error:message});
+   const safe=["Enter a valid Ghana phone number.","Invalid registration details.","Invalid or expired code. Request a new code, or sign in if you already have an account.","Could not create account. Sign in if you already have one, or contact support.","Could not complete registration. Contact support before retrying.","Account created. Please sign in."];
+   return safe.includes(message)?reply(request,400,{error:message}):reply(request,503,{error:"Registration temporarily unavailable."});
+  }
+ }
  try{
   // Global limits also protect deployments without a trusted client IP header.
   const scope=input.action==="send"?"sms":input.action;
