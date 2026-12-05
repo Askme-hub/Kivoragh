@@ -5,6 +5,8 @@ import {sendSMS} from "@/lib/sms.server";
 
 const phoneSchema=z.string().regex(/^233[235][0-9]{8}$/);
 const inputSchema=z.discriminatedUnion("action",[
+ z.object({action:z.literal("recovery_send"),phone:phoneSchema}),
+ z.object({action:z.literal("recovery_finish"),phone:phoneSchema,challenge:z.string().uuid(),code:z.string().regex(/^\d{6}$/),password:z.string().min(8).max(72)}),
  z.object({action:z.literal("signup_send"),phone:phoneSchema}),
  z.object({action:z.literal("signup_finish"),phone:phoneSchema,challenge:z.string().uuid(),code:z.string().regex(/^\d{6}$/),name:z.string().trim().min(2).max(80),password:z.string().min(8).max(72),referral_code:z.string().max(16).optional(),agree:z.literal(true)}),
  z.object({action:z.literal("login"),phone:phoneSchema,password:z.string().min(1).max(72)}),
@@ -62,6 +64,18 @@ export async function handleMobileAuth(request:Request){
  if(!parsed.success)return reply(request,400,{error:"Invalid request"});
  const input=parsed.data;
  const limited=()=>reply(request,429,{error:"Too many requests. Try again later."});
+ if(input.action==="recovery_send"||input.action==="recovery_finish"){
+  try{
+   const {requestRecoveryCode,finishRecovery}=await import("./mobile-recovery.server");
+   const result=input.action==="recovery_send"?await requestRecoveryCode(input.phone):await finishRecovery(input);
+   return reply(request,200,result);
+  }catch(e){
+   const message=e instanceof Error?e.message:"";
+   if(message==="Too many requests. Try again later.")return limited();
+   const safe=["Enter a valid Ghana phone number.","Invalid or expired code. Request a new code.","Use at least 8 characters and at most 72 bytes.","Could not reset password. Request a new code and choose a strong password."];
+   return safe.includes(message)?reply(request,400,{error:message}):reply(request,503,{error:"Recovery temporarily unavailable. Try again later."});
+  }
+ }
  if(input.action==="signup_send"||input.action==="signup_finish"){
   try{
    const {requestSignupCode,finishPhoneSignup}=await import("./phone-signup.server");
