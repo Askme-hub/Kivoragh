@@ -69,14 +69,29 @@ export async function handleMobileAuth(request:Request){
    if(!await rate("login:"+phoneKey,600,8))return limited();
    const ip=request.headers.get("cf-connecting-ip");
    if(ip&&!await rate("ip:"+await digest(ip.slice(0,80)),600,30))return limited();
-   const {data:rows,error}=await supabaseAdmin.from("profiles").select("email").eq("phone",input.phone).not("phone_verified_at","is",null).limit(3);
+   const {data:rows,error}=await supabaseAdmin.from("profiles").select("id").eq("phone",input.phone).not("phone_verified_at","is",null).limit(2);
    if(error)throw Error("Unavailable");
-   const candidates=[...new Set(["p"+input.phone+"@phone.kivora.shop",...(rows??[]).flatMap(r=>r.email?[r.email]:[])])];
-   // Fresh non-admin client per sign-in; never put a user session on the shared service-role client.
-   for(const email of candidates){
-    const {data,error}=await publicClient().auth.signInWithPassword({email,password:input.password});
+   const owner=rows?.length===1?rows[0].id:null;
+   if((rows?.length??0)>1)return reply(request,401,{error:"Incorrect phone number or password."});
+   let email="p"+input.phone+"@phone.kivora.shop";
+   if(owner){
+    const {data:identity,error:identityError}=await supabaseAdmin.auth.admin.getUserById(owner);
+    if(identityError)throw Error("Unavailable");
+    email=identity.user?.email??"";
+   }
+   if(email){
+    const client=publicClient();
+    const {data,error}=await client.auth.signInWithPassword({email,password:input.password});
     if(error?.status===429)return limited();
-    if(data.session)return reply(request,200,{access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+    if(data.session){
+     const id=data.session.user.id;
+     const {data:profile,error:profileError}=await supabaseAdmin.from("profiles").select("phone").eq("id",id).maybeSingle();
+     const {data:current,error:currentError}=await supabaseAdmin.from("profiles").select("id").eq("phone",input.phone).not("phone_verified_at","is",null).limit(2);
+     if(profileError||currentError)throw Error("Unavailable");
+     if(profile?.phone===input.phone && (owner? id===owner && current?.length===1 && current[0].id===id : current?.length===0 || current?.length===1 && current[0].id===id))
+      return reply(request,200,{access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+     await client.auth.signOut({scope:"local"});
+    }
    }
    return reply(request,401,{error:"Incorrect phone number or password. Use email if your linked number is not verified."});
   }
