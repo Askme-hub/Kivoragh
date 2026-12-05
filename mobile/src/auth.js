@@ -123,3 +123,20 @@ export async function registerPhone(details,challenge,code){
  if(error)throw Error("Account may have been created. Try signing in.");
  return {signedIn:true};
 }
+
+export async function requestRecoveryCode(raw){
+ const phone=normalizePhone(raw);
+ if(!phone)throw Error("Enter a valid Ghana phone number.");
+ const {challenge}=await mobileAuth({action:"recovery_send",phone});
+ if(typeof challenge!=="string"||!/^[0-9a-f-]{36}$/i.test(challenge))throw Error("Invalid recovery response.");
+ return {phone,challenge};
+}
+export async function resetPhonePassword(raw,challenge,code,password,confirm){
+ const phone=normalizePhone(raw);
+ if(!challenge||phone!==challenge.phone)throw Error("Request a new SMS code for this number.");
+ if(!/^\d{6}$/.test(code))throw Error("Enter the six-digit code.");
+ if(password.length<8||new TextEncoder().encode(password).length>72)throw Error("Use at least 8 characters and at most 72 bytes.");
+ if(password!==confirm)throw Error("Passwords do not match.");
+ const result=await mobileAuth({action:"recovery_finish",phone,challenge:challenge.challenge,code,password});
+ if(result.ok!==true)throw Error("Could not confirm the password reset. Try signing in or request a new code.");
+}
