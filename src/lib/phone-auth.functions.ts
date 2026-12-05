@@ -54,29 +54,26 @@ export const phoneLogin = createServerFn({ method: "POST" })
     throw new Error("Wrong phone number or password");
   });
 
+export const sendPhoneSignupCode = createServerFn({ method: "POST" })
+  .inputValidator((i) => z.object({ phone: z.string().trim().min(7).max(20) }).parse(i))
+  .handler(async ({ data }) => {
+    const { normalizeGhanaPhone } = await import("./sms.server");
+    const { requestSignupCode } = await import("./phone-signup.server");
+    return requestSignupCode(normalizeGhanaPhone(data.phone));
+  });
+
 export const phoneSignup = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({
     name: z.string().trim().min(2).max(80),
     phone: z.string().trim().min(7).max(20),
     password: z.string().min(8).max(72),
     referral_code: z.string().trim().max(16).optional(),
+    challenge: z.string().uuid(),
+    code: z.string().regex(/^\d{6}$/),
+    agree: z.literal(true),
   }).parse(i))
   .handler(async ({ data }) => {
     const { normalizeGhanaPhone } = await import("./sms.server");
-    const phone = normalizeGhanaPhone(data.phone);
-    if (!/^233[235]\d{8}$/.test(phone)) throw new Error("Enter a valid Ghana phone number");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: taken, error: lookupError } = await supabaseAdmin.from("profiles").select("id").eq("phone", phone).limit(1);
-    if (lookupError) throw new Error("Registration temporarily unavailable");
-    if (taken?.length) throw new Error("This phone number already has an account. Please log in.");
-    const email = phoneEmail(phone);
-    const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
-      email, password: data.password, email_confirm: true,
-      user_metadata: { display_name: data.name, phone, terms_accepted_at: new Date().toISOString(), referral_code: (data.referral_code || "").trim().toUpperCase() },
-    });
-    if (error || !created.user) throw new Error(error?.message?.includes("registered") ? "This phone number already has an account." : "Could not create account");
-    await supabaseAdmin.from("profiles").update({ phone, email: null, terms_accepted_at: new Date().toISOString() }).eq("id", created.user.id);
-    const t = await tokensFor(email, data.password);
-    if (!t) throw new Error("Account created. Please log in.");
-    return t;
+    const { finishPhoneSignup } = await import("./phone-signup.server");
+    return finishPhoneSignup({ ...data, phone: normalizeGhanaPhone(data.phone) });
   });
