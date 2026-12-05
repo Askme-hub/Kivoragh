@@ -8,9 +8,10 @@ async function sha256(s: string) {
 
 /** Finds the account that owns a phone number (phone-only or email account with this phone). */
 async function findUserByPhone(admin: any, phone: string): Promise<string | null> {
-  const { data } = await admin.from("profiles").select("id")
-    .eq("phone", phone).order("phone_verified_at", { ascending: false, nullsFirst: false }).limit(1);
-  return data?.[0]?.id ?? null;
+  const { data, error } = await admin.from("profiles").select("id")
+    .eq("phone", phone).not("phone_verified_at", "is", null).limit(2);
+  if (error) throw new Error("Recovery temporarily unavailable");
+  return data?.length === 1 ? data[0].id : null;
 }
 
 export const sendPhoneResetCode = createServerFn({ method: "POST" })
@@ -18,7 +19,7 @@ export const sendPhoneResetCode = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { normalizeGhanaPhone, sendSMS } = await import("./sms.server");
     const phone = normalizeGhanaPhone(data.phone);
-    if (!phone) throw new Error("Enter a valid Ghana phone number");
+    if (!/^233[235]\d{8}$/.test(phone)) throw new Error("Enter a valid Ghana phone number");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = await findUserByPhone(supabaseAdmin, phone);
     // Don't reveal whether the number has an account.
@@ -52,20 +53,29 @@ export const resetPasswordWithPhone = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { normalizeGhanaPhone } = await import("./sms.server");
     const phone = normalizeGhanaPhone(data.phone);
-    if (!phone) throw new Error("Enter a valid Ghana phone number");
+    if (!/^233[235]\d{8}$/.test(phone)) throw new Error("Enter a valid Ghana phone number");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin.from("phone_verifications").select("*")
-      .eq("phone", `reset:${phone}`).is("verified_at", null)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!row) throw new Error("Request a new code");
+    const userId = await findUserByPhone(supabaseAdmin, phone);
+    if (!userId) throw new Error("Request a new code");
+    const { data: row, error: readError } = await supabaseAdmin.from("phone_verifications").select("*")
+      .eq("user_id", userId).eq("phone", `reset:${phone}`)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+    if (readError || !row || row.verified_at) throw new Error("Request a new code");
     if (new Date(row.expires_at).getTime() < Date.now()) throw new Error("Code expired. Request a new one.");
     if (row.attempts >= 5) throw new Error("Too many attempts. Request a new code.");
     if ((await sha256(`reset:${phone}:${data.code}`)) !== row.code_hash) {
-      await supabaseAdmin.from("phone_verifications").update({ attempts: row.attempts + 1 }).eq("id", row.id);
+      await supabaseAdmin.from("phone_verifications").update({ attempts: row.attempts + 1 })
+        .eq("id", row.id).eq("attempts", row.attempts).is("verified_at", null);
       throw new Error("Incorrect code");
     }
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(row.user_id, { password: data.password });
+    // Consume before the external Auth mutation, so concurrent requests cannot reuse this OTP.
+    const now = new Date().toISOString();
+    const { data: consumed, error: consumeError } = await supabaseAdmin.from("phone_verifications")
+      .update({ verified_at: now }).eq("id", row.id).eq("attempts", row.attempts)
+      .is("verified_at", null).gt("expires_at", now).select("id").maybeSingle();
+    if (consumeError || !consumed) throw new Error("Request a new code");
+    if (await findUserByPhone(supabaseAdmin, phone) !== userId) throw new Error("Request a new code");
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password: data.password });
     if (error) throw new Error(error.message.includes("weak") || error.message.includes("pwned") ? "Choose a stronger password" : "Could not reset password");
-    await supabaseAdmin.from("phone_verifications").update({ verified_at: new Date().toISOString() }).eq("id", row.id);
     return { ok: true };
   });
