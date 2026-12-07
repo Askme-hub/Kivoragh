@@ -17,3 +17,22 @@ export function portalHomeRedirect(request: Request): Response | null {
   if (!["GET", "HEAD"].includes(request.method) || url.pathname !== "/" || url.search || !portalForHost(url.hostname)) return null;
   return new Response(null, { status: 302, headers: { Location: "/portal", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
 }
+
+// UX boundary only: authorization continues to be enforced by the existing route guards and RLS.
+const within=(path:string,base:string)=>path===base||path.startsWith(base+"/");
+export function portalAllowsPage(portal:Portal,pathname:string):boolean{
+ const path=pathname.replace(/\/$/,"")||"/";
+ if(["/","/portal","/login","/forgot-password","/reset-password","/terms","/privacy","/~oauth/callback","/payment/callback","/subscription/callback","/payment/success","/payment/failed"].includes(path))return true;
+ if(portal.kind==="seller")return within(path,"/seller")||path==="/pos-scanner";
+ if(portal.kind==="admin")return within(path,"/admin");
+ if(portal.kind==="pos")return ["/staff-invite","/staff-pos","/pos-scanner"].includes(path)||within(path,"/seller/pos");
+ return within(path,"/pickup");
+}
+export function portalPageRedirect(request:Request):Response|null{
+ const url=new URL(request.url),portal=portalForHost(url.hostname);
+ if(!portal||!["GET","HEAD"].includes(request.method)||!(request.headers.get("accept")||"").includes("text/html"))return null;
+ // Provider endpoints and infrastructure are not UI pages.
+ if(["/api","/lovable","/_serverFn","/~oauth"].some(base=>within(url.pathname,base)))return null;
+ if(portalAllowsPage(portal,url.pathname))return null;
+ return new Response(null,{status:302,headers:{Location:"/portal","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}});
+}
