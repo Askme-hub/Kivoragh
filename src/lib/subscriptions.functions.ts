@@ -2,11 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMatchingMoolrePayment } from "./moolre-verification";
-import { isAllowedAppOrigin } from "./allowed-origins";
+import { isAllowedSubscriptionOrigin } from "./allowed-origins";
 
 export const initiateSubscriptionCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ plan: z.enum(["starter", "premium"]), callbackOrigin: z.string().url().refine(isAllowedAppOrigin, "Invalid return address") }).parse(input))
+  .inputValidator((input) => z.object({ plan: z.enum(["starter", "premium"]), callbackOrigin: z.string().url().refine(isAllowedSubscriptionOrigin, "Invalid return address") }).parse(input))
   .handler(async ({ data, context }) => {
     const secret = process.env.PAYSTACK_SECRET_KEY;
     if (!secret) throw new Error("Payments not configured");

@@ -1,6 +1,7 @@
 import "./lib/error-capture";
 import { appManifestResponse } from "./lib/portal-pwa";
-import { portalHomeRedirect } from "./lib/portal-domains";
+import { portalIconResponse } from "./lib/portal-icon-response";
+import { portalHomeRedirect, portalPageRedirect } from "./lib/portal-domains";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -71,9 +72,11 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const icon = portalIconResponse(request);
+      if (icon) return icon;
       const manifest = appManifestResponse(request);
       if (manifest) return manifest;
-      const portalRedirect = portalHomeRedirect(request);
+      const portalRedirect = portalHomeRedirect(request) ?? portalPageRedirect(request);
       if (portalRedirect) return portalRedirect;
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

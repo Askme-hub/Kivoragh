@@ -1,3 +1,4 @@
+import { usePortal } from "@/components/PortalLanding";
 import { createFileRoute, useRouter, Link } from "@tanstack/react-router";
 import { ArrowLeft, Eye, EyeOff, MailCheck } from "lucide-react";
 import { useState } from "react";
@@ -34,6 +35,7 @@ const field = "w-full border-2 border-border bg-background text-foreground focus
 
 function Login() {
   const router = useRouter();
+  const portal=usePortal();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -117,15 +119,15 @@ function Login() {
 
   return (
     <div className="min-h-screen px-6 pt-4 pb-10 flex flex-col max-w-md mx-auto">
-      <button onClick={() => router.history.back()} aria-label="Back" className="w-8 h-8 flex items-center text-foreground">
+      {!portal && <button onClick={() => router.history.back()} aria-label="Back" className="w-8 h-8 flex items-center text-foreground">
         <ArrowLeft size={22} />
-      </button>
+      </button>}
 
       <div className="mt-4 flex flex-col items-center">
-        <img src={kivoraLogo} alt="Kivora" className="h-20 object-contain" />
-        <h1 className="mt-2 text-2xl font-bold text-foreground">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
+        <img src={portal?`/portal-brand/${portal.kind}-192-v2.png`:kivoraLogo} alt={portal?.name??"Kivora"} className="h-20 object-contain" />
+        <h1 className="mt-2 text-2xl font-bold text-foreground">{mode === "login" ? (portal?`Sign in to ${portal.name}`:"Welcome back") : "Create your account"}</h1>
         <p className="mt-1 text-muted-foreground text-center text-sm">
-          {mode === "login" ? "Log in to continue shopping." : "Shop and sell across Ghana."}
+          {mode === "login" ? (portal?"Access your business workspace.":"Log in to continue shopping.") : (portal?"Create your Kivora account.":"Shop and sell across Ghana.")}
         </p>
       </div>
 
@@ -206,7 +208,7 @@ function Login() {
       <p className="mt-auto pt-8 text-center text-sm text-foreground/80">
         Need help? Call <span className="font-semibold">0257 573 471</span>
       </p>
-      <Link to="/" className="mt-3 text-center text-xs text-muted-foreground">Continue browsing</Link>
+      {portal?<Link to="/portal" className="mt-3 text-center text-xs text-muted-foreground">Portal home</Link>:<Link to="/" className="mt-3 text-center text-xs text-muted-foreground">Continue browsing</Link>}
     </div>
   );
 }
