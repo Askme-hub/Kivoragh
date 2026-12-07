@@ -72,6 +72,7 @@ import { Route as SellerPosRouteImport } from './routes/seller.pos'
 import { Route as SellerProfileRouteImport } from './routes/seller.profile'
 import { Route as SellerReviewsRouteImport } from './routes/seller.reviews'
 import { Route as SellerStaffRouteImport } from './routes/seller.staff'
+import { Route as SellerPickupStationsRouteImport } from './routes/seller.pickup-stations'
 import { Route as SellerSubscriptionRouteImport } from './routes/seller.subscription'
 import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
@@ -404,6 +405,11 @@ const SellerStaffRoute = SellerStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => SellerRoute,
 } as any)
+const SellerPickupStationsRoute = SellerPickupStationsRouteImport.update({
+  id: '/pickup-stations',
+  path: '/pickup-stations',
+  getParentRoute: () => SellerRoute,
+} as any)
 const SellerSubscriptionRoute = SellerSubscriptionRouteImport.update({
   id: '/subscription',
   path: '/subscription',
@@ -547,6 +553,7 @@ export interface FileRoutesByFullPath {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
+  '/seller/pickup-stations': typeof SellerPickupStationsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -624,6 +631,7 @@ export interface FileRoutesByTo {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
+  '/seller/pickup-stations': typeof SellerPickupStationsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -706,6 +714,7 @@ export interface FileRoutesById {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
+  '/seller/pickup-stations': typeof SellerPickupStationsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -789,6 +798,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
+    | '/seller/pickup-stations'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -866,6 +876,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
+    | '/seller/pickup-stations'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -947,6 +958,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
+    | '/seller/pickup-stations'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -1453,6 +1465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerStaffRouteImport
       parentRoute: typeof SellerRoute
     }
+    '/seller/pickup-stations': {
+      id: '/seller/pickup-stations'
+      path: '/pickup-stations'
+      fullPath: '/seller/pickup-stations'
+      preLoaderRoute: typeof SellerPickupStationsRouteImport
+      parentRoute: typeof SellerRoute
+    }
     '/seller/subscription': {
       id: '/seller/subscription'
       path: '/subscription'
@@ -1651,6 +1670,7 @@ interface SellerRouteChildren {
   SellerProfileRoute: typeof SellerProfileRoute
   SellerReviewsRoute: typeof SellerReviewsRoute
   SellerStaffRoute: typeof SellerStaffRoute
+  SellerPickupStationsRoute: typeof SellerPickupStationsRoute
   SellerSubscriptionRoute: typeof SellerSubscriptionRoute
   SellerWalletRoute: typeof SellerWalletRoute
   SellerIndexRoute: typeof SellerIndexRoute
@@ -1670,6 +1690,7 @@ const SellerRouteChildren: SellerRouteChildren = {
   SellerProfileRoute: SellerProfileRoute,
   SellerReviewsRoute: SellerReviewsRoute,
   SellerStaffRoute: SellerStaffRoute,
+  SellerPickupStationsRoute: SellerPickupStationsRoute,
   SellerSubscriptionRoute: SellerSubscriptionRoute,
   SellerWalletRoute: SellerWalletRoute,
   SellerIndexRoute: SellerIndexRoute,
