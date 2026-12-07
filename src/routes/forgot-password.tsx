@@ -1,3 +1,4 @@
+import { usePortal } from "@/components/PortalLanding";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
@@ -24,6 +25,7 @@ const field = "w-full border-2 border-border bg-background text-foreground focus
 
 function ForgotPassword() {
   const router = useRouter();
+  const portal=usePortal();
   const [id, setId] = useState("");
   const [step, setStep] = useState<"request" | "reset">("request");
   const [code, setCode] = useState("");
@@ -73,7 +75,7 @@ function ForgotPassword() {
 
   return (
     <div className="min-h-screen px-6 pt-4 pb-10 flex flex-col max-w-md mx-auto">
-      <button onClick={() => router.history.back()} aria-label="Back" className="w-8 h-8 flex items-center text-foreground"><ArrowLeft size={22} /></button>
+      <button onClick={() => portal?void router.navigate({to:"/login"}):router.history.back()} aria-label="Back" className="w-8 h-8 flex items-center text-foreground"><ArrowLeft size={22} /></button>
       <h1 className="mt-6 text-2xl font-bold text-foreground">Forgot password?</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {step === "request" ? "Enter your phone number or email. We'll send you a reset code." : `Enter the code sent to ${id.trim()} and choose a new password.`}
