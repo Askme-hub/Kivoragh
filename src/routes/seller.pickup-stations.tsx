@@ -5,6 +5,7 @@ import { MapPin, Phone, Store, RefreshCw, Search, Clock3, Handshake, PackageChec
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { PickupAgreements } from "@/components/pickup/PickupAgreements";
+import { PickupParcelWorkspace } from "@/components/pickup/PickupParcelWorkspace";
 import { PickupInbox } from "@/components/pickup/PickupInbox";
 import { pickupDb, pickupError, feeText } from "@/components/pickup/ApprovedStationTools";
 
@@ -20,7 +21,7 @@ const field="min-h-11 min-w-0 rounded-xl border border-input bg-background px-3 
 function SellerPickupDirectory(){
   const {user}=useAuth();const qc=useQueryClient();
   const [region,setRegion]=useState("");const [input,setInput]=useState("");const [search,setSearch]=useState("");const [page,setPage]=useState(0);
-  const [tab,setTab]=useState<"discover"|"agreements"|"messages">("discover");
+  const [tab,setTab]=useState<"discover"|"agreements"|"messages"|"parcels">("discover");
   const [thread,setThread]=useState<string|null>(null);
   const q=useQuery({queryKey:["pickup-directory",user?.id,region,search,page],enabled:!!user,queryFn:async()=>{
     const r=await pickupDb.rpc("pickup_marketplace_list",{_region:region||null,_query:search||null,_limit:pageSize,_offset:page*pageSize});
@@ -32,8 +33,9 @@ function SellerPickupDirectory(){
   }});
   const refresh=()=>Promise.all([qc.invalidateQueries({queryKey:["pickup-directory",user?.id]}),qc.invalidateQueries({queryKey:["pickup-seller-partnerships",user?.id]})]);
   return <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
-    <section className="rounded-3xl bg-[#4c1d95] p-5 text-white sm:p-7"><p className="flex items-center gap-2 text-xs font-bold tracking-wider text-violet-200"><PackageCheck size={18}/> KIVORA PICKUP NETWORK</p><h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Find pickup partners</h1><p className="mt-2 max-w-xl text-sm text-violet-100">Discover approved collection points, compare advertised handling fees and request a partnership directly.</p></section>
-    <nav aria-label="Pickup marketplace sections" className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1.5">{([{id:"discover",title:"Discover",icon:Search},{id:"agreements",title:"Agreements",icon:Handshake},{id:"messages",title:"Messages",icon:MessageCircle}] as const).map(({id,title,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-bold sm:flex-row sm:gap-2 sm:text-sm ${tab===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted"}`}><Icon size={17}/>{title}</button>)}</nav>
+    <section className="rounded-3xl bg-[#4c1d95] p-5 text-white sm:p-7"><p className="flex items-center gap-2 text-xs font-bold tracking-wider text-violet-200"><PackageCheck size={18}/> KIVORA PICKUP NETWORK</p><h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Pickup partner hub</h1><p className="mt-2 max-w-xl text-sm text-violet-100">Discover stations, manage partnerships, communicate with operators and track assigned parcels.</p></section>
+    <nav aria-label="Pickup marketplace sections" className="grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-4 border border-border bg-card p-1.5">{([{id:"discover",title:"Discover",icon:Search},{id:"agreements",title:"Agreements",icon:Handshake},{id:"messages",title:"Messages",icon:MessageCircle},{id:"parcels",title:"Parcels",icon:PackageCheck}] as const).map(({id,title,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-bold sm:flex-row sm:gap-2 sm:text-sm ${tab===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted"}`}><Icon size={17}/>{title}</button>)}</nav>
+    {tab==="parcels"&&user&&<PickupParcelWorkspace userId={user.id}/>}
     {tab==="agreements"&&user&&<PickupAgreements userId={user.id} side="seller" labels={Object.fromEntries((q.data??[]).map(s=>[s.station_id,s.business_name]))}/>}
     {tab==="messages"&&user&&<PickupInbox key={thread??"inbox"} userId={user.id} side="seller" initialThread={thread}/>}
     {tab==="discover"&&<><form onSubmit={e=>{e.preventDefault();setSearch(input.trim());setPage(0);}} className="flex flex-wrap items-center gap-2"><div className="relative min-w-[180px] flex-1"><Search size={17} className="pointer-events-none absolute left-3 top-3.5 text-muted-foreground"/><input aria-label="Search pickup station name or location" maxLength={120} value={input} onChange={e=>setInput(e.target.value)} placeholder="Town, district or station code" className={field+" w-full pl-9"}/></div><select aria-label="Region" className={field} value={region} onChange={e=>{setRegion(e.target.value);setPage(0);}}><option value="">All regions</option>{regions.map(r=><option key={r}>{r}</option>)}</select><Button type="submit">Search</Button><Button type="button" variant="outline" size="icon" aria-label="Refresh station directory" onClick={()=>void refresh()}><RefreshCw className={q.isFetching?"animate-spin":""} size={16}/></Button></form>
