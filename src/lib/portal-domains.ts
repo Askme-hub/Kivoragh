@@ -23,7 +23,7 @@ const within=(path:string,base:string)=>path===base||path.startsWith(base+"/");
 export function portalAllowsPage(portal:Portal,pathname:string):boolean{
  const path=pathname.replace(/\/$/,"")||"/";
  if(["/","/portal","/login","/forgot-password","/reset-password","/terms","/privacy","/~oauth/callback","/payment/callback","/subscription/callback","/payment/success","/payment/failed"].includes(path))return true;
- if(portal.kind==="seller")return within(path,"/seller")||path==="/pos-scanner";
+ if(portal.kind==="seller")return within(path,"/seller")||["/pos-scanner","/staff-invite","/staff-pos"].includes(path);
  if(portal.kind==="admin")return within(path,"/admin");
  if(portal.kind==="pos")return ["/staff-invite","/staff-pos","/pos-scanner"].includes(path)||within(path,"/seller/pos");
  return within(path,"/pickup");
