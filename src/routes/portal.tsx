@@ -11,6 +11,6 @@ export const Route = createFileRoute("/portal")({
 function PortalPage(){
   const portal=usePortal();
   const {verify}=Route.useSearch();
-  if(portal?.kind==="pickup" && verify!==undefined) return <PublicStationVerification key={verify} token={verify}/>;
+  if(portal?.kind==="pickup" && verify!==undefined) return <PublicStationVerification key={verify} token={verify.startsWith("kps-")?verify.slice(4):verify}/>;
   return portal?<PortalLanding portal={portal}/>:<div className="mx-auto max-w-md p-6 text-center space-y-3"><h1 className="text-xl font-bold">Kivora Business Portals</h1><p className="text-sm text-muted-foreground">Open the assigned business portal address to continue.</p><a className="text-primary font-semibold" href={MARKETPLACE_ORIGIN}>Go to the marketplace</a></div>;
 }
