@@ -1,3 +1,4 @@
+import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { usePortal } from "@/components/PortalLanding";
 import { WhatsAppSupport } from "@/components/WhatsAppSupport";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -109,7 +110,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "Kivora" },
+
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -117,7 +118,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "manifest", href: "/app-manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "apple-touch-startup-image", href: "/splash-1170x2532.png", media: "(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" },
       { rel: "apple-touch-startup-image", href: "/splash-1284x2778.png", media: "(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" },
@@ -134,10 +135,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: React.ReactNode }) {
+  const portal=usePortal();
   return (
     <html lang="en">
       <head>
         <HeadContent />
+        <meta name="apple-mobile-web-app-title" content={portal?.name ?? "Kivora"}/>
+        {portal && <link rel="icon" type="image/svg+xml" href={`/portal-icons/${portal.kind}.svg`}/>}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
@@ -178,6 +182,7 @@ function RootComponent() {
         <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${mobileNav && path !== "/cart" && !(showFooter && mobileFooter) ? "pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
           <Outlet />
         </main>
+        {portal && ["/","/portal","/staff-invite","/login"].includes(path) && <div className="mx-auto w-full max-w-md px-5 pb-6"><PortalInstallButton portal={portal}/></div>}
         {showFooter && <div className={mobileFooter ? "contents" : "hidden md:contents"}><Footer /></div>}
         {mobileNav && <MobileBottomNav />}
         {!workspace && !paymentFlow && <div className="hidden md:contents"><WhatsAppSupport /></div>}

@@ -1,4 +1,5 @@
 import "./lib/error-capture";
+import { appManifestResponse } from "./lib/portal-pwa";
 import { portalHomeRedirect } from "./lib/portal-domains";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -70,6 +71,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const manifest = appManifestResponse(request);
+      if (manifest) return manifest;
       const portalRedirect = portalHomeRedirect(request);
       if (portalRedirect) return portalRedirect;
       const handler = await getServerEntry();

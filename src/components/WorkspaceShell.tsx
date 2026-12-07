@@ -1,3 +1,4 @@
+import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { usePortal } from "@/components/PortalLanding";
 import { MARKETPLACE_ORIGIN } from "@/lib/portal-domains";
 import type { LucideIcon } from "lucide-react";
@@ -133,6 +134,7 @@ export function WorkspaceShell({
       </nav>
 
       <div className="border-t border-sidebar-border/60 px-3 py-3">
+        {portal && <div className="mb-2"><PortalInstallButton portal={portal}/></div>}
         {portal?<a href={MARKETPLACE_ORIGIN} className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 hover:opacity-100"><ArrowLeft className="h-3.5 w-3.5"/>Back to marketplace</a>:<Link
           to="/"
           onClick={() => setOpen(false)}
