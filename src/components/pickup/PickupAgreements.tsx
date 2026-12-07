@@ -29,19 +29,21 @@ export function PickupAgreements({userId,side,stationId,stationName,labels={}}:{
     const r=await request.order("updated_at",{ascending:false}).order("id").range(page*size,(page+1)*size-1);
     if(r.error)throw r.error;return {rows:(r.data??[]) as Partnership[],count:r.count??0};
   },refetchInterval:20000});
-  const names=useQuery({queryKey:["pickup-agreement-chat-names",userId,side,stationId],enabled:side==="seller"||!!stationId,queryFn:async()=>{
-    let request=pickupDb.from("pickup_conversations").select("station_id,seller_id,station_name,seller_shop_name");
-    request=side==="seller"?request.eq("seller_id",userId):request.eq("station_id",stationId!);
-    const r=await request.limit(500);if(r.error)throw r.error;return (r.data??[]) as {station_id:string;seller_id:string;station_name:string;seller_shop_name:string}[];
-  }});
+  const ids=q.isSuccess?q.data.rows.map(p=>p.id):[];
+  const names=useQuery({queryKey:["pickup-agreement-identities",userId,ids],enabled:ids.length>0,queryFn:async()=>{
+    const r=await pickupDb.rpc("pickup_partnership_identities",{_partnership_ids:ids});
+    if(r.error)throw r.error;
+    return (r.data??[]) as {partnership_id:string;station_name:string;station_code:string;seller_shop_name:string|null}[];
+  },refetchInterval:20000});
   function title(p:Partnership){
-    const match=names.isSuccess?names.data.find(c=>c.station_id===p.station_id&&c.seller_id===p.seller_id):undefined;
-    return side==="seller"?(labels[p.station_id]??match?.station_name??"Station "+p.station_id.slice(0,8)):(match?.seller_shop_name??"Seller "+p.seller_id.slice(0,8));
+    const match=names.isSuccess?names.data.find(c=>c.partnership_id===p.id):undefined;
+    return side==="seller"?(match?match.station_name+" · "+match.station_code:labels[p.station_id]??"Station "+p.station_id.slice(0,8)):(match?.seller_shop_name??"Seller "+p.seller_id.slice(0,8));
   }
   return <section className="space-y-4">
     <div className={card}><div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Handshake size={23}/></div><div><h2 className="font-display text-lg font-bold">Partnership agreements</h2><p className="mt-1 text-sm text-muted-foreground">{stationName?stationName+" · ":""}Agree on handling rates together. Advertised prices and pending offers never change an accepted agreement.</p></div></div><div className="mt-4 flex flex-wrap items-center gap-2">{[["open","Open agreements"],["history","Closed history"]].map(([v,t])=><Button key={v} size="sm" variant={filter===v?"default":"outline"} aria-pressed={filter===v} onClick={()=>{setFilter(v);setPage(0);setSelected(null);}}>{t}</Button>)}<Button className="ml-auto" variant="outline" size="icon" aria-label="Refresh partnerships" onClick={()=>void q.refetch()}><RefreshCw size={16} className={q.isFetching?"animate-spin":""}/></Button></div></div>
     {q.isPending?<div role="status" className="h-28 animate-pulse rounded-2xl bg-muted"><span className="sr-only">Loading partnerships</span></div>:q.isError?<div role="alert" className={card}>Could not load partnerships. <Button variant="outline" onClick={()=>void q.refetch()}>Retry</Button></div>:<>
     {!q.data?.rows.length&&<div className={card+" text-center"}><Handshake className="mx-auto text-muted-foreground" size={32}/><h3 className="mt-3 font-bold">No {filter==="open"?"open agreements":"closed agreements"} yet</h3><p className="mt-1 text-sm text-muted-foreground">{side==="seller"?"Find a station and request a partnership to get started.":"Seller partnership requests will appear here."}</p></div>}
+    {names.isError&&<div role="alert" className="text-sm text-muted-foreground">Business labels unavailable. <button className="font-semibold text-primary" onClick={()=>void names.refetch()}>Retry</button></div>}
     {q.data?.rows.map(p=><article key={p.id} className={card+" space-y-3"}><button type="button" className="flex w-full items-center gap-3 text-left" onClick={()=>setSelected(x=>x===p.id?null:p.id)} aria-expanded={selected===p.id}><div className="min-w-0 flex-1"><h3 className="break-words font-bold">{title(p)}</h3><p className="mt-1 text-xs text-muted-foreground">Request {new Date(p.requested_at).toLocaleDateString("en-GH")} · {p.id.slice(0,8)}</p></div><Status status={p.status}/><ChevronDown size={18} className={selected===p.id?"rotate-180":""}/></button>{selected===p.id&&<AgreementDetail key={p.id} p={p} userId={userId} side={side}/>}</article>)}
     <div className="flex items-center justify-between"><Button variant="outline" disabled={!page} onClick={()=>{setPage(p=>p-1);setSelected(null);}}>Previous</Button><span className="text-xs text-muted-foreground">Page {page+1}</span><Button variant="outline" disabled={(page+1)*size>=(q.data?.count??0)} onClick={()=>{setPage(p=>p+1);setSelected(null);}}>Next</Button></div>
     </>}
