@@ -1,3 +1,5 @@
+import { usePortal } from "@/components/PortalLanding";
+import { MARKETPLACE_ORIGIN } from "@/lib/portal-domains";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Menu, Search, X, LayoutDashboard } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -32,6 +34,7 @@ export function WorkspaceShell({
   children: React.ReactNode;
   tone?: "seller" | "admin";
 }) {
+  const portal=usePortal();
   const [open, setOpen] = useState(false);
   const [navFilter, setNavFilter] = useState("");
   const visibleItems = items.filter(item => tone !== "admin" || !navFilter.trim() || (item.label+" "+(item.group??"")).toLowerCase().includes(navFilter.trim().toLowerCase()));
@@ -130,14 +133,14 @@ export function WorkspaceShell({
       </nav>
 
       <div className="border-t border-sidebar-border/60 px-3 py-3">
-        <Link
+        {portal?<a href={MARKETPLACE_ORIGIN} className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 hover:opacity-100"><ArrowLeft className="h-3.5 w-3.5"/>Back to marketplace</a>:<Link
           to="/"
           onClick={() => setOpen(false)}
           className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 transition hover:bg-sidebar-accent hover:opacity-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to marketplace
-        </Link>
+        </Link>}
       </div>
     </>
   );
