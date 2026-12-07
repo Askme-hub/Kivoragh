@@ -32,7 +32,7 @@ function StaffPos() {
     },
   });
   if(loading)return <p role="status" className="p-6 text-sm">Checking account…</p>;
-  if(!user)return <div className="p-6 space-y-3"><h1 className="font-bold">Sign in to your cashier account</h1><Link to="/login" className="text-primary font-semibold">Sign in</Link><p className="text-sm">Then open My Account → My store memberships.</p></div>;
+  if(!user)return <div className="p-6 space-y-3"><h1 className="font-bold">Sign in to your cashier account</h1><Link to="/login" className="text-primary font-semibold">Sign in</Link><p className="text-sm">Then open your assigned stores in the POS portal.</p></div>;
   if(!store||context.isError)return <div className="mx-auto max-w-md p-6 space-y-3"><ShieldCheck className="text-primary" size={30}/><h1 className="font-bold text-lg">POS access unavailable</h1><p className="text-sm text-muted-foreground">Your active cashier membership could not be confirmed. Ask the store owner or retry.</p><button className="min-h-11 px-4 rounded-xl border" onClick={()=>void context.refetch()} disabled={!store}>Retry access check</button><Link to="/staff-invite" className="block text-primary font-semibold">Back to assigned stores</Link></div>;
   if(!context.data)return <p role="status" className="p-6 text-sm">Checking store access…</p>;
   const staff=context.data;
