@@ -140,7 +140,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
-        {portal && <><meta name="apple-mobile-web-app-title" content={portal.name}/><link rel="icon" type="image/svg+xml" href={`/portal-icons/${portal.kind}.svg`}/></>}
+        <meta name="apple-mobile-web-app-title" content={portal?.name ?? "Kivora"}/>
+        {portal && <link rel="icon" type="image/svg+xml" href={`/portal-icons/${portal.kind}.svg`}/>}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
