@@ -3,7 +3,7 @@ export const PORTALS = {
   "seller.kivoragh.shop": { name: "Kivora Seller", description: "Manage your shop, products, orders and finances.", destination: "/seller", kind: "seller" },
   "admin.kivoragh.shop": { name: "Kivora Control", description: "Authorized marketplace administration.", destination: "/admin", kind: "admin" },
   "pos.kivoragh.shop": { name: "Kivora POS", description: "Open your assigned store or owner POS.", destination: "/staff-invite", kind: "pos" },
-  "pickup.kivoragh.shop": { name: "Kivora Pickup", description: "The pickup partner network is under development.", destination: null, kind: "pickup" },
+  "pickup.kivoragh.shop": { name: "Kivora Pickup", description: "Register your collection point and manage your pickup partner application.", destination: null, kind: "pickup" },
 } as const;
 export type Portal = (typeof PORTALS)[keyof typeof PORTALS];
 export function portalForHost(hostname: string): Portal | null {
