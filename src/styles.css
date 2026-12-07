@@ -350,8 +350,9 @@
 }
 
 .workspace-shell {
-  min-height: min(820px, calc(100vh - 76px));
-  overflow: hidden;
+  min-height: 100dvh;
+  min-width: 0;
+  overflow: visible;
   background: var(--dashboard-surface);
 }
 
@@ -620,3 +621,16 @@ html[data-portal] .btn-hot { background-image:none; background-color:var(--prima
 html[data-portal] .gradient-primary { background-image:linear-gradient(135deg,var(--portal-color),color-mix(in srgb,var(--portal-color) 75%,#101827)); }
 html[data-portal] ::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--primary) 45%,transparent); }
 html[data-portal] .kivora-glow, html[data-portal] .kivora-shadow { box-shadow:0 8px 28px color-mix(in srgb,var(--portal-color) 12%,transparent); }
+
+/* Workspace-only sizing: avoid clipping sticky navigation or wide content. */
+.workspace-shell { border-radius: 0; }
+.workspace-shell > *, .workspace-shell .dashboard-canvas { min-width: 0; max-width: 100%; }
+.workspace-shell .dashboard-canvas { overflow-wrap: anywhere; }
+.workspace-shell .dashboard-canvas svg { flex-shrink: 0; }
+.workspace-shell [data-table-scroll] { max-width: 100%; overflow-x: auto; }
+@media (max-width: 1023px) {
+  .workspace-shell .dashboard-canvas { padding-inline: clamp(0.75rem, 3vw, 1.25rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell .animate-pulse { animation: none; }
+}
