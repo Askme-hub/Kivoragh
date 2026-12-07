@@ -1,24 +1,26 @@
 import { portalForHost } from "./portal-domains";
 
-const themes = {
+export const portalThemes = {
  seller: { color:"#c2410c", short:"Kivora Seller", shortcut:"Seller dashboard", path:"/seller" },
  admin: { color:"#1e3a8a", short:"Kivora Admin", shortcut:"Admin dashboard", path:"/admin" },
  pos: { color:"#0f766e", short:"Kivora POS", shortcut:"Assigned stores", path:"/staff-invite" },
  pickup: { color:"#166534", short:"Kivora Pickup", shortcut:"Pickup portal", path:"/portal" },
 } as const;
 
+export function portalIconPath(kind:keyof typeof portalThemes,size:192|512){return "/portal-brand/"+kind+"-"+size+"-v2.png";}
+
 export function portalManifest(hostname:string){
  const portal=portalForHost(hostname);
  if(!portal)return null;
- const theme=themes[portal.kind];
+ const theme=portalThemes[portal.kind];
  return {
   id:"/portal", name:theme.short, short_name:theme.short, description:portal.description,
   start_url:"/portal", scope:"/", display:"standalone", background_color:"#ffffff",
   theme_color:theme.color, lang:"en-GH",
   icons:[
-   {src:"/portal-icons/"+portal.kind+".svg",sizes:"any",type:"image/svg+xml",purpose:"any"},
-   {src:"/icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
-   {src:"/icon-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
+   {src:portalIconPath(portal.kind,192),sizes:"192x192",type:"image/png",purpose:"any"},
+   {src:portalIconPath(portal.kind,512),sizes:"512x512",type:"image/png",purpose:"any"},
+   {src:portalIconPath(portal.kind,512),sizes:"512x512",type:"image/png",purpose:"maskable"},
   ],
   shortcuts:[{name:theme.shortcut,url:theme.path}],
  };
