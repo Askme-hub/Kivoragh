@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { pickupDb } from "./ApprovedStationTools";
 
 type Station=Database["public"]["Tables"]["pickup_stations"]["Row"];
-export type StationTab="overview"|"profile"|"agreements"|"messages"|"team";
+export type StationTab="overview"|"profile"|"agreements"|"messages"|"team"|"parcels";
 type Role="owner"|"manager"|"collection_agent";
 const navigation: {id:StationTab;label:string;icon:LucideIcon;roles:Role[]}[]=[
   {id:"overview",label:"Overview",icon:LayoutDashboard,roles:["owner","manager","collection_agent"]},
+  {id:"parcels",label:"Parcel receipt",icon:PackageCheck,roles:["owner","manager","collection_agent"]},
   {id:"profile",label:"Listing & branding",icon:Settings2,roles:["owner"]},
   {id:"agreements",label:"Agreements",icon:Handshake,roles:["owner","manager"]},
   {id:"messages",label:"Messages",icon:MessageCircle,roles:["owner","manager"]},
@@ -32,7 +33,7 @@ export function StationWorkspace({station:s,role,tab,onTab,onBack,children}:{sta
         <nav aria-label="Pickup station sections" className="grid min-w-0 grid-cols-2 gap-1.5 rounded-2xl border border-border bg-card p-2 sm:grid-cols-3 lg:flex lg:flex-col">
           <p className="hidden px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground lg:block">Station workspace</p>
           {items.map(({id,label,icon:Icon})=><button key={id} type="button" aria-pressed={current.id===id} onClick={()=>onTab(id)} className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors sm:text-sm ${current.id===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted hover:text-foreground"}`}><Icon size={18} className="shrink-0"/><span className="min-w-0 break-words">{label}</span></button>)}
-          <div className="hidden rounded-xl bg-muted/60 p-3 lg:block"><p className="text-xs font-bold">Your station</p><p className="mt-1 break-words text-xs text-muted-foreground">{s.station_code}</p><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Parcel operations will be introduced after the partner setup has been verified.</p></div>
+          <div className="hidden rounded-xl bg-muted/60 p-3 lg:block"><p className="text-xs font-bold">Your station</p><p className="mt-1 break-words text-xs text-muted-foreground">{s.station_code}</p><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Parcel operations are release-gated until checkout and customer collection are ready.</p></div>
         </nav>
       </aside>
       <div className="min-w-0 space-y-4"><div className="flex items-center gap-2"><current.icon size={20} className="text-primary"/><h2 className="font-display text-xl font-bold">{current.label}</h2></div>{children}</div>
@@ -64,6 +65,6 @@ export function StationOverview({station:s,userId,role,onTab}:{station:Station;u
       <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Business address</dt><dd className="mt-1 break-words font-medium">{s.physical_address}</dd></div><div><dt className="text-xs text-muted-foreground">GhanaPost GPS</dt><dd className="mt-1 break-words font-medium">{s.ghanapost_gps||"Not provided"}</dd></div><div><dt className="text-xs text-muted-foreground">Declared parcel capacity</dt><dd className="mt-1 font-medium">{s.max_parcel_capacity} parcels</dd></div><div><dt className="text-xs text-muted-foreground">Operating days</dt><dd className="mt-1 font-medium capitalize">{s.operating_days.join(", ")}</dd></div></dl>
       <div className="border-t border-border pt-3"><p className="text-xs font-semibold text-muted-foreground">Registered services</p><div className="mt-2 flex flex-wrap gap-2">{s.collection_services.map(service=><span key={service} className="rounded-lg bg-muted px-3 py-2 text-xs font-medium capitalize">{service.replaceAll("_"," ")}</span>)}</div></div>
     </section>
-    <section className={panel+" flex items-start gap-3"}><PackageCheck size={25} className="shrink-0 text-primary"/><div><h3 className="font-semibold">Parcel operations</h3><p className="mt-1 text-sm text-muted-foreground">Receipt, storage, customer collection and remittance are not yet enabled. This workspace currently supports partner onboarding and business arrangements.</p></div></section>
+    <section className={panel+" flex items-start gap-3"}><PackageCheck size={25} className="shrink-0 text-primary"/><div><h3 className="font-semibold">Parcel operations</h3><p className="mt-1 text-sm text-muted-foreground">Parcel receipt screens are available for preparation. Live dispatch and receipt remain locked pending checkout and collection controls.</p><Button className="mt-3" variant="outline" onClick={()=>onTab("parcels")}><PackageCheck size={16}/> Open parcel workspace</Button></div></section>
   </div>;
 }
