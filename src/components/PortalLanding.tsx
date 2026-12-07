@@ -32,7 +32,7 @@ export function PortalLanding({ portal }: { portal: Portal }) {
       <h1 className="font-display text-2xl font-bold">{portal.name}</h1>
       <p className="text-sm text-muted-foreground">{portal.description}</p>
       {loading?<p role="status" className="text-sm">Checking your account…</p>
-      :!user?<><p className="text-sm">Sign in with your existing Kivora account. This portal has its own browser session.</p><Link to="/login" className={button}>Sign in</Link></>
+      :!user?<><p className="text-sm">Sign in with your existing Kivora account. This portal has its own browser session.</p><Link to="/login" className={button}>Sign in</Link>{portal.kind==="pickup"&&<p className="text-xs text-muted-foreground">Joining a station team? Sign in or create your own account, then reopen the invitation link sent by your employer.</p>}</>
       :<>
         {portal.kind==="admin"?(admin.isPending?<p role="status" className="text-sm">Checking admin access…</p>:admin.isError?<button type="button" onClick={()=>void admin.refetch()} className="text-primary font-semibold">Retry access check</button>:admin.data===true?<Link to="/admin" className={button}>Open admin dashboard</Link>:<p role="alert" className="rounded-lg bg-muted p-3 text-sm">This account does not have administrator access.</p>)
         :portal.kind==="seller"?<Link to="/seller" className={button}>Open seller center</Link>
