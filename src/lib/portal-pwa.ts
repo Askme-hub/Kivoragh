@@ -1,7 +1,7 @@
 import { portalForHost } from "./portal-domains";
 
 export const portalThemes = {
- seller: { color:"#c2410c", short:"Kivora Seller", shortcut:"Seller dashboard", path:"/seller" },
+ seller: { color:"#6d28d9", short:"Kivora Seller", shortcut:"Seller dashboard", path:"/seller" },
  admin: { color:"#1e3a8a", short:"Kivora Admin", shortcut:"Admin dashboard", path:"/admin" },
  pos: { color:"#0f766e", short:"Kivora POS", shortcut:"Assigned stores", path:"/staff-invite" },
  pickup: { color:"#166534", short:"Kivora Pickup", shortcut:"Pickup portal", path:"/portal" },
