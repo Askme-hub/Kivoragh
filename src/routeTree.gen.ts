@@ -46,6 +46,7 @@ import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminContentRouteImport } from './routes/admin.content'
 import { Route as AdminCouponsRouteImport } from './routes/admin.coupons'
 import { Route as AdminDeliveryRouteImport } from './routes/admin.delivery'
+import { Route as AdminPickupStationsRouteImport } from './routes/admin.pickup-stations'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminFlashSalesRouteImport } from './routes/admin.flash-sales'
 import { Route as AdminIssuesRouteImport } from './routes/admin.issues'
@@ -271,6 +272,11 @@ const AdminCouponsRoute = AdminCouponsRouteImport.update({
 const AdminDeliveryRoute = AdminDeliveryRouteImport.update({
   id: '/delivery',
   path: '/delivery',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPickupStationsRoute = AdminPickupStationsRouteImport.update({
+  id: '/pickup-stations',
+  path: '/pickup-stations',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminFinanceRoute = AdminFinanceRouteImport.update({
@@ -517,6 +523,7 @@ export interface FileRoutesByFullPath {
   '/admin/content': typeof AdminContentRoute
   '/admin/coupons': typeof AdminCouponsRoute
   '/admin/delivery': typeof AdminDeliveryRoute
+  '/admin/pickup-stations': typeof AdminPickupStationsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/flash-sales': typeof AdminFlashSalesRoute
   '/admin/issues': typeof AdminIssuesRoute
@@ -594,6 +601,7 @@ export interface FileRoutesByTo {
   '/admin/content': typeof AdminContentRoute
   '/admin/coupons': typeof AdminCouponsRoute
   '/admin/delivery': typeof AdminDeliveryRoute
+  '/admin/pickup-stations': typeof AdminPickupStationsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/flash-sales': typeof AdminFlashSalesRoute
   '/admin/issues': typeof AdminIssuesRoute
@@ -674,6 +682,7 @@ export interface FileRoutesById {
   '/admin/content': typeof AdminContentRoute
   '/admin/coupons': typeof AdminCouponsRoute
   '/admin/delivery': typeof AdminDeliveryRoute
+  '/admin/pickup-stations': typeof AdminPickupStationsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/flash-sales': typeof AdminFlashSalesRoute
   '/admin/issues': typeof AdminIssuesRoute
@@ -756,6 +765,7 @@ export interface FileRouteTypes {
     | '/admin/content'
     | '/admin/coupons'
     | '/admin/delivery'
+    | '/admin/pickup-stations'
     | '/admin/finance'
     | '/admin/flash-sales'
     | '/admin/issues'
@@ -833,6 +843,7 @@ export interface FileRouteTypes {
     | '/admin/content'
     | '/admin/coupons'
     | '/admin/delivery'
+    | '/admin/pickup-stations'
     | '/admin/finance'
     | '/admin/flash-sales'
     | '/admin/issues'
@@ -912,6 +923,7 @@ export interface FileRouteTypes {
     | '/admin/content'
     | '/admin/coupons'
     | '/admin/delivery'
+    | '/admin/pickup-stations'
     | '/admin/finance'
     | '/admin/flash-sales'
     | '/admin/issues'
@@ -1259,6 +1271,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDeliveryRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/pickup-stations': {
+      id: '/admin/pickup-stations'
+      path: '/pickup-stations'
+      fullPath: '/admin/pickup-stations'
+      preLoaderRoute: typeof AdminPickupStationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/finance': {
       id: '/admin/finance'
       path: '/finance'
@@ -1555,6 +1574,7 @@ interface AdminRouteChildren {
   AdminContentRoute: typeof AdminContentRoute
   AdminCouponsRoute: typeof AdminCouponsRoute
   AdminDeliveryRoute: typeof AdminDeliveryRoute
+  AdminPickupStationsRoute: typeof AdminPickupStationsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminFlashSalesRoute: typeof AdminFlashSalesRoute
   AdminIssuesRoute: typeof AdminIssuesRoute
@@ -1577,6 +1597,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminContentRoute: AdminContentRoute,
   AdminCouponsRoute: AdminCouponsRoute,
   AdminDeliveryRoute: AdminDeliveryRoute,
+  AdminPickupStationsRoute: AdminPickupStationsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminFlashSalesRoute: AdminFlashSalesRoute,
   AdminIssuesRoute: AdminIssuesRoute,
