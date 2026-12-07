@@ -1,4 +1,5 @@
 import { usePortal } from "@/components/PortalLanding";
+import { PORTAL_APPS } from "@/lib/portal-pwa";
 import { WhatsAppSupport } from "@/components/WhatsAppSupport";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -117,8 +118,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/app-manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/app-icon.png?size=192" },
       { rel: "apple-touch-startup-image", href: "/splash-1170x2532.png", media: "(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" },
       { rel: "apple-touch-startup-image", href: "/splash-1284x2778.png", media: "(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" },
       { rel: "apple-touch-startup-image", href: "/splash-1125x2436.png", media: "(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" },
@@ -153,6 +154,13 @@ function RootComponent() {
   const path = useRouterState({ select: state => state.location.pathname.replace(/\/$/, "") || "/" });
   const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
   const portal=usePortal();
+  useEffect(() => {
+    if (!portal) return;
+    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", PORTAL_APPS[portal.kind].name);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PORTAL_APPS[portal.kind].color);
+    // The customer splash assets must not brand the installed business app.
+    document.querySelectorAll('link[rel="apple-touch-startup-image"]').forEach(link=>link.remove());
+  }, [portal,path]);
   const workspace = path === "/portal" || (!!portal && ["/","/login","/forgot-password","/reset-password"].includes(path)) || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
 
