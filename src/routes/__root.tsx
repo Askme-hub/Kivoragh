@@ -1,3 +1,4 @@
+import { usePortal } from "@/components/PortalLanding";
 import { WhatsAppSupport } from "@/components/WhatsAppSupport";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -151,7 +152,8 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const path = useRouterState({ select: state => state.location.pathname.replace(/\/$/, "") || "/" });
   const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
-  const workspace = path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
+  const portal=usePortal();
+  const workspace = path === "/portal" || (!!portal && ["/","/login","/forgot-password","/reset-password"].includes(path)) || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
 
   const mobileNav = !workspace && !isMobileFocusRoute(path);

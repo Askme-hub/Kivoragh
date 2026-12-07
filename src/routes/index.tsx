@@ -1,3 +1,4 @@
+import { PortalLanding, usePortal } from "@/components/PortalLanding";
 import { useSiteContent, telHref } from "@/lib/site-content";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -76,6 +77,11 @@ function FlashSection(){
 }
 
 function Home(){
+  const portal=usePortal();
+  return portal?<PortalLanding portal={portal}/>:<MarketplaceHome/>;
+}
+
+function MarketplaceHome(){
   const site=useSiteContent();
   const {data:products=[],isLoading,isError:productsError,refetch:retryProducts}=useProductPreview(undefined,12);
   const {data:categories=[],isLoading:categoriesLoading,isError:categoriesError,refetch:retryCategories}=useCategories();

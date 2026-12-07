@@ -5,7 +5,7 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
-import { phoneLogin, phoneSignup } from "@/lib/phone-auth.functions";
+import { phoneLogin, phoneSignup, sendPhoneSignupCode } from "@/lib/phone-auth.functions";
 import kivoraLogo from "@/assets/kivora-logo.png";
 
 export const Route = createFileRoute("/login")({
@@ -44,6 +44,8 @@ function Login() {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [signupChallenge, setSignupChallenge] = useState<{phone:string;id:string}|null>(null);
+  const [signupCode, setSignupCode] = useState("");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,8 +56,16 @@ function Login() {
         if (!parsed.success) throw new Error(parsed.error.issues[0].message);
         if (!agree) throw new Error("Please accept the Terms & Conditions");
         if (!parsed.data.email) {
-          const t = await phoneSignup({ data: { name: parsed.data.name, phone: parsed.data.phone, password, referral_code: referralCode.trim().toUpperCase() } });
-          await supabase.auth.setSession(t);
+          if (!signupChallenge || signupChallenge.phone !== parsed.data.phone) {
+            const {challenge} = await sendPhoneSignupCode({data:{phone:parsed.data.phone}});
+            setSignupChallenge({phone:parsed.data.phone,id:challenge});
+            setSignupCode("");
+            toast.success("If registration is available for this number, a code will be sent.");
+            return;
+          }
+          const t = await phoneSignup({ data: { name: parsed.data.name, phone: parsed.data.phone, password, referral_code: referralCode.trim().toUpperCase(), challenge:signupChallenge.id, code:signupCode, agree:true } });
+          const {error:sessionError} = await supabase.auth.setSession(t);
+          if(sessionError)throw sessionError;
           toast.success("Welcome to Kivora!");
           router.navigate({ to: "/" });
           return;
@@ -150,13 +160,13 @@ function Login() {
           <>
             <input required placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} />
             <input placeholder="Referral code (optional)" autoComplete="off" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))} className={field} />
-            <input required type="tel" inputMode="tel" autoComplete="tel" placeholder="Phone number (e.g. 024 123 4567)" value={phone} onChange={(e) => setPhone(e.target.value)} className={field} />
+            <input required type="tel" inputMode="tel" autoComplete="tel" placeholder="Phone number (e.g. 024 123 4567)" value={phone} onChange={(e) => {setPhone(e.target.value);setSignupChallenge(null);setSignupCode("");}} className={field} />
           </>
         )}
         {mode === "login" ? (
           <input type="text" required autoComplete="username" placeholder="Phone number or email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
         ) : (
-          <input type="email" autoComplete="email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
+          <input type="email" autoComplete="email" placeholder="Email (optional)" value={email} onChange={(e) => {setEmail(e.target.value);setSignupChallenge(null);setSignupCode("");}} className={field} />
         )}
         <div className="relative">
           <input
@@ -187,19 +197,26 @@ function Login() {
           </label>
         )}
 
+        {mode==="signup" && !email.trim() && signupChallenge && (
+          <div className="space-y-2">
+            <label className="text-sm font-semibold" htmlFor="signup-code">SMS verification code</label>
+            <input id="signup-code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={signupCode} onChange={e=>setSignupCode(e.target.value.replace(/\D/g,""))} placeholder="Six-digit code" className={field}/>
+            <button type="button" disabled={loading} onClick={()=>{setSignupChallenge(null);setSignupCode("");}} className="text-sm text-primary">Request a new code</button>
+          </div>
+        )}
         <button
           type="submit"
           disabled={loading || (mode === "signup" && !agree)}
           className="mt-1 btn-hot py-4 tracking-widest disabled:opacity-60"
         >
-          {loading ? "..." : mode === "login" ? "LOG IN" : "CREATE ACCOUNT"}
+          {loading ? "..." : mode === "login" ? "LOG IN" : !email.trim() && !signupChallenge ? "SEND SMS CODE" : "CREATE ACCOUNT"}
         </button>
         {mode === "signup" && (
           <p className="text-center text-xs text-muted-foreground">No email? No problem — sign up with just your phone number and password.</p>
         )}
       </form>
 
-      <button onClick={() => setMode(mode === "login" ? "signup" : "login")} className="mt-6 text-center text-primary font-semibold">
+      <button disabled={loading} onClick={() => {setSignupChallenge(null);setSignupCode("");setMode(mode === "login" ? "signup" : "login");}} className="mt-6 text-center text-primary font-semibold">
         {mode === "login" ? "New to Kivora? Create an account" : "Already have an account? Log in"}
       </button>
 
