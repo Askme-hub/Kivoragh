@@ -16,6 +16,11 @@ export function isAllowedAppOrigin(value: string): boolean {
   }
 }
 
+/** Seller billing may return to the dedicated seller workspace, not other business portals. */
+export function isAllowedSubscriptionOrigin(value: string): boolean {
+  return value === "https://seller.kivoragh.shop" || isAllowedAppOrigin(value);
+}
+
 /** Only real browser push services may receive push requests. */
 const PUSH_HOST_SUFFIXES = [
   ".googleapis.com", ".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com",
