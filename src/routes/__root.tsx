@@ -159,7 +159,7 @@ function RootComponent() {
     document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", PORTAL_APPS[portal.kind].name);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PORTAL_APPS[portal.kind].color);
     // The customer splash assets must not brand the installed business app.
-    document.querySelectorAll('link[rel="apple-touch-startup-image"]').forEach(link=>link.remove());
+    document.querySelectorAll('link[rel="apple-touch-startup-image"]').forEach(link=>link.setAttribute("media","not all"));
   }, [portal,path]);
   const workspace = path === "/portal" || (!!portal && ["/","/login","/forgot-password","/reset-password"].includes(path)) || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
