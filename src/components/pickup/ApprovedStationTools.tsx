@@ -17,7 +17,7 @@ export const feeText=(n:number)=>"GH₵ "+Number(n).toFixed(2);
 const field="mt-1 w-full min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm";
 const panel="rounded-2xl border border-border bg-card p-4 sm:p-5";
 const xml=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]!));
-export const verificationUrl=(token:string)=>"https://pickup.kivoragh.shop/portal?verify="+encodeURIComponent(token);
+export const verificationUrl=(token:string)=>"https://pickup.kivoragh.shop/portal?verify="+encodeURIComponent("kps-"+token);
 
 export function ApprovedStationTools({station:s}:{station:Station}){
   const qc=useQueryClient();
