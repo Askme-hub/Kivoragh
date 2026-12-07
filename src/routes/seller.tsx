@@ -11,6 +11,7 @@ import {
   Star,
   TicketPercent,
   Calculator,
+  PackageCheck,
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,6 +89,7 @@ function SellerLayout() {
 
     // Shop
     { to: "/seller/profile", label: "Shop profile", icon: User, group: "Shop" },
+    { to: "/seller/pickup-stations", label: "Pickup Stations", icon: PackageCheck, group: "Shop" },
     { to: "/seller/staff", label: "Staff & Permissions", icon: Users, group: "Shop" },
   ];
 
