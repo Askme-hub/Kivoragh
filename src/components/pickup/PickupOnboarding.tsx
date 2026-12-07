@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { PickupAgreements } from "@/components/pickup/PickupAgreements";
 import { PickupInbox } from "@/components/pickup/PickupInbox";
+import { PickupParcelWorkspace } from "@/components/pickup/PickupParcelWorkspace";
 import { StationWorkspace, StationOverview, type StationTab } from "@/components/pickup/StationWorkspace";
 import { PickupInviteAcceptance, PickupStationStaff } from "@/components/pickup/PickupStationStaff";
 import { ApprovedStationTools } from "@/components/pickup/ApprovedStationTools";
@@ -114,7 +115,7 @@ export function PickupOnboarding({userId}:{userId:string}) {
   const workspaceRole=ownStation?"owner":activeMembership?.role;
   const commercial=workspaceRole==="owner"||workspaceRole==="manager";
   const role=workspaceRole==="owner"?"owner":workspaceRole==="manager"?"manager":"collection_agent";
-  const visibleTab=role==="collection_agent"||role==="manager"&&stationTab==="profile"?"overview":stationTab;
+  const visibleTab=(role==="collection_agent"&&stationTab!=="parcels")||(role==="manager"&&stationTab==="profile")?"overview":stationTab;
   const open=stations.some(s=>s.status==="draft"||s.status==="pending_review");
   async function signOut(){setSigningOut(true);setError("");try{const r=await supabase.auth.signOut({scope:"local"});if(r.error)throw r.error;}catch(e){setError(message(e));}finally{setSigningOut(false);}}
   return <div className="mx-auto w-full max-w-7xl space-y-5 px-3 py-5 sm:px-6">
@@ -122,6 +123,7 @@ export function PickupOnboarding({userId}:{userId:string}) {
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     <PickupInviteAcceptance userId={userId}/>
     {activeStation?<StationWorkspace station={activeStation} role={role} tab={visibleTab} onTab={setStationTab} onBack={()=>{setSelectedStation(null);setStationTab("overview");}}>
+      {visibleTab==="parcels"&&<PickupParcelWorkspace key={activeStation.id+":"+role} userId={userId} stationId={activeStation.id} stationName={activeStation.business_name}/>}
       {visibleTab==="overview"&&<StationOverview key={activeStation.id} station={activeStation} userId={userId} role={role} onTab={setStationTab}/>}
       {visibleTab==="profile"&&workspaceRole==="owner"&&<ApprovedStationTools key={activeStation.id} station={activeStation}/>}
       {visibleTab==="agreements"&&commercial&&<PickupAgreements key={activeStation.id} userId={userId} side="station" stationId={activeStation.id} stationName={activeStation.business_name}/>}
