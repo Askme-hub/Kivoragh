@@ -1,6 +1,7 @@
 import { portalForHost } from "./portal-domains";
 
 const SW_URL = "/sw.js";
+const PORTAL_SW_URL = "/portal-sw.js";
 
 function isBlockedContext(): boolean {
   if (!import.meta.env.PROD) return true;
@@ -11,7 +12,6 @@ function isBlockedContext(): boolean {
     return true;
   }
   const host = window.location.hostname;
-  if (portalForHost(host)) return true;
   if (host.startsWith("id-preview--") || host.startsWith("preview--")) return true;
   if (host === "lovableproject.com" || host.endsWith(".lovableproject.com")) return true;
   if (host === "lovableproject-dev.com" || host.endsWith(".lovableproject-dev.com")) return true;
@@ -27,7 +27,7 @@ async function unregisterApp() {
   const regs = await navigator.serviceWorker.getRegistrations();
   await Promise.allSettled(
     regs
-      .filter((r) => (r.active?.scriptURL || r.installing?.scriptURL || r.waiting?.scriptURL || "").endsWith(SW_URL))
+      .filter((r) => (r.active?.scriptURL || r.installing?.scriptURL || r.waiting?.scriptURL || "").match(/\/(?:sw|portal-sw)\.js$/))
       .map((r) => r.unregister()),
   );
 }
@@ -41,7 +41,8 @@ export async function registerServiceWorker() {
   }
   try {
     const hadController = !!navigator.serviceWorker.controller;
-    await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+    const worker = portalForHost(window.location.hostname) ? PORTAL_SW_URL : SW_URL;
+    await navigator.serviceWorker.register(worker, { scope: "/" });
     // A new version took control (autoUpdate + skipWaiting): offer a refresh instead of a surprise reload.
     let shown = false;
     navigator.serviceWorker.addEventListener("controllerchange", async () => {
