@@ -1,6 +1,5 @@
 import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { usePortal } from "@/components/PortalLanding";
-import { MARKETPLACE_ORIGIN } from "@/lib/portal-domains";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Menu, Search, X, LayoutDashboard } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -70,7 +69,7 @@ export function WorkspaceShell({
               : "bg-card text-foreground",
           )}
         >
-          K
+          {portal?<img src={`/portal-brand/${portal.kind}-192-v2.png`} className="size-full rounded-xl" alt=""/>:"K"}
         </div>
         <div className="min-w-0">
           <p className="truncate font-display text-base font-bold leading-tight">{title}</p>
@@ -135,7 +134,7 @@ export function WorkspaceShell({
 
       <div className="border-t border-sidebar-border/60 px-3 py-3">
         {portal && <div className="mb-2"><PortalInstallButton portal={portal}/></div>}
-        {portal?<a href={MARKETPLACE_ORIGIN} className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 hover:opacity-100"><ArrowLeft className="h-3.5 w-3.5"/>Back to marketplace</a>:<Link
+        {portal?<Link to="/portal" onClick={()=>setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 hover:opacity-100"><LayoutDashboard className="h-3.5 w-3.5"/>Portal home / sign out</Link>:<Link
           to="/"
           onClick={() => setOpen(false)}
           className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold opacity-65 transition hover:bg-sidebar-accent hover:opacity-100"
@@ -214,11 +213,11 @@ export function WorkspaceShell({
 
             <div className="flex shrink-0 items-center gap-1.5">
               <NotificationBell />
-              <Button asChild variant="outline" size="icon" className="h-11 w-11 rounded-xl">
+              {!portal && <Button asChild variant="outline" size="icon" className="h-11 w-11 rounded-xl">
                 <Link to="/search" search={{ q: "" }} aria-label="Search marketplace">
                   <Search className="h-4 w-4" />
                 </Link>
-              </Button>
+              </Button>}
             </div>
           </div>
 
