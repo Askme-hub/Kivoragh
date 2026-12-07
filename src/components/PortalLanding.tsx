@@ -1,4 +1,5 @@
 import { useSyncExternalStore, useState } from "react";
+import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { Link } from "@tanstack/react-router";
 import { Store, ShieldCheck, ScanBarcode, PackageCheck, LogOut } from "lucide-react";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
@@ -40,6 +41,7 @@ export function PortalLanding({ portal }: { portal: Portal }) {
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
       </>}
     </div>
+    <PortalInstallButton portal={portal}/>
     <a href={MARKETPLACE_ORIGIN} className="text-center text-sm font-semibold text-primary">Back to Kivora marketplace</a>
   </section>;
 }
