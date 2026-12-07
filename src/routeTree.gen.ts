@@ -23,6 +23,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as MyReviewsRouteImport } from './routes/my-reviews'
 import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PosScannerRouteImport } from './routes/pos-scanner'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RecentlyViewedRouteImport } from './routes/recently-viewed'
@@ -155,6 +156,11 @@ const MyReviewsRoute = MyReviewsRouteImport.update({
 const OrdersRoute = OrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PosScannerRoute = PosScannerRouteImport.update({
@@ -489,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/portal': typeof PortalRoute
   '/pos-scanner': typeof PosScannerRoute
   '/privacy': typeof PrivacyRoute
   '/recently-viewed': typeof RecentlyViewedRoute
@@ -566,6 +573,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
+  '/portal': typeof PortalRoute
   '/pos-scanner': typeof PosScannerRoute
   '/privacy': typeof PrivacyRoute
   '/recently-viewed': typeof RecentlyViewedRoute
@@ -644,6 +652,7 @@ export interface FileRoutesById {
   '/messages': typeof MessagesRoute
   '/my-reviews': typeof MyReviewsRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/portal': typeof PortalRoute
   '/pos-scanner': typeof PosScannerRoute
   '/privacy': typeof PrivacyRoute
   '/recently-viewed': typeof RecentlyViewedRoute
@@ -725,6 +734,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/my-reviews'
     | '/orders'
+    | '/portal'
     | '/pos-scanner'
     | '/privacy'
     | '/recently-viewed'
@@ -802,6 +812,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/messages'
     | '/my-reviews'
+    | '/portal'
     | '/pos-scanner'
     | '/privacy'
     | '/recently-viewed'
@@ -879,6 +890,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/my-reviews'
     | '/orders'
+    | '/portal'
     | '/pos-scanner'
     | '/privacy'
     | '/recently-viewed'
@@ -959,6 +971,7 @@ export interface RootRouteChildren {
   MessagesRoute: typeof MessagesRoute
   MyReviewsRoute: typeof MyReviewsRoute
   OrdersRoute: typeof OrdersRouteWithChildren
+  PortalRoute: typeof PortalRoute
   PosScannerRoute: typeof PosScannerRoute
   PrivacyRoute: typeof PrivacyRoute
   RecentlyViewedRoute: typeof RecentlyViewedRoute
@@ -1083,6 +1096,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pos-scanner': {
@@ -1658,6 +1678,7 @@ const rootRouteChildren: RootRouteChildren = {
   MessagesRoute: MessagesRoute,
   MyReviewsRoute: MyReviewsRoute,
   OrdersRoute: OrdersRouteWithChildren,
+  PortalRoute: PortalRoute,
   PosScannerRoute: PosScannerRoute,
   PrivacyRoute: PrivacyRoute,
   RecentlyViewedRoute: RecentlyViewedRoute,
