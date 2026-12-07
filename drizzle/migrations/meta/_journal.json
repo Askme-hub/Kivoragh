@@ -281,6 +281,13 @@
       "when": 1796657329435,
       "tag": "0039_pickup_station_tighten_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796658017659,
+      "tag": "0040_pickup_station_phase1_hardening",
+      "breakpoints": true
     }
   ]
 }

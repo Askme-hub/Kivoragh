@@ -2972,6 +2972,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_approved_seller: { Args: { _uid: string }; Returns: boolean }
       is_approved_store_owner: {
         Args: { _seller_id: string }
         Returns: boolean
@@ -2985,6 +2986,10 @@ export type Database = {
         Returns: boolean
       }
       is_pickup_member: {
+        Args: { _roles?: string[]; _station: string }
+        Returns: boolean
+      }
+      is_pickup_operator: {
         Args: { _roles?: string[]; _station: string }
         Returns: boolean
       }
@@ -3025,6 +3030,22 @@ export type Database = {
       pickup_decide_partnership: {
         Args: { _action: string; _id: string; _note?: string }
         Returns: string
+      }
+      pickup_discover_stations: {
+        Args: { _region?: string }
+        Returns: {
+          business_name: string
+          collection_services: string[]
+          community: string
+          district: string
+          ghanapost_gps: string
+          opening_hours: Json
+          operating_days: string[]
+          public_address: string
+          region: string
+          station_code: string
+          town: string
+        }[]
       }
       pickup_manage_member: {
         Args: { _action: string; _member_id: string }
