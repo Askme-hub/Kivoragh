@@ -6,3 +6,4 @@
 - Cart and checkout render persisted shopping state behind ClientOnly to prevent server/client total mismatches on direct visits.- Chats are one conversation per buyer–seller pair; `startConversation` reuses it and only updates `product_id` for context, so history never splits.
 - Online payments use Moolre Mobile Money (USSD prompt + polling + signed webhook that re-checks status); order pricing is shared in online-order.server.ts so prices are always re-read from the database.
 - Handoff UI merges are presentation-only: preserve current queries and shopping/order handlers so older source snapshots cannot remove newer features.
+- Pickup stations (`pickup_*`, `seller_pickup_partnerships`) are read-only to clients; every write goes through SECURITY DEFINER `pickup_*` RPCs so status transitions, roles and admin history are enforced in the database.

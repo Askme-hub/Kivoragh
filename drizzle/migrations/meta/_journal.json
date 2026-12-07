@@ -267,6 +267,20 @@
       "when": 1796297505148,
       "tag": "0037_tighten_seller_reads_and_plan_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796657222179,
+      "tag": "0038_pickup_station_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796657329435,
+      "tag": "0039_pickup_station_tighten_grants",
+      "breakpoints": true
     }
   ]
 }

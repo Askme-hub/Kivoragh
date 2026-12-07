@@ -1412,6 +1412,245 @@ export type Database = {
         }
         Relationships: []
       }
+      pickup_settings: {
+        Row: {
+          cod_enabled: boolean
+          first_time_cod_limit: number
+          handling_fee: number
+          holding_period_days: number
+          id: boolean
+          require_customer_verification: boolean
+          return_after_days: number
+          transport_markup_percent: number
+          updated_at: string
+          updated_by: string | null
+          verification_method: string
+        }
+        ComputedFields: never
+        Insert: {
+          cod_enabled?: boolean
+          first_time_cod_limit?: number
+          handling_fee?: number
+          holding_period_days?: number
+          id?: boolean
+          require_customer_verification?: boolean
+          return_after_days?: number
+          transport_markup_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+          verification_method?: string
+        }
+        Update: {
+          cod_enabled?: boolean
+          first_time_cod_limit?: number
+          handling_fee?: number
+          holding_period_days?: number
+          id?: boolean
+          require_customer_verification?: boolean
+          return_after_days?: number
+          transport_markup_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+          verification_method?: string
+        }
+        Relationships: []
+      }
+      pickup_station_admin_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          new_status: string | null
+          old_status: string | null
+          reason: string | null
+          station_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          old_status?: string | null
+          reason?: string | null
+          station_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          old_status?: string | null
+          reason?: string | null
+          station_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_admin_log_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_station_members: {
+        Row: {
+          accepted_at: string | null
+          approved_at: string | null
+          created_at: string
+          display_name: string
+          id: string
+          invitation_expires_at: string | null
+          invitation_hash: string | null
+          invited_by: string | null
+          role: string
+          station_id: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          approved_at?: string | null
+          created_at?: string
+          display_name: string
+          id?: string
+          invitation_expires_at?: string | null
+          invitation_hash?: string | null
+          invited_by?: string | null
+          role: string
+          station_id: string
+          status: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          approved_at?: string | null
+          created_at?: string
+          display_name?: string
+          id?: string
+          invitation_expires_at?: string | null
+          invitation_hash?: string | null
+          invited_by?: string | null
+          role?: string
+          station_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_members_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_stations: {
+        Row: {
+          alt_phone: string | null
+          approved_at: string | null
+          approved_by: string | null
+          business_name: string
+          collection_services: string[]
+          community: string | null
+          contact_phone: string
+          created_at: string
+          district: string
+          email: string | null
+          ghanapost_gps: string | null
+          id: string
+          latitude: number | null
+          logo_url: string | null
+          longitude: number | null
+          max_parcel_capacity: number
+          opening_hours: NonNullable<Json>
+          operating_days: string[]
+          owner_user_id: string
+          photo_urls: string[]
+          physical_address: string
+          region: string
+          review_reason: string | null
+          station_code: string
+          status: string
+          submitted_at: string | null
+          suspension_reason: string | null
+          town: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alt_phone?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          business_name: string
+          collection_services?: string[]
+          community?: string | null
+          contact_phone: string
+          created_at?: string
+          district: string
+          email?: string | null
+          ghanapost_gps?: string | null
+          id?: string
+          latitude?: number | null
+          logo_url?: string | null
+          longitude?: number | null
+          max_parcel_capacity?: number
+          opening_hours?: NonNullable<Json>
+          operating_days?: string[]
+          owner_user_id: string
+          photo_urls?: string[]
+          physical_address: string
+          region: string
+          review_reason?: string | null
+          station_code?: string
+          status?: string
+          submitted_at?: string | null
+          suspension_reason?: string | null
+          town: string
+          updated_at?: string
+        }
+        Update: {
+          alt_phone?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          business_name?: string
+          collection_services?: string[]
+          community?: string | null
+          contact_phone?: string
+          created_at?: string
+          district?: string
+          email?: string | null
+          ghanapost_gps?: string | null
+          id?: string
+          latitude?: number | null
+          logo_url?: string | null
+          longitude?: number | null
+          max_parcel_capacity?: number
+          opening_hours?: NonNullable<Json>
+          operating_days?: string[]
+          owner_user_id?: string
+          photo_urls?: string[]
+          physical_address?: string
+          region?: string
+          review_reason?: string | null
+          station_code?: string
+          status?: string
+          submitted_at?: string | null
+          suspension_reason?: string | null
+          town?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       pos_sales: {
         Row: {
           cashier_name: string | null
@@ -1899,6 +2138,54 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seller_pickup_partnerships: {
+        Row: {
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          note: string | null
+          requested_at: string
+          requested_by: string
+          seller_id: string
+          station_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          note?: string | null
+          requested_at?: string
+          requested_by: string
+          seller_id: string
+          station_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          note?: string | null
+          requested_at?: string
+          requested_by?: string
+          seller_id?: string
+          station_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_pickup_partnerships_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
             referencedColumns: ["id"]
           },
         ]
@@ -2697,6 +2984,10 @@ export type Database = {
         Args: { _order_id: string; _user_id: string }
         Returns: boolean
       }
+      is_pickup_member: {
+        Args: { _roles?: string[]; _station: string }
+        Returns: boolean
+      }
       manage_store_staff_member: {
         Args: { _action: string; _membership_id: string }
         Returns: Json
@@ -2722,6 +3013,36 @@ export type Database = {
         Args: { _opening_cash: number; _seller_id: string; _shift_id: string }
         Returns: Json
       }
+      pickup_accept_invite: { Args: { _token: string }; Returns: Json }
+      pickup_admin_review: {
+        Args: { _action: string; _reason?: string; _station_id: string }
+        Returns: string
+      }
+      pickup_create_member_invite: {
+        Args: { _name: string; _role: string; _station_id: string }
+        Returns: Json
+      }
+      pickup_decide_partnership: {
+        Args: { _action: string; _id: string; _note?: string }
+        Returns: string
+      }
+      pickup_manage_member: {
+        Args: { _action: string; _member_id: string }
+        Returns: string
+      }
+      pickup_request_partnership: {
+        Args: { _note?: string; _station_id: string }
+        Returns: string
+      }
+      pickup_save_application: {
+        Args: { _data: Json; _station_id: string }
+        Returns: string
+      }
+      pickup_submit_application: {
+        Args: { _station_id: string }
+        Returns: undefined
+      }
+      pickup_update_settings: { Args: { _data: Json }; Returns: undefined }
       pos_guest_scanner_action: {
         Args: {
           _action: string
