@@ -1,3 +1,5 @@
+import { usePortal } from "@/components/PortalLanding";
+import { portalAllowsPage } from "@/lib/portal-domains";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bell, CheckCheck, Package, AlertTriangle, Info } from "lucide-react";
@@ -34,6 +36,7 @@ const ICONS: Record<string, typeof Package> = {
 
 export function NotificationBell() {
   const { user } = useAuth();
+  const portal=usePortal();
   const { data: notifications } = useNotifications(user?.id);
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
@@ -41,7 +44,7 @@ export function NotificationBell() {
 
   if (!user) return null;
 
-  const list = notifications ?? [];
+  const list = (notifications ?? []).filter(n=>!portal || (typeof n.link==="string" && n.link.startsWith("/") && !n.link.startsWith("//") && portalAllowsPage(portal,n.link.split(/[?#]/)[0])));
   const unread = list.filter((n) => !n.read).length;
 
   return (
@@ -62,7 +65,7 @@ export function NotificationBell() {
           {unread > 0 && (
             <button
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary"
-              onClick={() => markAll.mutate(user.id)}
+              onClick={() => {if(portal)list.filter(n=>!n.read).forEach(n=>markRead.mutate(n.id));else markAll.mutate(user.id);}}
             >
               <CheckCheck size={13} /> Mark all read
             </button>
