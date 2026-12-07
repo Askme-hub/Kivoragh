@@ -1,3 +1,4 @@
+import { usePortal } from "@/components/PortalLanding";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ type Membership = { membership_id: string; seller_id: string; shop_name: string;
 const label: Record<string,string> = { pending:"Awaiting owner approval", active:"Active", suspended:"Suspended", revoked:"Revoked" };
 
 function StaffInvite() {
+  const portal=usePortal();
   const { user, loading } = useAuth();
   const [token,setToken] = useState<string|null>(null);
   const [invalid,setInvalid] = useState(false);
@@ -63,6 +65,6 @@ function StaffInvite() {
     </>}
     {invalid&&<p role="alert" className="text-sm text-destructive">Invalid invitation link. Ask the owner for a new link.</p>}
     {feedback&&<p role="status" className="rounded-xl border border-border bg-card p-3 text-sm break-words">{feedback}</p>}
-    <Link to="/account" className="block min-h-11 text-center text-sm font-semibold text-primary">Back to my account</Link>
+    {portal?<Link to="/portal" className="block min-h-11 text-center text-sm font-semibold text-primary">Portal home</Link>:<Link to="/account" className="block min-h-11 text-center text-sm font-semibold text-primary">Back to my account</Link>}
   </div>;
 }
