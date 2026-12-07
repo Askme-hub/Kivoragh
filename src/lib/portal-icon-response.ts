@@ -6,6 +6,11 @@ import * as pickup from "./portal-icons/pickup";
 const icons={seller,admin,pos,pickup};
 export function portalIconResponse(request:Request):Response|null{
  const url=new URL(request.url);
+ const portal=portalForHost(url.hostname);
+ if(["/app-icon-v2.png","/app-touch-v2.png"].includes(url.pathname)&&["GET","HEAD"].includes(request.method)){
+  const target=portal?"/portal-brand/"+portal.kind+"-"+(url.pathname==="/app-touch-v2.png"?"192":"192")+"-v2.png":url.pathname==="/app-touch-v2.png"?"/apple-touch-icon.png":"/icon-192.png";
+  return new Response(null,{status:302,headers:{Location:target,"Cache-Control":"no-store"}});
+ }
  const match=/^\/portal-brand\/(seller|admin|pos|pickup)-(192|512)-v2\.png$/.exec(url.pathname);
  if(!match||!["GET","HEAD"].includes(request.method))return null;
  const kind=match[1] as keyof typeof icons;
