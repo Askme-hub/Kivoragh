@@ -1,3 +1,5 @@
+import { CustomerPickupCollection } from "@/components/pickup/CustomerPickupCollection";
+import { useAuth } from "@/hooks/use-auth";
 import { OrderTracking } from "@/components/OrderTracking";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DestinationLink } from "@/components/DestinationLink";
@@ -187,6 +189,7 @@ function CancelBlock({ order, foodStatus }: { order: any; foodStatus?: string | 
 
 function OrderDetails() {
   const { id } = Route.useParams();
+  const { user } = useAuth();
   const addToCart = useShop((s) => s.addToCart);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
@@ -400,6 +403,7 @@ function OrderDetails() {
       </div>
 
       <OrderTracking orderId={data.id} userId={data.user_id} />
+      {user?.id===data.user_id&&data.delivery_type==="pickup"&&!foodOrderDetails&&<CustomerPickupCollection key={user.id+":"+data.id} orderId={data.id} userId={user.id}/>}
 
       {/* Delivery / Shipping Card */}
       <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
