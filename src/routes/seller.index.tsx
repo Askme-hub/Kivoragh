@@ -1,3 +1,4 @@
+import { usePortal } from "@/components/PortalLanding";
 import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
 import { PushToggle } from "@/components/PushToggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/seller/")({
 });
 
 function SellerDashboard() {
+  const portal=usePortal();
   const { user } = useAuth();
   const { data: isSeller, isLoading: roleLoading } = useIsSeller(user);
   const { data: profile, isLoading: profileLoading, refetch } = useSellerProfile(user);
@@ -47,8 +49,7 @@ function SellerDashboard() {
           You'll be able to upload products once an admin approves you.
         </p>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button asChild><Link to="/"><ShoppingBag /> Continue shopping</Link></Button>
-          <Button asChild variant="outline"><Link to="/categories">Browse categories</Link></Button>
+          {portal?<Button asChild><Link to="/portal">Portal home</Link></Button>:<><Button asChild><Link to="/"><ShoppingBag /> Continue shopping</Link></Button><Button asChild variant="outline"><Link to="/categories">Browse categories</Link></Button></>}
         </div>
       </div>
     );
@@ -168,7 +169,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
                     <a href={`https://wa.me/?text=${encodeURIComponent(`Shop ${shopName} on Kivora 🛍️ https://kivoragh.shop/shop/${slug}`)}`} target="_blank" rel="noreferrer"><Share2 /> Share</a>
                   </Button>
                   <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
-                    <Link to="/shop/$slug" params={{ slug }}><ExternalLink /> View shop</Link>
+                    <a href={`https://kivoragh.shop/shop/${encodeURIComponent(slug)}`} target="_blank" rel="noopener noreferrer"><ExternalLink /> View public shop</a>
                   </Button>
                 </>
               )}

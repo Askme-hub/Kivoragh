@@ -578,3 +578,45 @@
 @media (max-width: 767px) {
   .storefront-shell [class*="backdrop-blur"] { backdrop-filter: none; }
 }
+
+
+/* Business portal branding: independent from the customer marketplace. */
+html[data-portal="seller"] { --portal-color:#6d28d9; --portal-light:#a78bfa; --portal-hue:275; }
+html[data-portal="admin"] { --portal-color:#1e3a8a; --portal-light:#93c5fd; --portal-hue:255; }
+html[data-portal="pos"] { --portal-color:#0f766e; --portal-light:#5eead4; --portal-hue:185; }
+html[data-portal="pickup"] { --portal-color:#166534; --portal-light:#86efac; --portal-hue:150; }
+html[data-portal] {
+  --primary:var(--portal-color); --primary-foreground:#fff; --ring:var(--primary);
+  --primary-soft:color-mix(in srgb,var(--primary) 10%,white);
+  --accent:var(--primary-soft); --accent-foreground:var(--primary);
+  --background:#f4f6fa; --foreground:#172033;
+  --card:#fff; --card-foreground:var(--foreground); --popover:var(--card); --popover-foreground:var(--foreground);
+  --muted:#edf0f5; --muted-foreground:#536174; --border:#dce2ea; --input:#dce2ea;
+  --secondary:#283449; --secondary-foreground:#fff;
+  --sidebar:#fff; --sidebar-foreground:#172033; --sidebar-primary:var(--primary); --sidebar-primary-foreground:#fff;
+  --sidebar-accent:var(--primary-soft); --sidebar-accent-foreground:var(--primary); --sidebar-ring:var(--primary); --sidebar-border:var(--border);
+  --dashboard-surface:var(--background); --dashboard-ink:var(--foreground); --chart-1:var(--primary);
+}
+html.dark[data-portal] {
+  --primary:var(--portal-light); --primary-foreground:#101827; --ring:var(--primary);
+  --primary-soft:color-mix(in srgb,var(--portal-color) 35%,#172033);
+  --accent:var(--primary-soft); --accent-foreground:var(--primary);
+  --background:#101827; --foreground:#edf2fa; --card:#192337; --card-foreground:var(--foreground);
+  --popover:var(--card); --popover-foreground:var(--foreground);
+  --muted:#253148; --muted-foreground:#b1bed0; --border:#34425a; --input:#34425a;
+  --secondary:#253148; --secondary-foreground:var(--foreground);
+  --sidebar:var(--card); --sidebar-foreground:var(--foreground); --sidebar-primary:var(--primary);
+  --sidebar-primary-foreground:var(--primary-foreground); --sidebar-accent:var(--primary-soft);
+  --sidebar-accent-foreground:var(--primary); --sidebar-ring:var(--primary); --sidebar-border:var(--border);
+  --dashboard-surface:var(--background); --dashboard-ink:var(--foreground); --chart-1:var(--primary);
+}
+html[data-portal] .workspace-admin {
+  --sidebar:color-mix(in srgb,var(--portal-color) 30%,#101827);
+  --sidebar-foreground:#edf2fa;
+  --sidebar-accent:color-mix(in srgb,var(--portal-color) 45%,#101827);
+  --sidebar-accent-foreground:#edf2fa;
+}
+html[data-portal] .btn-hot { background-image:none; background-color:var(--primary); color:var(--primary-foreground); box-shadow:none; }
+html[data-portal] .gradient-primary { background-image:linear-gradient(135deg,var(--portal-color),color-mix(in srgb,var(--portal-color) 75%,#101827)); }
+html[data-portal] ::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--primary) 45%,transparent); }
+html[data-portal] .kivora-glow, html[data-portal] .kivora-shadow { box-shadow:0 8px 28px color-mix(in srgb,var(--portal-color) 12%,transparent); }

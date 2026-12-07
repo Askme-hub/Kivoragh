@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Store, ShieldCheck, ScanBarcode, PackageCheck, LogOut } from "lucide-react";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
-import { MARKETPLACE_ORIGIN, portalForHost, type Portal } from "@/lib/portal-domains";
+import { portalForHost, type Portal } from "@/lib/portal-domains";
 
 const subscribe = () => () => {};
 export function usePortal() {
@@ -25,7 +25,7 @@ export function PortalLanding({ portal }: { portal: Portal }) {
   }
   return <section className="mx-auto flex min-h-[75dvh] w-full max-w-md flex-col justify-center gap-5 px-5 py-10">
     <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
-      <div className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon size={28}/></div>
+      <div className="flex items-center gap-3"><img src={`/portal-brand/${portal.kind}-192-v2.png`} alt="" className="size-14 rounded-2xl"/><Icon size={25} className="text-primary"/></div>
       <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Kivora Ghana · Business workspace</p>
       <h1 className="font-display text-2xl font-bold">{portal.name}</h1>
       <p className="text-sm text-muted-foreground">{portal.description}</p>
@@ -40,6 +40,6 @@ export function PortalLanding({ portal }: { portal: Portal }) {
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
       </>}
     </div>
-    <a href={MARKETPLACE_ORIGIN} className="text-center text-sm font-semibold text-primary">Back to Kivora marketplace</a>
+
   </section>;
 }

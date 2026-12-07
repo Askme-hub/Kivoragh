@@ -36,7 +36,7 @@ function StaffPage() {
     refetchInterval: 15000,
   });
   const rows = query.data ?? [];
-  const link = invite && typeof window !== "undefined" ? window.location.origin + "/staff-invite#invite=" + invite.invitation_token : "";
+  const link = invite && typeof window !== "undefined" ? (window.location.hostname==="seller.kivoragh.shop"?"https://pos.kivoragh.shop":window.location.origin) + "/staff-invite#invite=" + invite.invitation_token : "";
   const create = async () => {
     if (busy || name.trim().length < 2 || name.trim().length > 100) return;
     setBusy("create"); setFeedback(""); setInvite(null);

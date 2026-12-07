@@ -854,6 +854,87 @@ export type Database = {
           },
         ]
       }
+      mobile_auth_rate_buckets: {
+        Row: {
+          bucket: string
+          hits: number
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          hits: number
+          window_start: string
+        }
+        Update: {
+          bucket?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
+      mobile_phone_challenges: {
+        Row: {
+          attempts: number
+          challenge_id: string
+          code_hash: string
+          expires_at: string
+          phone: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          challenge_id: string
+          code_hash: string
+          expires_at: string
+          phone: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          challenge_id?: string
+          code_hash?: string
+          expires_at?: string
+          phone?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mobile_recovery_challenges: {
+        Row: {
+          attempts: number
+          challenge_id: string
+          code_hash: string
+          consumed_at: string | null
+          expires_at: string
+          owner_verified_at: string
+          phone: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          challenge_id: string
+          code_hash: string
+          consumed_at?: string | null
+          expires_at: string
+          owner_verified_at: string
+          phone: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          challenge_id?: string
+          code_hash?: string
+          consumed_at?: string | null
+          expires_at?: string
+          owner_verified_at?: string
+          phone?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       moolre_payout_attempts: {
         Row: {
           amount: number
@@ -1266,6 +1347,34 @@ export type Database = {
           provider?: string | null
           seller_id?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      phone_signup_challenges: {
+        Row: {
+          attempts: number
+          challenge_id: string
+          code_hash: string
+          consumed_at: string | null
+          expires_at: string
+          phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          challenge_id: string
+          code_hash: string
+          consumed_at?: string | null
+          expires_at: string
+          phone: string
+        }
+        Update: {
+          attempts?: number
+          challenge_id?: string
+          code_hash?: string
+          consumed_at?: string | null
+          expires_at?: string
+          phone?: string
         }
         Relationships: []
       }
@@ -2591,6 +2700,23 @@ export type Database = {
       manage_store_staff_member: {
         Args: { _action: string; _membership_id: string }
         Returns: Json
+      }
+      mobile_auth_rate_hit: {
+        Args: { p_bucket: string; p_limit: number; p_seconds: number }
+        Returns: boolean
+      }
+      mobile_claim_recovery: {
+        Args: { p_challenge: string; p_hash: string; p_phone: string }
+        Returns: string
+      }
+      mobile_verify_phone: {
+        Args: {
+          p_challenge: string
+          p_hash: string
+          p_phone: string
+          p_user: string
+        }
+        Returns: string
       }
       open_staff_pos_shift: {
         Args: { _opening_cash: number; _seller_id: string; _shift_id: string }

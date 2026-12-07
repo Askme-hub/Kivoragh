@@ -1,9 +1,13 @@
+import { portalAllowsPage, portalForHost } from "@/lib/portal-domains";
+import { portalThemes } from "@/lib/portal-pwa";
 import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { usePortal } from "@/components/PortalLanding";
 import { WhatsAppSupport } from "@/components/WhatsAppSupport";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  redirect,
+  Navigate,
   Link,
   createRootRouteWithContext,
   useRouter,
@@ -93,6 +97,11 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: ({ location }) => {
+    if (typeof window === "undefined") return;
+    const portal = portalForHost(window.location.hostname);
+    if (portal && !portalAllowsPage(portal,location.pathname)) throw redirect({to:"/portal",replace:true});
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -106,7 +115,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "Kivora Ghana — Everything You Need" },
       { name: "twitter:description", content: "Shop everything you need on Kivora Ghana." },
-      { name: "theme-color", content: "#ff7a00" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
@@ -117,15 +125,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" },
-      { rel: "icon", type: "image/png", href: "/favicon.png" },
+
       { rel: "manifest", href: "/app-manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "apple-touch-icon", href: "/app-touch-v2.png" },
       { rel: "apple-touch-startup-image", href: "/splash-1170x2532.png", media: "(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" },
       { rel: "apple-touch-startup-image", href: "/splash-1284x2778.png", media: "(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" },
       { rel: "apple-touch-startup-image", href: "/splash-1125x2436.png", media: "(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" },
       { rel: "apple-touch-startup-image", href: "/splash-828x1792.png", media: "(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" },
       { rel: "apple-touch-startup-image", href: "/splash-1536x2048.png", media: "(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icon-192.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/app-icon-v2.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -137,12 +145,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: React.ReactNode }) {
   const portal=usePortal();
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
         <meta name="apple-mobile-web-app-title" content={portal?.name ?? "Kivora"}/>
-        {portal && <link rel="icon" type="image/svg+xml" href={`/portal-icons/${portal.kind}.svg`}/>}
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <meta name="theme-color" content={portal ? portalThemes[portal.kind].color : "#ff7a00"}/>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + `;(function(){var h=location.hostname;var p={"seller.kivoragh.shop":"seller","admin.kivoragh.shop":"admin","pos.kivoragh.shop":"pos","pickup.kivoragh.shop":"pickup"};if(Object.prototype.hasOwnProperty.call(p,h))document.documentElement.dataset.portal=p[h];})();` }} />
       </head>
       <body>
         {children}
@@ -157,7 +165,7 @@ function RootComponent() {
   const path = useRouterState({ select: state => state.location.pathname.replace(/\/$/, "") || "/" });
   const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
   const portal=usePortal();
-  const workspace = path === "/portal" || (!!portal && ["/","/login","/forgot-password","/reset-password"].includes(path)) || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
+  const workspace = !!portal || path === "/portal" || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
 
   const mobileNav = !workspace && !isMobileFocusRoute(path);
@@ -167,6 +175,8 @@ function RootComponent() {
   useEffect(() => {
     void registerServiceWorker();
   }, []);
+
+  if (portal && !portalAllowsPage(portal,path)) return <Navigate to="/portal" replace />;
 
   // Guest scanner is intentionally isolated from account and marketplace UI.
   if (scannerOnly) return <main className="min-h-dvh bg-background"><Outlet /></main>;

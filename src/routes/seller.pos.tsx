@@ -1,3 +1,4 @@
+import { usePortal } from "@/components/PortalLanding";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -37,6 +38,7 @@ const TABS: { id: Tab; label: string; icon: typeof Calculator }[] = [
 ];
 
 function PosDashboard() {
+  const portal=usePortal();
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("sell");
   const [now, setNow] = useState<Date | null>(null);
@@ -80,7 +82,7 @@ function PosDashboard() {
     <div className="dashboard-canvas flex min-h-dvh w-full min-w-0 flex-col">
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="flex min-w-0 items-center gap-1.5 px-2 py-2 sm:gap-2 sm:px-4">
-          <Link to="/seller" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted" aria-label="Back to Seller Hub">
+          <Link to={portal?.kind==="pos"?"/portal":"/seller"} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-muted" aria-label={portal?.kind==="pos"?"POS portal home":"Back to Seller Hub"}>
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="flex min-w-0 flex-1 items-center gap-2">
