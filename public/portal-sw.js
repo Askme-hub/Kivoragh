@@ -1,7 +1,13 @@
 // Business workspaces are network-only. Never cache private dashboard data,
 // customer records, authenticated API responses, or payment transactions.
 self.addEventListener("install",()=>self.skipWaiting());
-self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+  // If this origin previously served the shopper app, retire its obsolete caches.
+  const names=await caches.keys();
+  const old=new Set(["html-navigations","images","static-assets","public-catalogue-images-v2"]);
+  await Promise.all(names.filter(name=>old.has(name)||name.startsWith("workbox-precache")).map(name=>caches.delete(name)));
+  await self.clients.claim();
+})()));
 self.addEventListener("fetch",event=>{
   const request=event.request;
   if(request.method!=="GET"||request.mode!=="navigate"||new URL(request.url).origin!==self.location.origin)return;
