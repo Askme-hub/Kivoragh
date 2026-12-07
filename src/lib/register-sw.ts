@@ -1,3 +1,5 @@
+import { portalForHost } from "./portal-domains";
+
 const SW_URL = "/sw.js";
 
 function isBlockedContext(): boolean {
@@ -9,6 +11,7 @@ function isBlockedContext(): boolean {
     return true;
   }
   const host = window.location.hostname;
+  if (portalForHost(host)) return true;
   if (host.startsWith("id-preview--") || host.startsWith("preview--")) return true;
   if (host === "lovableproject.com" || host.endsWith(".lovableproject.com")) return true;
   if (host === "lovableproject-dev.com" || host.endsWith(".lovableproject-dev.com")) return true;
