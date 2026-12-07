@@ -21,7 +21,7 @@ function AdminOverview() {
     queryKey: ["admin-overview"],
     refetchInterval: 60_000,
     queryFn: async () => {
-      const [products, sellers, orders, withdrawals, pendingP, pendingS, issues, verif, unpaid, refunds, reports, users, approved] = await Promise.all([
+      const [products, sellers, orders, withdrawals, pendingP, pendingS, issues, verif, unpaid, refunds, reports, users, approved, pickupApproved, pickupPending] = await Promise.all([
         supabase.from("products").select("id", { count: "exact", head: true }),
         supabase.from("seller_profiles").select("user_id, shop_name, status, created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(4),
         supabase.from("orders").select("id, total, status, payment_status, created_at, order_number", { count: "exact" }).order("created_at", { ascending: false }).limit(4),
@@ -35,10 +35,12 @@ function AdminOverview() {
         supabase.from("chat_reports").select("id", {count:"exact",head:true}).eq("status","open"),
         supabase.from("profiles").select("id", {count:"exact",head:true}),
         supabase.from("seller_profiles").select("user_id", {count:"exact",head:true}).eq("status","approved"),
+        supabase.from("pickup_stations").select("id",{count:"exact",head:true}).eq("status","approved"),
+        supabase.from("pickup_stations").select("id",{count:"exact",head:true}).eq("status","pending_review"),
       ]);
       const count = (r: {count:number|null;error:unknown}) => r.error ? null : r.count;
       return {
-        profileCount: count(users), approvedSellers: count(approved), pendingRefunds: count(refunds), openReports: count(reports),
+        pickupApproved:count(pickupApproved),pickupPending:count(pickupPending),profileCount: count(users), approvedSellers: count(approved), pendingRefunds: count(refunds), openReports: count(reports),
         recentOrdersError: !!orders.error, recentSellersError: !!sellers.error,
         productCount: count(products),
         pendingProducts: count(pendingP),
@@ -67,6 +69,7 @@ function AdminOverview() {
     { to: "/admin/orders" as const, label: "Refunds to process", n: data?.pendingRefunds, icon: Wallet },
     { to: "/admin/issues" as const, label: "Open order issues", n: data?.openIssues, icon: LifeBuoy },
     { to: "/admin/products" as const, label: "Products to approve", n: data?.pendingProducts, icon: Box },
+    { to: "/admin/pickup-stations" as const, label: "Pickup applications", n: data?.pickupPending, icon: PackageCheck },
     { to: "/admin/sellers" as const, label: "Seller applications", n: data?.pendingSellers, icon: Store },
     { to: "/admin/sellers" as const, label: "Verification requests", n: data?.pendingVerif, icon: BadgeCheck },
     { to: "/admin/orders" as const, label: "Orders to process", n: data?.pendingOrders, icon: ShoppingBag },
@@ -74,6 +77,7 @@ function AdminOverview() {
   ];
   const actions = [
     { to: "/admin/finance" as const, label: "Finance", icon: Wallet },
+    { to: "/admin/pickup-stations" as const, label: "Pickup network", icon: PackageCheck },
     { to: "/admin/delivery" as const, label: "Delivery fees", icon: Truck },
     { to: "/admin/content" as const, label: "Site content", icon: FileText },
     { to: "/admin/banners" as const, label: "Banners", icon: Image },
@@ -82,13 +86,13 @@ function AdminOverview() {
     { to: "/admin/messages" as const, label: "Messages", icon: Mail },
     { to: "/admin/users" as const, label: "Users & roles", icon: Users },
   ];
-  const unavailable = isError || data?.approvedSellers == null || [...stats.map(s=>s.value), ...tasks.map(t=>t.n)].some(n=>n==null) || data?.recentOrdersError || data?.recentSellersError;
+  const unavailable = isError || data?.approvedSellers == null || data?.pickupApproved == null || [...stats.map(s=>s.value), ...tasks.map(t=>t.n)].some(n=>n==null) || data?.recentOrdersError || data?.recentSellersError;
   return (
     <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 pb-8 pt-4 sm:px-5 lg:px-6">
-      <section className="relative isolate overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-6">
-        <div className="pointer-events-none absolute -right-14 -top-24 -z-10 h-64 w-64 rounded-full bg-[#ff7a00]/15"/>
+      <section className="relative isolate overflow-hidden rounded-3xl bg-[#172554] p-4 text-white sm:p-6">
+        <div className="pointer-events-none absolute -right-14 -top-24 -z-10 h-64 w-64 rounded-full bg-blue-400/15"/>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1"><p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#ffb76c]"><ShieldCheck size={16}/> MARKETPLACE CONTROL</p><h1 className="mt-2 break-words font-display text-2xl font-bold sm:text-3xl">Admin overview</h1><p className="mt-2 text-sm text-white/75">Monitor Kivora and manage the operations that need your attention.</p></div>
+          <div className="min-w-0 flex-1"><p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-blue-200"><ShieldCheck size={16}/> MARKETPLACE CONTROL</p><h1 className="mt-2 break-words font-display text-2xl font-bold sm:text-3xl">Admin overview</h1><p className="mt-2 text-sm text-white/75">Monitor Kivora and manage the operations that need your attention.</p></div>
           <button type="button" onClick={()=>refetch()} disabled={isFetching} aria-label="Refresh dashboard" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10 disabled:opacity-50"><RefreshCw size={18} className={isFetching?"animate-spin":""}/></button>
         </div>
         <p className="mt-4 text-xs text-white/70">{isPending?"Loading dashboard…":isError?"Dashboard unavailable":dataUpdatedAt?`Last refreshed ${new Date(dataUpdatedAt).toLocaleTimeString("en-GH",{hour:"2-digit",minute:"2-digit"})}`:""}</p>
@@ -97,13 +101,14 @@ function AdminOverview() {
       <section aria-label="Marketplace metrics" className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {stats.map(({label,value,detail,icon:Icon,to})=><Link to={to} key={label} className="min-w-0 rounded-2xl border border-border bg-card p-3 hover:border-primary/40 sm:p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary"><Icon size={20}/></span><p className="mt-3 break-words font-display text-2xl font-bold tabular-nums">{metric(value)}</p><p className="mt-1 text-sm font-semibold">{label}</p><p className="mt-1 break-words text-xs text-muted-foreground">{detail}</p></Link>)}
       </section>
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><PackageCheck size={23}/></span><div><h2 className="font-display text-lg font-bold">Pickup network</h2><p className="text-xs text-muted-foreground">Station onboarding and review</p></div></div><Link to="/admin/pickup-stations" className="flex min-h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">Manage stations <ChevronRight size={16}/></Link></div><div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-muted/70 p-3"><p className="text-xs text-muted-foreground">Approved stations</p><p className="mt-1 text-2xl font-bold tabular-nums">{metric(data?.pickupApproved)}</p></div><div className="rounded-xl bg-muted/70 p-3"><p className="text-xs text-muted-foreground">Awaiting approval</p><p className="mt-1 text-2xl font-bold tabular-nums">{metric(data?.pickupPending)}</p></div></div></section>
       <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
         <h2 className="font-display text-lg font-bold">Needs your attention</h2><p className="mt-1 text-xs text-muted-foreground">Review the outstanding requests and queues.</p>
         <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {tasks.map(({to,label,n,icon:Icon})=><Link key={label} to={to} className="flex min-h-16 min-w-0 items-center gap-2 rounded-xl border border-border p-3 hover:border-primary/40"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-primary"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words text-sm font-semibold">{label}</span><span className={`shrink-0 rounded-lg px-2 py-1 text-sm font-bold tabular-nums ${n!=null&&n>0?"bg-primary-soft text-primary":"bg-muted text-muted-foreground"}`}>{metric(n)}</span><ChevronRight size={15} className="shrink-0 text-muted-foreground"/></Link>)}
         </div>
       </section>
-      <section className="rounded-2xl border border-border bg-card p-3 sm:p-5"><h2 className="font-display text-lg font-bold">Quick actions</h2><div className="mt-3 grid min-w-0 grid-cols-2 gap-2 min-[360px]:grid-cols-4 2xl:grid-cols-8">{actions.map(({to,label,icon:Icon})=><Link key={to} to={to} className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center hover:bg-primary-soft"><Icon size={22} className="text-primary"/><span className="break-words text-xs font-semibold">{label}</span></Link>)}</div></section>
+      <section className="rounded-2xl border border-border bg-card p-3 sm:p-5"><h2 className="font-display text-lg font-bold">Quick actions</h2><div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-5">{actions.map(({to,label,icon:Icon})=><Link key={to} to={to} className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center hover:bg-primary-soft"><Icon size={22} className="text-primary"/><span className="break-words text-xs font-semibold">{label}</span></Link>)}</div></section>
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(260px,.8fr)]">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-lg font-bold">Recent orders</h2><Link to="/admin/orders" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary">View all <ArrowRight size={15}/></Link></div>
