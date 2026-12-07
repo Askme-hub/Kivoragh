@@ -44,6 +44,10 @@ BEGIN
     RAISE EXCEPTION 'Parcel operations must remain disabled before release';
   END IF;
 
+  IF (SELECT collection_verification_enabled FROM public.pickup_settings WHERE id=true) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Collection verification must remain disabled before release';
+  END IF;
+
   -- Hold the write locks until rollback. This avoids exposing temporary trigger
   -- changes to other sessions. Never disable ALL triggers or session replication.
   LOCK TABLE public.orders,public.order_items IN SHARE ROW EXCLUSIVE MODE;
@@ -169,23 +173,10 @@ BEGIN
   PERFORM pg_temp.parcel_expect_error(format('SELECT public.pickup_issue_collection_code(%L)',parcel2),'Eligible prepaid received parcel required');
   challenge:=public.pickup_issue_collection_code(parcel);
   first_code:=challenge->>'code';
-  IF first_code IS NULL OR first_code !~ '^[0-9]{8} WHERE parcel_id=parcel)<>2 THEN RAISE EXCEPTION 'Missing or duplicate custody events'; END IF;
-  IF (SELECT status FROM public.pickup_parcels WHERE id=parcel)<>'received' THEN RAISE EXCEPTION 'Receipt state missing'; END IF;
-  PERFORM public.pickup_manage_member((inv->>'member_id')::uuid,'revoke');
-  PERFORM pg_temp.parcel_actor(agent);
-  PERFORM pg_temp.parcel_expect_error(format('SELECT public.pickup_receive_parcel(%L,%L)',st,barcode),'Station operator required');
-  PERFORM pg_temp.parcel_expect_error(format('SELECT public.pickup_parcel_workspace(%L)',st),'Station operator required');
-
-  RESET ROLE;
-  IF (SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id) FROM public.orders o WHERE o.id IN (ord,ord2)) IS DISTINCT FROM before_orders
-    OR (SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM public.order_items i WHERE i.order_id IN (ord,ord2)) IS DISTINCT FROM before_items THEN
-    RAISE EXCEPTION 'Parcel operation altered fixture order records';
+  IF first_code IS NULL OR length(first_code) <> 8
+     OR translate(first_code, '0123456789', '') <> '' THEN
+    RAISE EXCEPTION 'Invalid generated collection code';
   END IF;
-  PERFORM pg_temp.parcel_expect_error(format('UPDATE public.pickup_parcel_events SET actor_id=%L WHERE parcel_id=%L',outsider,parcel),'immutable');
-  RAISE NOTICE 'PASS: custody, workspace, customer-only codes, expiry, issuance and attempt limits, replay prevention, immutable handover proof and unchanged order records';
-END $$;
-ROLLBACK;
- THEN RAISE EXCEPTION 'Invalid generated collection code'; END IF;
   wrong_code:=CASE WHEN left(first_code,1)='0' THEN '1' ELSE '0' END||substr(first_code,2);
   PERFORM pg_temp.parcel_expect_error(format('SELECT public.pickup_issue_collection_code(%L)',parcel),'Collection code request limit reached');
   PERFORM pg_temp.parcel_actor(outsider);
@@ -236,6 +227,7 @@ ROLLBACK;
   PERFORM pg_temp.parcel_actor(agent);
   PERFORM pg_temp.parcel_expect_error(format('SELECT public.pickup_receive_parcel(%L,%L)',st,barcode),'Station operator required');
   PERFORM pg_temp.parcel_expect_error(format('SELECT public.pickup_parcel_workspace(%L)',st),'Station operator required');
+  PERFORM pg_temp.parcel_expect_error(format('SELECT public.pickup_confirm_collection(%L,%L,%L)',st,barcode,final_code),'Station operator required');
 
   RESET ROLE;
   IF (SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id) FROM public.orders o WHERE o.id IN (ord,ord2)) IS DISTINCT FROM before_orders
@@ -243,6 +235,6 @@ ROLLBACK;
     RAISE EXCEPTION 'Parcel operation altered fixture order records';
   END IF;
   PERFORM pg_temp.parcel_expect_error(format('UPDATE public.pickup_parcel_events SET actor_id=%L WHERE parcel_id=%L',outsider,parcel),'immutable');
-  RAISE NOTICE 'PASS: custody and workspace scope, release gate, safe station fields, filters, pagination and revocation';
+  RAISE NOTICE 'PASS: custody, workspace, customer-only codes, expiry, issuance and attempt limits, replay prevention, immutable handover proof and unchanged order records';
 END $$;
 ROLLBACK;
