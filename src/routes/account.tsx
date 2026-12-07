@@ -3,6 +3,7 @@ import { MessageCircle, Phone, HelpCircle, Package, Mail, Star, Ticket, Heart, S
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { PickupTransportQuotes } from "@/components/pickup/PickupTransportQuotes";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { formatGHC } from "@/lib/store";
 import { useProfile } from "@/lib/profile";
@@ -38,6 +39,8 @@ const money = formatGHC;
 function Account() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const [showPickupQuotes,setShowPickupQuotes]=useState(false);
+  const pickupQuoteAvailability=useQuery({queryKey:["pickup-transport-quotes",user?.id,"customer",0],enabled:!!user,queryFn:async()=>{const r=await (supabase as any).rpc("pickup_transport_quote_workspace",{_side:"customer",_offset:0});if(r.error)throw r.error;return r.data as {enabled:boolean;quotes:unknown[]};},retry:false,refetchOnWindowFocus:"always"});
   const { data: isAdmin } = useIsAdmin(user);
   const { data: isSeller } = useIsSeller(user);
   const { data: profile } = useProfile(user?.id);
@@ -124,6 +127,7 @@ function Account() {
           </div>
         </section>
       </div>
+      {pickupQuoteAvailability.isSuccess&&(pickupQuoteAvailability.data.enabled||pickupQuoteAvailability.data.quotes?.length>0)&&<section className="rounded-lg border border-border bg-card p-3 sm:p-4"><button type="button" aria-expanded={showPickupQuotes} onClick={()=>setShowPickupQuotes(v=>!v)} className="flex min-h-11 w-full items-center gap-3 text-left"><Package size={20} className="shrink-0 text-primary"/><span className="flex-1 font-semibold">Pickup quotations</span><ChevronRight size={16}/></button>{showPickupQuotes&&<div className="mt-3"><PickupTransportQuotes key={user.id} userId={user.id} side="customer"/></div>}</section>}
       <section className="rounded-lg border border-border bg-card p-3 sm:p-4">
         <h2 className="mb-2 text-base font-bold">Business</h2>
         <Link to="/seller" className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></Link>
