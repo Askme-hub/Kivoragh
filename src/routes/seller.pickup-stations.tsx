@@ -5,6 +5,7 @@ import { MapPin, Phone, Store, RefreshCw, Search, Clock3, Handshake, PackageChec
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { PickupAgreements } from "@/components/pickup/PickupAgreements";
+import { PickupTransportQuotes } from "@/components/pickup/PickupTransportQuotes";
 import { PickupParcelWorkspace } from "@/components/pickup/PickupParcelWorkspace";
 import { PickupInbox } from "@/components/pickup/PickupInbox";
 import { pickupDb, pickupError, feeText } from "@/components/pickup/ApprovedStationTools";
@@ -21,7 +22,7 @@ const field="min-h-11 min-w-0 rounded-xl border border-input bg-background px-3 
 function SellerPickupDirectory(){
   const {user}=useAuth();const qc=useQueryClient();
   const [region,setRegion]=useState("");const [input,setInput]=useState("");const [search,setSearch]=useState("");const [page,setPage]=useState(0);
-  const [tab,setTab]=useState<"discover"|"agreements"|"messages"|"parcels">("discover");
+  const [tab,setTab]=useState<"discover"|"agreements"|"messages"|"parcels"|"quotes">("discover");
   const [thread,setThread]=useState<string|null>(null);
   const q=useQuery({queryKey:["pickup-directory",user?.id,region,search,page],enabled:!!user,queryFn:async()=>{
     const r=await pickupDb.rpc("pickup_marketplace_list",{_region:region||null,_query:search||null,_limit:pageSize,_offset:page*pageSize});
@@ -34,7 +35,8 @@ function SellerPickupDirectory(){
   const refresh=()=>Promise.all([qc.invalidateQueries({queryKey:["pickup-directory",user?.id]}),qc.invalidateQueries({queryKey:["pickup-seller-partnerships",user?.id]})]);
   return <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
     <section className="rounded-3xl bg-[#4c1d95] p-5 text-white sm:p-7"><p className="flex items-center gap-2 text-xs font-bold tracking-wider text-violet-200"><PackageCheck size={18}/> KIVORA PICKUP NETWORK</p><h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Pickup partner hub</h1><p className="mt-2 max-w-xl text-sm text-violet-100">Discover stations, manage partnerships, communicate with operators and track assigned parcels.</p></section>
-    <nav aria-label="Pickup marketplace sections" className="grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-4 border border-border bg-card p-1.5">{([{id:"discover",title:"Discover",icon:Search},{id:"agreements",title:"Agreements",icon:Handshake},{id:"messages",title:"Messages",icon:MessageCircle},{id:"parcels",title:"Parcels",icon:PackageCheck}] as const).map(({id,title,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-bold sm:flex-row sm:gap-2 sm:text-sm ${tab===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted"}`}><Icon size={17}/>{title}</button>)}</nav>
+    <nav aria-label="Pickup marketplace sections" className="grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-5 border border-border bg-card p-1.5">{([{id:"discover",title:"Discover",icon:Search},{id:"agreements",title:"Agreements",icon:Handshake},{id:"messages",title:"Messages",icon:MessageCircle},{id:"parcels",title:"Parcels",icon:PackageCheck},{id:"quotes",title:"Quotes",icon:Clock3}] as const).map(({id,title,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-bold sm:flex-row sm:gap-2 sm:text-sm ${tab===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted"}`}><Icon size={17}/>{title}</button>)}</nav>
+    {tab==="quotes"&&user&&<PickupTransportQuotes key={user.id} userId={user.id} side="seller"/>}
     {tab==="parcels"&&user&&<PickupParcelWorkspace userId={user.id}/>}
     {tab==="agreements"&&user&&<PickupAgreements userId={user.id} side="seller" labels={Object.fromEntries((q.data??[]).map(s=>[s.station_id,s.business_name]))}/>}
     {tab==="messages"&&user&&<PickupInbox key={thread??"inbox"} userId={user.id} side="seller" initialThread={thread}/>}
