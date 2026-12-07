@@ -10,6 +10,7 @@ import { useIsSeller } from "@/hooks/use-seller";
 import { useSiteContent, telHref, waNumber } from "@/lib/site-content";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { SELLER_ORIGIN, ADMIN_ORIGIN, POS_ORIGIN } from "@/lib/portal-domains";
 
 export const Route = createFileRoute("/account")({
   component: Account,
@@ -126,9 +127,9 @@ function Account() {
       </div>
       <section className="rounded-lg border border-border bg-card p-3 sm:p-4">
         <h2 className="mb-2 text-base font-bold">Business</h2>
-        <Link to="/seller" className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></Link>
-        <Link to="/staff-invite" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Store size={20} className="shrink-0 text-primary"/><span className="flex-1">My store memberships</span><ChevronRight size={18}/></Link>
-        {isAdmin && <Link to="/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></Link>}
+        <a href={SELLER_ORIGIN+"/portal"} className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></a>
+        <a href={POS_ORIGIN+"/staff-invite"} className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Store size={20} className="shrink-0 text-primary"/><span className="flex-1">My store memberships</span><ChevronRight size={18}/></a>
+        {isAdmin && <a href={ADMIN_ORIGIN+"/portal"} className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></a>\n}
       </section>
       <InstallAppButton/>
       <button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><LogOut size={18}/>{signingOut ? "Signing out…" : "Log out"}</button>
@@ -138,5 +139,6 @@ function Account() {
 }
 
 function AccountRow({icon: Icon,label,to,hash}: Shortcut & {hash?: string}) {
+  if(to==="/seller")return <a href={SELLER_ORIGIN+"/portal"} className="flex min-h-14 min-w-0 items-center gap-3 py-2 text-sm font-medium hover:text-primary"><span className="grid h-9 w-9 shrink-0 place-items-center text-foreground"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></a>;
   return <Link to={to} hash={hash} className="flex min-h-14 min-w-0 items-center gap-3 py-2 text-sm font-medium hover:text-primary"><span className="grid h-9 w-9 shrink-0 place-items-center text-foreground"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
 }
