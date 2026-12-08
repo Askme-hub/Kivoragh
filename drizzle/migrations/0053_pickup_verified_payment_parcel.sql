@@ -31,6 +31,14 @@ BEGIN
   IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status NOT IN ('pending_payment','placed','cancelled') THEN
     RAISE EXCEPTION 'Use the pickup parcel workflow for this order';
   END IF;
+  IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status='placed' AND NEW.payment_status IS DISTINCT FROM 'paid' THEN
+    RAISE EXCEPTION 'Partner order payment must be verified first';
+  END IF;
+  IF NEW.amount_paid IS DISTINCT FROM OLD.amount_paid AND NOT (NEW.payment_status='paid' AND OLD.payment_status IS DISTINCT FROM 'paid'
+    AND NEW.amount_paid=v_a.order_total) THEN RAISE EXCEPTION 'Partner paid amount is locked'; END IF;
+  IF NEW.refund_status IS DISTINCT FROM OLD.refund_status AND NEW.status IS DISTINCT FROM 'cancelled' THEN
+    RAISE EXCEPTION 'Partner refunds require cancellation or dispute review';
+  END IF;
   -- Dispatch locks the order FOR SHARE before committing physical custody.
   IF NEW.status='cancelled' AND OLD.status IS DISTINCT FROM 'cancelled' AND EXISTS(
     SELECT 1 FROM public.pickup_parcels p WHERE p.order_id=OLD.id AND p.status IN ('dispatched','received')
@@ -159,7 +167,7 @@ BEGIN
     -- database errors are not swallowed; reconciliation can retry safely.
     BEGIN
       IF v_actual IS DISTINCT FROM v_priced OR EXISTS(SELECT 1 FROM public.order_items WHERE order_id=_order_id
-        AND (seller_id IS DISTINCT FROM v_a.seller_id OR fulfillment_status NOT IN ('pending','processing'))) THEN
+        AND (seller_id IS DISTINCT FROM v_a.seller_id OR fulfillment_status IS NULL OR fulfillment_status NOT IN ('pending','processing'))) THEN
         RAISE EXCEPTION 'Assigned items unavailable';
       END IF;
       IF NOT EXISTS(SELECT 1 FROM public.pickup_settings WHERE id=true AND parcel_operations_enabled AND collection_verification_enabled
