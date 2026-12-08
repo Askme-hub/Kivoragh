@@ -1,3 +1,4 @@
+import { AdminPickupStations } from "@/components/AdminPickupStations";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowRight, Box, Clock, PackageCheck, ShoppingBag, Store, Users, RefreshCw, Wallet, Truck, Image, TicketPercent, Crown, Mail, ShieldCheck, Flag, LifeBuoy, FileText, BadgeCheck, ChevronRight } from "lucide-react";
@@ -98,11 +99,12 @@ function AdminOverview() {
         {stats.map(({label,value,detail,icon:Icon,to})=><Link to={to} key={label} className="min-w-0 rounded-2xl border border-border bg-card p-3 hover:border-primary/40 sm:p-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary"><Icon size={20}/></span><p className="mt-3 break-words font-display text-2xl font-bold tabular-nums">{metric(value)}</p><p className="mt-1 text-sm font-semibold">{label}</p><p className="mt-1 break-words text-xs text-muted-foreground">{detail}</p></Link>)}
       </section>
       <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
-        <h2 className="font-display text-lg font-bold">Needs your attention</h2><p className="mt-1 text-xs text-muted-foreground">Review the outstanding requests and queues.</p>
+        <h2 className="font-display text-lg font-bold">Needs your attention</h2><a href="#pickup-stations" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"><PackageCheck size={17}/> Review pickup stations</a><p className="mt-1 text-xs text-muted-foreground">Review the outstanding requests and queues.</p>
         <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {tasks.map(({to,label,n,icon:Icon})=><Link key={label} to={to} className="flex min-h-16 min-w-0 items-center gap-2 rounded-xl border border-border p-3 hover:border-primary/40"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-primary"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words text-sm font-semibold">{label}</span><span className={`shrink-0 rounded-lg px-2 py-1 text-sm font-bold tabular-nums ${n!=null&&n>0?"bg-primary-soft text-primary":"bg-muted text-muted-foreground"}`}>{metric(n)}</span><ChevronRight size={15} className="shrink-0 text-muted-foreground"/></Link>)}
         </div>
       </section>
+      <AdminPickupStations />
       <section className="rounded-2xl border border-border bg-card p-3 sm:p-5"><h2 className="font-display text-lg font-bold">Quick actions</h2><div className="mt-3 grid min-w-0 grid-cols-2 gap-2 min-[360px]:grid-cols-4 2xl:grid-cols-8">{actions.map(({to,label,icon:Icon})=><Link key={to} to={to} className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center hover:bg-primary-soft"><Icon size={22} className="text-primary"/><span className="break-words text-xs font-semibold">{label}</span></Link>)}</div></section>
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(260px,.8fr)]">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
