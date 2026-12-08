@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PORTALS, portalForHost, portalHomeRedirect } from "./portal-domains";
+import { PORTALS, portalForHost, portalHomeRedirect, canonicalBusinessPage, portalPageRedirect } from "./portal-domains";
 
 describe("portal host routing",()=>{
   it("matches only the four exact business hostnames",()=>{
@@ -27,4 +27,21 @@ describe("portal host routing",()=>{
     }
     expect(portalHomeRedirect(new Request("https://seller.kivoragh.shop/",{method:"POST"}))).toBeNull();
   });
+});
+
+describe("canonical production business routing",()=>{
+ it("routes marketplace business paths to assigned hosts",()=>{
+  expect(canonicalBusinessPage("kivoragh.shop","/seller/orders","?page=2")).toBe("https://seller.kivoragh.shop/seller/orders?page=2");
+  expect(canonicalBusinessPage("www.kivoragh.shop","/admin")).toBe("https://admin.kivoragh.shop/admin");
+ });
+ it("preserves guest scanner, invites, preview and ordinary storefront",()=>{
+  for(const path of ["/pos-scanner","/staff-invite","/sellerish","/administer","/checkout"])expect(canonicalBusinessPage("kivoragh.shop",path)).toBeNull();
+  expect(canonicalBusinessPage("localhost","/seller")).toBeNull();
+  expect(canonicalBusinessPage("seller.kivoragh.shop","/seller")).toBeNull();
+ });
+ it("redirects document requests but not POST",()=>{
+  const url="https://kivoragh.shop/admin";
+  expect(portalPageRedirect(new Request(url,{headers:{accept:"text/html"}}))?.headers.get("location")).toBe("https://admin.kivoragh.shop/admin");
+  expect(portalPageRedirect(new Request(url,{method:"POST",headers:{accept:"text/html"}}))).toBeNull();
+ });
 });

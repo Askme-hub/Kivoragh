@@ -74,7 +74,7 @@ function Account() {
         <Link to="/login" className="mt-5 inline-flex min-h-12 w-full max-w-xs items-center justify-center rounded-lg bg-primary px-5 font-bold text-primary-foreground">Log in / Sign up</Link>
         <Link to="/categories" className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-primary">Continue shopping</Link>
       </div>
-      <section className="rounded-lg border border-border bg-card px-3 divide-y divide-border"><AccountRow icon={Heart} label="Wishlist" to="/wishlist"/><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><AccountRow icon={Store} label="Sell on Kivora" to="/seller"/></section>
+      <section className="rounded-lg border border-border bg-card px-3 divide-y divide-border"><AccountRow icon={Heart} label="Wishlist" to="/wishlist"/><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><a href="https://seller.kivoragh.shop/seller" className="flex min-h-12 items-center gap-3 text-sm font-medium"><Store size={20}/><span className="flex-1">Sell on Kivora</span><ChevronRight size={16}/></a></section>
       <InstallAppButton/>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
@@ -126,9 +126,9 @@ function Account() {
       </div>
       <section className="rounded-lg border border-border bg-card p-3 sm:p-4">
         <h2 className="mb-2 text-base font-bold">Business</h2>
-        <Link to="/seller" className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></Link>
+        <a href="https://seller.kivoragh.shop/seller" className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></a>
         <Link to="/staff-invite" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Store size={20} className="shrink-0 text-primary"/><span className="flex-1">My store memberships</span><ChevronRight size={18}/></Link>
-        {isAdmin && <Link to="/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></Link>}
+        {isAdmin && <a href="https://admin.kivoragh.shop/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></a>}
       </section>
       <InstallAppButton/>
       <button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><LogOut size={18}/>{signingOut ? "Signing out…" : "Log out"}</button>

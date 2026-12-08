@@ -1,4 +1,4 @@
-import { portalAllowsPage, portalForHost } from "@/lib/portal-domains";
+import { canonicalBusinessPage, portalAllowsPage, portalForHost } from "@/lib/portal-domains";
 import { portalThemes } from "@/lib/portal-pwa";
 import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { usePortal } from "@/components/PortalLanding";
@@ -99,6 +99,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: ({ location }) => {
     if (typeof window === "undefined") return;
+    const canonical = canonicalBusinessPage(window.location.hostname, location.pathname, location.searchStr);
+    if(canonical) throw redirect({href:canonical,replace:true});
     const portal = portalForHost(window.location.hostname);
     if (portal && !portalAllowsPage(portal,location.pathname)) throw redirect({to:"/portal",replace:true});
   },
