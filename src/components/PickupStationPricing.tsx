@@ -49,9 +49,9 @@ function Editor({station,listing,max,onChanged}:{station:Station;listing:Listing
 export function PickupStationPricing({station,userId}:{station:Station;userId:string}){
  const [open,setOpen]=useState(false),[revision,setRevision]=useState(0);
  const q=useQuery({queryKey:["pickup-owner-listing",userId,station.id],enabled:open&&station.status==="approved",retry:false,queryFn:async()=>{
- const [l,s]=await Promise.all([(supabase as any).from("pickup_station_listing_versions").select("id,version_number,accepting_partnerships,public_phone,public_description,share_map_pin,small_parcel_fee,medium_parcel_fee,large_parcel_fee,cod_extra_fee,return_fee").eq("station_id",station.id).order("version_number",{ascending:false}).limit(1).maybeSingle(),(supabase as any).from("pickup_settings").select("marketplace_max_fee").eq("id",true).single()]);
+ const [l,s]=await Promise.all([(supabase as any).from("pickup_station_listing_versions").select("id,version_number,accepting_partnerships,public_phone,public_description,share_map_pin,small_parcel_fee,medium_parcel_fee,large_parcel_fee,cod_extra_fee,return_fee").eq("station_id",station.id).order("version_number",{ascending:false}).limit(1).maybeSingle(),(supabase as any).rpc("pickup_owner_fee_limit",{_station_id:station.id})]);
  if(l.error)throw l.error;if(s.error)throw s.error;
- const max=Number(s.data?.marketplace_max_fee);if(s.data?.marketplace_max_fee==null||!Number.isFinite(max)||max<0||max>1000)throw new Error("Fee limit unavailable");
+ const max=Number(s.data);if(s.data==null||!Number.isFinite(max)||max<0||max>1000)throw new Error("Fee limit unavailable");
  return {listing:l.data as Listing|null,max};
  }});
  if(station.status!=="approved")return null;
