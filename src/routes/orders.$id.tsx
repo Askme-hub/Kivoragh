@@ -1,3 +1,4 @@
+import { PartnerPickupPaymentRecovery } from "@/components/pickup/PartnerPickupPayment";
 import { CustomerPickupCollection } from "@/components/pickup/CustomerPickupCollection";
 import { useAuth } from "@/hooks/use-auth";
 import { OrderTracking } from "@/components/OrderTracking";
@@ -403,6 +404,7 @@ function OrderDetails() {
       </div>
 
       <OrderTracking orderId={data.id} userId={data.user_id} />
+      {user?.id===data.user_id&&data.delivery_type==="pickup"&&data.payment_method==="online"&&!foodOrderDetails&&<PartnerPickupPaymentRecovery key={user.id+":"+data.id} orderId={data.id} userId={user.id} onOrderChange={()=>void refetch()}/>}
       {user?.id===data.user_id&&data.delivery_type==="pickup"&&!foodOrderDetails&&<CustomerPickupCollection key={user.id+":"+data.id} orderId={data.id} userId={user.id}/>}
 
       {/* Delivery / Shipping Card */}
