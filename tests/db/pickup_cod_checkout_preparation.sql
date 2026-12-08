@@ -186,7 +186,25 @@ BEGIN
   PERFORM pg_temp.quote_actor(buyer);
   other_plan:=public.pickup_prepare_cod_plan(other_quote,phone_test,'transport_prepaid',total_test,12.50,priced);
   IF other_plan->>'status' IS DISTINCT FROM 'prepared' OR other_plan->>'plan_id'=plan_id_test::text THEN RAISE EXCEPTION 'Cancellation did not release risk slot'; END IF;
-  IF public.pickup_cancel_transport_quote(other_quote) IS DISTINCT FROM 'cancelled' OR public.pickup_customer_cod_plan(other_quote)->'plan'->>'status' IS DISTINCT FROM 'cancelled' THEN RAISE EXCEPTION 'Quote cancellation did not close COD preparation'; END IF;
+  -- Execute the volatile cancellation in its own SQL statement before reading
+  -- the STABLE workspace. A STABLE function in the same expression may see
+  -- the statement's pre-cancellation snapshot.
+  IF public.pickup_cancel_transport_quote(other_quote) IS DISTINCT FROM 'cancelled' THEN
+    RAISE EXCEPTION 'Quote cancellation RPC failed';
+  END IF;
+  other_plan:=public.pickup_customer_cod_plan(other_quote);
+  IF other_plan->'plan'->>'status' IS DISTINCT FROM 'cancelled' THEN
+    RAISE EXCEPTION 'Quote cancellation did not close COD preparation: %',other_plan->'plan'->>'status';
+  END IF;
+  RESET ROLE;
+  IF NOT EXISTS(SELECT 1 FROM public.pickup_cod_checkout_plans WHERE quote_id=other_quote AND cancelled_at IS NOT NULL)
+    OR NOT EXISTS(SELECT 1 FROM public.pickup_transport_quotes WHERE id=other_quote AND status='cancelled') THEN
+    RAISE EXCEPTION 'Quote and COD cancellation were not persisted together';
+  END IF;
+  PERFORM pg_temp.quote_actor(buyer);
+  IF public.pickup_cancel_transport_quote(other_quote) IS DISTINCT FROM 'cancelled' THEN
+    RAISE EXCEPTION 'Quote cancellation replay failed';
+  END IF;
   RESET ROLE;
   PERFORM pg_temp.quote_expect_error(format('UPDATE public.pickup_cod_checkout_plans SET upfront=0 WHERE id=%L',plan_id_test),'COD preparation is immutable');
   IF EXISTS(SELECT 1 FROM public.pickup_order_assignments WHERE quote_id IN (q,other_quote)) THEN RAISE EXCEPTION 'COD preparation created an order'; END IF;
