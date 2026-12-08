@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Building2, ClipboardList, Handshake, LayoutDashboard, MapPin, MessageCircle, PackageCheck, RefreshCw, Settings2, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, ClipboardList, Handshake, LayoutDashboard, MapPin, MessageCircle, PackageCheck, RefreshCw, Settings2, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { pickupDb } from "./ApprovedStationTools";
 
 type Station=Database["public"]["Tables"]["pickup_stations"]["Row"];
-export type StationTab="overview"|"profile"|"agreements"|"messages"|"team"|"parcels";
+export type StationTab="overview"|"profile"|"agreements"|"messages"|"team"|"parcels"|"wallet";
 type Role="owner"|"manager"|"collection_agent";
 const navigation: {id:StationTab;label:string;icon:LucideIcon;roles:Role[]}[]=[
   {id:"overview",label:"Overview",icon:LayoutDashboard,roles:["owner","manager","collection_agent"]},
@@ -15,6 +15,7 @@ const navigation: {id:StationTab;label:string;icon:LucideIcon;roles:Role[]}[]=[
   {id:"agreements",label:"Agreements",icon:Handshake,roles:["owner","manager"]},
   {id:"messages",label:"Messages",icon:MessageCircle,roles:["owner","manager"]},
   {id:"team",label:"Team",icon:Users,roles:["owner","manager"]},
+  {id:"wallet",label:"Earnings & wallet",icon:Wallet,roles:["owner"]},
 ];
 export function StationWorkspace({station:s,role,tab,onTab,onBack,children}:{station:Station;role:Role;tab:StationTab;onTab:(t:StationTab)=>void;onBack:()=>void;children:ReactNode}){
   const items=navigation.filter(n=>n.roles.includes(role));
