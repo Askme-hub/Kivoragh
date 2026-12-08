@@ -1,3 +1,4 @@
+import { drawVerificationBadge } from "@/lib/verification-brand";
 // Browser-only: draws a shop business card or social flyer onto a canvas and returns a PNG blob.
 import QRCode from "qrcode";
 import kivoraIcon from "@/assets/kivora-icon.png";
@@ -88,15 +89,16 @@ async function drawQr(ctx: CanvasRenderingContext2D, url: string, x: number, y: 
 function verified(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
   ctx.save();
   ctx.font = `700 ${22 * scale}px Figtree, sans-serif`;
-  const label = "✓ Kivora Verified";
-  const w = ctx.measureText(label).width + 28 * scale;
+  const label = "Kivora Verified";
+  const w = ctx.measureText(label).width + 56 * scale;
   roundRect(ctx, x, y, w, 38 * scale, 19 * scale);
-  ctx.fillStyle = "#16A34A";
-  ctx.fill();
   ctx.fillStyle = "#FFFFFF";
+  ctx.fill();
+  drawVerificationBadge(ctx, x + 7 * scale, y + 5 * scale, 28 * scale);
+  ctx.fillStyle = "#18181B";
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.fillText(label, x + 14 * scale, y + 19 * scale);
+  ctx.fillText(label, x + 42 * scale, y + 19 * scale);
   ctx.restore();
 }
 
@@ -219,8 +221,7 @@ export async function renderShopCard(shop: CardShop, format: CardFormat, theme: 
     if (shop.verified) {
       const y = Math.min(detailY - 23, 329);
       pill(230, y, 270, 39, pale, 19);
-      pill(239, y + 5, 29, 29, accentDark, 14);
-      icon("check", 244, y + 10, 19, "#FFFFFF");
+      drawVerificationBadge(ctx, 239, y + 5, 29);
       text("Kivora Verified", 280, y + 27, 180, 22, 800, ink);
     }
     ctx.fillStyle = "#E4E4E7"; ctx.fillRect(718, 106, 2, 261);
@@ -287,7 +288,7 @@ export async function renderShopCard(shop: CardShop, format: CardFormat, theme: 
     }
     if (shop.verified) {
       ctx.font = "700 33px Figtree, sans-serif";
-      const w = ctx.measureText("✓ Kivora Verified").width + 42;
+      const w = ctx.measureText("Kivora Verified").width + 84;
       verified(ctx, W / 2 - w / 2, y, 1.5);
       ctx.textAlign = "center";
       y += 70;
