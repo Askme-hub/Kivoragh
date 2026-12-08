@@ -115,6 +115,10 @@ export const submitMoolreOtp = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { moolreCollect } = await import("./moolre.server");
     const order = await ownOrder(data.order_id, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const partner = await (supabaseAdmin as any).rpc("pickup_is_partner_order", { _order_id: order.id });
+    if (partner.error || typeof partner.data !== "boolean") throw new Error("Could not verify payment continuation. Check order status before trying again.");
+    if (partner.data) throw new Error("Use the partner pickup payment verification screen for this order.");
     if (order.status === "cancelled" || order.payment_status === "failed" || order.payment_method !== "online") throw new Error("This payment request is closed. Check order status or contact support before paying again.");
     if (order.payment_status === "paid") return { next: "paid" as const };
     if (order.payment_status !== "pending") throw new Error("Payment request is no longer pending.");
