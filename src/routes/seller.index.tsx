@@ -1,3 +1,4 @@
+import { SellerPickupPartners } from "@/components/SellerPickupPartners";
 import { SellerPickupQuotations } from "@/components/SellerPickupQuotations";
 import { usePortal } from "@/components/PortalLanding";
 import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
@@ -174,6 +175,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
                   </Button>
                 </>
               )}
+              <a href="#pickup-partners" className="inline-flex min-h-9 items-center rounded-lg border border-white/30 px-3 text-xs font-semibold text-white">Pickup partners</a>
               <a href="#pickup-quotations" className="inline-flex min-h-9 items-center rounded-lg border border-white/30 px-3 text-xs font-semibold text-white">Pickup quotations</a>
               <PushToggle />
             </div>
@@ -200,6 +202,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
         })}
       </div>
 
+      <SellerPickupPartners userId={userId} />
       <SellerPickupQuotations userId={userId} />
 
       {/* Sales performance */}
