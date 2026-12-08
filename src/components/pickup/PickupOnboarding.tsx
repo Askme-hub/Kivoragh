@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CheckCircle2, Clock3, MapPin, PackageCheck, Plus, RefreshCw, ShieldCheck, AlertCircle, LogOut, Handshake, MessageCircle, Settings2, ArrowLeft, Users } from "lucide-react";
+import { VerificationMark } from "@/components/VerificationMark";
+import { Building2, Clock3, MapPin, PackageCheck, Plus, RefreshCw, ShieldCheck, AlertCircle, LogOut, Handshake, MessageCircle, Settings2, ArrowLeft, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { PickupAgreements } from "@/components/pickup/PickupAgreements";
@@ -27,7 +28,7 @@ const label = "block min-w-0 text-sm font-medium";
 const statusText: Record<string,string> = {draft:"Draft",pending_review:"Awaiting review",approved:"Approved",rejected:"Changes required",suspended:"Suspended"};
 function message(e: unknown) { return typeof e==="object" && e && "message" in e ? String(e.message) : "Something went wrong. Please try again."; }
 export function StationStatus({status}:{status:string}) {
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${status==="approved"?"bg-emerald-500/15 text-emerald-700 dark:text-emerald-300":status==="suspended"||status==="rejected"?"bg-destructive/10 text-destructive":"bg-muted text-muted-foreground"}`}>{status==="approved"?<CheckCircle2 size={14}/>:<Clock3 size={14}/>} {statusText[status]??status}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${status==="approved"?"bg-[#F85902]/10 text-foreground":status==="suspended"||status==="rejected"?"bg-destructive/10 text-destructive":"bg-muted text-muted-foreground"}`}>{status==="approved"?<VerificationMark size={14}/>:<Clock3 size={14}/>} {statusText[status]??status}</span>;
 }
 
 function ApplicationForm({station,onDone,onCancel}:{station?:Station;onDone:()=>Promise<void>;onCancel:()=>void}) {
