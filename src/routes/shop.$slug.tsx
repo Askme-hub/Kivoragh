@@ -16,7 +16,6 @@ import {
   Clock3,
   X,
   ArrowUpDown,
-  BadgeCheck,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -31,6 +30,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ShareStore } from "@/components/ShareStore";
+import { KivoraVerificationIcon } from "@/components/KivoraVerificationIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { MessageSellerButton } from "@/components/MessageSellerButton";
 
@@ -514,13 +514,13 @@ function StorePage() {
               )}
               {store.business_category && (
                 <p className="mt-1.5 flex items-center gap-2 text-sm text-foreground">
-                  <BadgeCheck size={14} className="text-primary" />
+                  <Store size={14} className="text-primary" />
                   {store.business_category}
                 </p>
               )}
               {isVerified && (
                 <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                  <BadgeCheck size={14} />
+                  <KivoraVerificationIcon size={14} />
                   Kivora Verified Seller
                 </p>
               )}

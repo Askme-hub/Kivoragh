@@ -1,0 +1,2 @@
+export const KIVORA_VERIFIED_COLOR = "#FF7900";
+export const KIVORA_VERIFIED_CHECK = "M17 32 L27 42 L47 22";

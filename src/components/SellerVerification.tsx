@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { requestSellerVerification } from "@/lib/seller-verification.functions";
 import { toast } from "sonner";
-import { BadgeCheck, Clock, ShieldX, ShieldQuestion } from "lucide-react";
+import { Clock, ShieldX, ShieldQuestion } from "lucide-react";
+
+import { KivoraVerificationIcon } from "@/components/KivoraVerificationIcon";
 
 type Props = {
   userId: string;
@@ -15,7 +17,7 @@ const COPY: Record<string, { label: string; message: string; icon: any; tone: st
   verified: {
     label: "Kivora Verified",
     message: "Your business has been verified by Kivora.",
-    icon: BadgeCheck,
+    icon: KivoraVerificationIcon,
     tone: "text-primary",
   },
   pending: {
