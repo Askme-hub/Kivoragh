@@ -1,3 +1,4 @@
+import { SellerPickupQuotations } from "@/components/SellerPickupQuotations";
 import { usePortal } from "@/components/PortalLanding";
 import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
 import { PushToggle } from "@/components/PushToggle";
@@ -156,9 +157,9 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
         <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-primary-foreground/10" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/75">{greeting} · SELLER OVERVIEW</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/75">{greeting} · SELLER CENTRE</p>
             <h1 className="mt-2 break-words font-display text-2xl font-bold tracking-tight md:text-4xl">{shopName}</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/80">A clear view of your sales, orders and shop activity.</p>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/80">Manage sales, fulfillment, pickup quotations and shop activity in one place.</p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button asChild size="sm" variant="secondary">
                 <Link to="/seller/products/new"><Plus /> Add product</Link>
@@ -173,6 +174,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
                   </Button>
                 </>
               )}
+              <a href="#pickup-quotations" className="inline-flex min-h-9 items-center rounded-lg border border-white/30 px-3 text-xs font-semibold text-white">Pickup quotations</a>
               <PushToggle />
             </div>
           </div>
@@ -197,6 +199,8 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
           );
         })}
       </div>
+
+      <SellerPickupQuotations userId={userId} />
 
       {/* Sales performance */}
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">

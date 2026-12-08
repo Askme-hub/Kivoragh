@@ -94,8 +94,8 @@ function SellerLayout() {
   return (
     <WorkspaceShell
       role="Seller workspace"
-      title="Kivora Seller"
-      subtitle="Your business, one place"
+      title="Kivora Seller Centre"
+      subtitle="Commerce & fulfillment"
       items={tabs}
     >
       <SubscriptionAlert />
