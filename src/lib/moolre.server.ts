@@ -1,6 +1,10 @@
 // Server-only Moolre Mobile Money helpers (https://docs.moolre.com).
 import { createHmac, timingSafeEqual } from "crypto";
 
+export function assertExternalMoolreReference(reference: string) {
+  if (/^KVG-ALLOC-/i.test(reference.trim())) throw new Error("Internal allocation references cannot be sent to Moolre.");
+}
+
 export type MoolreChannel = "MTN" | "TELECEL" | "AT";
 
 function creds() {
@@ -31,6 +35,7 @@ export function toLocalPhone(phone: string) {
 export type CollectResult = { next: "otp" | "prompt" | "error"; message?: string };
 
 export async function moolreCollect(opts: { channel: MoolreChannel; payer: string; amount: number; externalref: string; otpcode?: string; label?: string }, verified = false): Promise<CollectResult> {
+  assertExternalMoolreReference(opts.externalref);
   const { account } = creds();
   const body: Record<string, unknown> = {
     type: 1, channel: opts.channel, currency: "GHS", payer: toLocalPhone(opts.payer),
@@ -51,6 +56,7 @@ export async function moolreCollect(opts: { channel: MoolreChannel; payer: strin
 
 /** txstatus: 1 paid, 2 failed, 0 pending. */
 export async function moolreStatus(externalref: string): Promise<{ txstatus: 0 | 1 | 2; reason?: string; amount?: number; externalref?: string }> {
+  assertExternalMoolreReference(externalref);
   const { account } = creds();
   const r = await call("/open/transact/status", { type: 1, idtype: 1, id: externalref, accountnumber: account });
   const tx = Number(r.data?.txstatus ?? 0);
