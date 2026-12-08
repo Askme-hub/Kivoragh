@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
+import { PickupCodPreparation, type CodPlanWorkspace } from "./PickupCodPreparation";
 import { PartnerPickupPaymentForm } from "./PartnerPickupPayment";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ClipboardList, Clock3, MapPin, Package, RefreshCw, Truck } from "lucide-react";
@@ -34,6 +35,13 @@ function QuoteCheckoutReview({quoteId,userId,allowPayment}:{quoteId:string;userI
     else if(!Array.isArray(r.data.items)||!Number.isFinite(Number(r.data.total)))throw Error("Invalid checkout total");
     return r.data as CheckoutReview;
   }});
+  const cod=useQuery({queryKey:["pickup-cod-plan",userId,quoteId],enabled:open&&allowPayment,staleTime:0,refetchInterval:open&&allowPayment?15000:false,refetchOnWindowFocus:"always",retry:false,queryFn:async()=>{
+    const r=await pickupDb.rpc("pickup_customer_cod_plan",{_quote_id:quoteId});
+    if(r.error)throw r.error;
+    if(typeof r.data?.preparation_enabled!=="boolean"||r.data.checkout_enabled!==false)throw Error("Invalid COD preparation response");
+    return r.data as CodPlanWorkspace;
+  }});
+  const codActive=cod.data?.plan?.status==="prepared";
   return <div className="space-y-3"><Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>{open?"Hide checkout review":"Review full order total"}</Button>
     {open&&(review.isPending?<div role="status" className="h-24 animate-pulse rounded-xl bg-muted" aria-label="Checking current prices"/>:review.isError?<div role="alert" className="rounded-xl border border-border p-3 text-sm"><p>{pickupError(review.error)}</p><Button type="button" variant="outline" className="mt-2" onClick={()=>void review.refetch()}>Refresh review</Button></div>:review.data.already_prepared?<p className="rounded-xl bg-muted p-3 text-sm">An order has already been prepared. <Link to="/orders/$id" params={{id:review.data.order_id!}} className="font-semibold text-primary">Open order and payment recovery</Link>.</p>:<section className="space-y-3 rounded-xl border border-border p-3">
       <div className="flex items-start justify-between gap-2"><div><h4 className="font-bold">Checkout review</h4><p className="text-xs text-muted-foreground">Current server-calculated prices</p></div><Button type="button" variant="outline" size="icon" aria-label="Refresh current prices" onClick={()=>void review.refetch()}><RefreshCw size={16} className={review.isFetching?"animate-spin":""}/></Button></div>
@@ -41,7 +49,9 @@ function QuoteCheckoutReview({quoteId,userId,allowPayment}:{quoteId:string;userI
       <ul className="space-y-2 text-sm">{review.data.items?.map(item=><li key={item.product_id} className="flex justify-between gap-3"><span className="min-w-0 break-words">{item.name} × {item.qty}</span><span className="shrink-0">{feeText(Number(item.price)*item.qty)}</span></li>)}</ul>
       <div className="space-y-1 border-t border-border pt-2 text-sm"><div className="flex justify-between gap-2"><span>Products</span><span>{feeText(review.data.product_subtotal??0)}</span></div><div className="flex justify-between gap-2"><span>Transport</span><span>{feeText(review.data.transport_fee??0)}</span></div><div className="flex justify-between gap-2"><span>Station handling</span><span>{feeText(review.data.handling_fee??0)}</span></div><div className="flex justify-between gap-2 border-t border-border pt-2 font-bold"><span>Total</span><span>{feeText(review.data.total??0)}</span></div></div>
       <p className="text-xs text-muted-foreground">Prices are rechecked before order preparation. No coupon, store credit or COD in this initial pathway.</p>
-      {review.data.enabled?(allowPayment&&review.data.items&&review.data.total!==undefined?<PartnerPickupPaymentForm key={quoteId} quoteId={quoteId} userId={userId} total={Number(review.data.total)} items={review.data.items} disabled={review.isFetching} onRefresh={()=>review.refetch()}/>:<Link to="/account" className="block rounded-xl border border-border p-3 text-sm font-semibold text-primary">Continue in My Account → Pickup quotations</Link>):<p className="rounded-xl bg-muted p-3 text-sm">Partner payment is not enabled yet.</p>}
+      {allowPayment&&cod.isSuccess&&review.data.items&&<PickupCodPreparation key={userId+":"+quoteId} quoteId={quoteId} items={review.data.items} workspace={cod.data} onRefresh={()=>cod.refetch()}/>}
+      {allowPayment&&cod.isError&&<p className="text-xs text-muted-foreground">Unable to check COD preparation. <button type="button" className="font-semibold text-primary" onClick={()=>void cod.refetch()}>Retry</button></p>}
+      {review.data.enabled?(allowPayment&&codActive?<p className="rounded-xl bg-muted p-3 text-sm">Cancel or allow the COD preparation to expire before starting prepaid checkout.</p>:allowPayment&&(!cod.isSuccess||cod.isFetching)?<p className="text-xs text-muted-foreground">Checking COD preparation before allowing prepaid checkout.</p>:allowPayment&&review.data.items&&review.data.total!==undefined?<PartnerPickupPaymentForm key={quoteId} quoteId={quoteId} userId={userId} total={Number(review.data.total)} items={review.data.items} disabled={review.isFetching} onRefresh={()=>review.refetch()}/>:<Link to="/account" className="block rounded-xl border border-border p-3 text-sm font-semibold text-primary">Continue in My Account → Pickup quotations</Link>):<p className="rounded-xl bg-muted p-3 text-sm">Partner payment is not enabled yet.</p>}
     </section>)}
   </div>;
 }
