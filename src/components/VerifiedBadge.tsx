@@ -1,5 +1,6 @@
+import { VerificationMark } from "@/components/VerificationMark";
 import { useState } from "react";
-import { BadgeCheck, X } from "lucide-react";
+import { X } from "lucide-react";
 
 const EXPLANATION =
   "Kivora Verified means this seller has completed Kivora's verification process.";
@@ -20,9 +21,9 @@ export function VerifiedBadge({
 
   const badge = (
     <span
-      className={`inline-flex items-center rounded-full bg-primary-soft font-bold uppercase tracking-wide text-primary ${cls}`}
+      className={`inline-flex items-center rounded-full bg-[#F85902]/10 font-bold uppercase tracking-wide text-foreground ${cls}`}
     >
-      <BadgeCheck size={size === "md" ? 14 : 12} /> Kivora Verified
+      <VerificationMark size={size === "md" ? 14 : 12} /> Kivora Verified
     </span>
   );
 
@@ -51,7 +52,7 @@ export function VerifiedBadge({
           >
             <div className="flex items-start justify-between gap-3">
               <h2 className="inline-flex items-center gap-2 text-base font-extrabold text-foreground">
-                <BadgeCheck size={18} className="text-primary" /> Kivora Verified
+                <VerificationMark size={18} /> Kivora Verified
               </h2>
               <button
                 onClick={() => setOpen(false)}
