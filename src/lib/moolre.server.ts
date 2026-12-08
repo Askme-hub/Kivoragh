@@ -93,3 +93,24 @@ export async function moolreMasterStatus(reference: string) {
     currency: d?.currency,
   };
 }
+
+/** One claimed master submission. Never recursively retry an ambiguous response. */
+export async function moolreMasterCollect(opts: { channel: MoolreChannel; payer: string; amount: number; reference: string; otp?: string }) {
+  if (process.env.KIVORA_GROUPED_PAYMENT_ENABLED !== "true" || process.env.KIVORA_GROUPED_RECONCILIATION_ENABLED !== "true" || process.env.KIVORA_GROUPED_CHECKOUT_ENABLED !== "true") throw new Error("Master payments disabled");
+  if (!/^KVG-PAY-[a-f0-9]{32}$/.test(opts.reference) || !/^0[0-9]{9}$/.test(opts.payer) ||
+      !["MTN", "TELECEL", "AT"].includes(opts.channel) || !Number.isFinite(opts.amount) || opts.amount <= 0 ||
+      opts.amount > 1000000000 || Math.abs(opts.amount * 100 - Math.round(opts.amount * 100)) > 0.00001 ||
+      (opts.otp !== undefined && !/^\d{4,10}$/.test(opts.otp))) throw new Error("Invalid master payment claim");
+  const { account } = creds();
+  const body: Record<string, unknown> = {
+    type: 1, channel: opts.channel, currency: "GHS", payer: opts.payer,
+    amount: opts.amount.toFixed(2), externalref: opts.reference, accountnumber: account,
+    reference: "Kivora master checkout",
+  };
+  if (opts.otp !== undefined) body.otpcode = opts.otp;
+  const r = await call("/open/transact/payment", body);
+  // TP17 requires a separately claimed continuation; never auto-resubmit.
+  if (r.code === "TP14") return "otp_required" as const;
+  if (r.code === "TR099" || r.code === "TP18") return "prompt" as const;
+  return "review" as const;
+}
