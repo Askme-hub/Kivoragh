@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Building2, ClipboardList, Handshake, LayoutDashboard, MapPin, MessageCircle, PackageCheck, RefreshCw, Settings2, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { VerificationMark } from "@/components/VerificationMark";
+import { ArrowLeft, ArrowRight, Building2, ClipboardList, Handshake, LayoutDashboard, MapPin, MessageCircle, PackageCheck, RefreshCw, Settings2, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { pickupDb } from "./ApprovedStationTools";
@@ -25,7 +26,7 @@ export function StationWorkspace({station:s,role,tab,onTab,onBack,children}:{sta
       <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 size-72 rounded-full border-[36px] border-white/5"/>
       <button type="button" onClick={onBack} className="relative mb-4 flex min-h-10 items-center gap-2 text-sm font-semibold text-emerald-100"><ArrowLeft size={17}/> All stations</button>
       <div className="relative flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide text-emerald-200"><ShieldCheck size={16}/> APPROVED COLLECTION POINT · {s.station_code}</p><h2 className="mt-2 break-words font-display text-2xl font-bold sm:text-3xl">{s.business_name}</h2><p className="mt-2 flex items-center gap-1.5 text-sm text-emerald-100"><MapPin size={16} className="shrink-0"/>{s.town}, {s.region}</p></div>
+        <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide text-emerald-200"><VerificationMark size={16}/> APPROVED COLLECTION POINT · {s.station_code}</p><h2 className="mt-2 break-words font-display text-2xl font-bold sm:text-3xl">{s.business_name}</h2><p className="mt-2 flex items-center gap-1.5 text-sm text-emerald-100"><MapPin size={16} className="shrink-0"/>{s.town}, {s.region}</p></div>
         <span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold capitalize">{role.replaceAll("_"," ")}</span>
       </div>
     </header>
