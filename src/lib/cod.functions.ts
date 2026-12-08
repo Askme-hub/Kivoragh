@@ -1,3 +1,4 @@
+import { classifyCodDenial } from "./cod-notice";
 import { validStorefrontPrice } from "./pricing";
 import { doorDeliveryFee, normalizeZones, zoneForRegion } from "./delivery-zones";
 import { createServerFn } from "@tanstack/react-start";
@@ -65,7 +66,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
       .eq("user_id", userId).eq("payment_method", "cod")
       .in("status", ["placed", "processing", "shipped"]);
     if ((openCount ?? 0) >= 3)
-      throw new Error("You have 3 pending Pay on Delivery orders. Please receive them before ordering more.");
+      throw new Error("COD_LIMIT_ACTIVE");
 
     // 3) Re-price every item from the database (never trust client prices)
     if (data.items.some((i) => !i.product_id) || new Set(data.items.map(i=>i.product_id)).size !== data.items.length) throw new Error("Invalid or duplicate cart item");
@@ -180,7 +181,12 @@ if (total <= 0) throw new Error("Invalid cart total");
       })
       .select()
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      const denial=classifyCodDenial(error.message);
+      if(denial)throw new Error(denial.kind==="amount" ? "COD_LIMIT_AMOUNT:"+denial.limit : "COD_LIMIT_"+denial.kind.toUpperCase());
+      if(error.message==="Verify your phone number before using COD")throw new Error("Please verify your phone number with the SMS code first.");
+      throw new Error("Could not place your order. Check My Orders before trying again.");
+    }
 
     const { error: ie } = await supabaseAdmin
       .from("order_items")

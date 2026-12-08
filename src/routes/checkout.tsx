@@ -32,6 +32,7 @@ import { useShop } from "@/lib/store";
 import { useShoppingQuotes } from "@/lib/shopping-quotes";
 import { supabase } from "@/integrations/supabase/client";
 import { startMoolrePayment, submitMoolreOtp, checkMoolrePayment } from "@/lib/moolre.functions";
+import { classifyCodDenial, type CodNotice } from "@/lib/cod-notice";
 import { placeCODOrder } from "@/lib/cod.functions";
 import { sendPhoneOTP, verifyPhoneOTP } from "@/lib/phone-otp.functions";
 import { validateCoupon } from "@/lib/coupons.functions";
@@ -201,6 +202,7 @@ function Checkout() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveAsDefault, setSaveAsDefault] = useState(true);
   const [paying, setPaying] = useState(false);
+  const [codNotice,setCodNotice]=useState<CodNotice|null>(null);
   const [storeCreditBalance, setStoreCreditBalance] = useState(0);
   const [storeCreditAmount, setStoreCreditAmount] = useState(0);
   const [useStoreCredit, setUseStoreCredit] = useState(false);
@@ -510,6 +512,8 @@ function Checkout() {
       setPaying(false);
     } catch (e: any) {
       setPaying(false);
+      const denial=paymentMethod==="cod"?classifyCodDenial(String(e?.message??"")):null;
+      if(denial){setCodNotice(denial);return;}
       if (String(e?.message ?? "").includes("verify your phone")) {
         await requestOtp(selected.phone);
         return;
@@ -690,6 +694,27 @@ function Checkout() {
 
   return (
     <div className="min-w-0 pb-[calc(220px+env(safe-area-inset-bottom))] md:pb-8">
+      {codNotice && <div role="alertdialog" aria-modal="true" aria-labelledby="cod-notice-title" className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-background p-4 sm:bg-black/60">
+        <section className="my-auto w-full max-w-md space-y-5 rounded-2xl bg-card p-5 sm:border sm:border-border sm:p-7 sm:shadow-xl">
+          <div className="flex justify-end"><button type="button" aria-label="Close notice" onClick={()=>setCodNotice(null)} className="grid h-11 w-11 place-items-center rounded-full border border-border"><X size={20}/></button></div>
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primary/10 text-primary"><ShieldCheck size={34}/></div>
+          <div className="space-y-2 text-center">
+            <h2 id="cod-notice-title" className="text-2xl font-bold">{codNotice.kind==="amount"||codNotice.kind==="active"?"Pay on Delivery limit reached":"Pay on Delivery unavailable"}</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">{codNotice.kind==="amount"?"This purchase would exceed your current Pay on Delivery allowance.":codNotice.kind==="active"?"You have reached the number of unpaid delivery orders allowed for your account.":codNotice.kind==="issue"?"An outstanding order issue needs to be resolved before you can use Pay on Delivery.":codNotice.kind==="support"?"Your phone verification needs a support review before Pay on Delivery can be used.":"Pay on Delivery is not currently available for your account."}</p>
+          </div>
+          <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
+            <div className="flex justify-between gap-3"><span>Current order total</span><strong>{formatGHC(grand)}</strong></div>
+            {codNotice.limit!==undefined&&<div className="flex justify-between gap-3"><span>Your COD allowance</span><strong>{formatGHC(codNotice.limit)}</strong></div>}
+            <p className="border-t border-border pt-2 text-xs text-muted-foreground">This COD request was not accepted. Your cart is still available.</p>
+          </div>
+          <div className="space-y-2"><h3 className="font-semibold">What you can do</h3>
+            <p className="text-sm text-muted-foreground">Pay securely with Mobile Money instead. {codNotice.kind==="amount"?"You can also review your cart or complete outstanding COD orders.":codNotice.kind==="active"?"Receive and settle your existing orders before placing another COD order.":codNotice.kind==="issue"||codNotice.kind==="support"?"Contact Kivora support for help resolving the restriction.": "Contact support if you need help."}</p>
+          </div>
+          <Button type="button" autoFocus className="h-12 w-full" onClick={()=>{setPaymentMethod("online");setCodNotice(null);setMobileStep("payment");window.scrollTo({top:0,behavior:"auto"});}}><Smartphone size={18}/> Pay with Mobile Money</Button>
+          <div className="grid grid-cols-2 gap-2"><Button asChild variant="outline"><Link to="/orders">My orders</Link></Button><Button asChild variant="outline"><Link to="/cart">Review cart</Link></Button></div>
+          <Button asChild variant="ghost" className="w-full"><Link to="/help">Contact support</Link></Button>
+        </section>
+      </div>}
       {paying&&!momoStage&&<div role="status" aria-live="polite" className="fixed inset-0 z-[60] grid place-items-center bg-foreground/40 p-4"><div className="w-full max-w-xs rounded-lg bg-card p-5 text-center"><Loader2 size={24} className="mx-auto animate-spin text-primary"/><p className="mt-3 text-sm font-bold">Checking your order</p><p className="mt-1 text-xs text-muted-foreground">Keep this page open while we confirm the request.</p></div></div>}
       {momoStage && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-foreground/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Mobile Money payment">
