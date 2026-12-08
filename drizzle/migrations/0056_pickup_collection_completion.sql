@@ -22,6 +22,9 @@ BEGIN
     SELECT 1 FROM public.pickup_payment_requests r WHERE r.order_id=OLD.id AND r.reference=NEW.payment_reference
       AND r.amount=v_a.order_total AND r.customer_id=v_a.customer_id
   ) THEN RAISE EXCEPTION 'Partner payment reservation required'; END IF;
+  IF OLD.status='delivered' AND NEW.status IS DISTINCT FROM OLD.status THEN
+    RAISE EXCEPTION 'Collected pickup orders require dispute review';
+  END IF;
   IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status NOT IN ('pending_payment','placed','cancelled') AND NOT (
     NEW.status='delivered' AND OLD.status='placed' AND NEW.payment_status='paid'
     AND EXISTS(SELECT 1 FROM public.pickup_parcels p JOIN public.pickup_collection_proofs c ON c.parcel_id=p.id
@@ -71,6 +74,9 @@ BEGIN
   IF (to_jsonb(NEW)-ARRAY['fulfillment_status','rider_name','rider_phone','tracking_note']::text[])
     IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['fulfillment_status','rider_name','rider_phone','tracking_note']::text[]) THEN
     RAISE EXCEPTION 'Assigned pickup order item financial fields are locked';
+  END IF;
+  IF OLD.fulfillment_status='delivered' AND NEW.fulfillment_status IS DISTINCT FROM OLD.fulfillment_status THEN
+    RAISE EXCEPTION 'Collected pickup items require dispute review';
   END IF;
   IF NEW.fulfillment_status IS DISTINCT FROM OLD.fulfillment_status THEN
     IF NEW.fulfillment_status='shipped' THEN RAISE EXCEPTION 'Use the pickup parcel workflow for this order'; END IF;
