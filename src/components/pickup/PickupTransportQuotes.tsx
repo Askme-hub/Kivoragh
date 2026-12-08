@@ -21,7 +21,28 @@ function useQuoteWorkspace(userId:string,side:"seller"|"customer",page:number){
     return r.data as Workspace;
   },refetchInterval:20000,refetchOnWindowFocus:"always"});
 }
-function QuoteCard({q,side,enabled,onRefresh}:{q:Quote;side:"customer"|"seller";enabled:boolean;onRefresh:()=>Promise<unknown>}){
+type CheckoutReview={enabled:boolean;already_prepared:boolean;order_id?:string;station_name?:string;station_address?:string;station_town?:string;station_region?:string;product_subtotal?:number;handling_fee?:number;transport_fee?:number;total?:number;items?:Array<{product_id:string;name:string;price:number;qty:number}>};
+function QuoteCheckoutReview({quoteId,userId}:{quoteId:string;userId:string}){
+  const [open,setOpen]=useState(false);
+  const review=useQuery({queryKey:["pickup-quote-checkout-review",userId,quoteId],enabled:open,staleTime:0,refetchOnWindowFocus:"always",retry:false,queryFn:async()=>{
+    const r=await pickupDb.rpc("pickup_review_quote_checkout",{_quote_id:quoteId});
+    if(r.error)throw r.error;
+    if(typeof r.data?.already_prepared!=="boolean"||typeof r.data?.enabled!=="boolean")throw Error("Invalid checkout review");
+    if(r.data.already_prepared){if(typeof r.data.order_id!=="string")throw Error("Invalid order reference");}
+    else if(!Array.isArray(r.data.items)||!Number.isFinite(Number(r.data.total)))throw Error("Invalid checkout total");
+    return r.data as CheckoutReview;
+  }});
+  return <div className="space-y-3"><Button type="button" variant="outline" onClick={()=>setOpen(v=>!v)}>{open?"Hide checkout review":"Review full order total"}</Button>
+    {open&&(review.isPending?<div role="status" className="h-24 animate-pulse rounded-xl bg-muted" aria-label="Checking current prices"/>:review.isError?<div role="alert" className="rounded-xl border border-border p-3 text-sm"><p>{pickupError(review.error)}</p><Button type="button" variant="outline" className="mt-2" onClick={()=>void review.refetch()}>Refresh review</Button></div>:review.data.already_prepared?<p className="rounded-xl bg-muted p-3 text-sm">An order has already been prepared for this quotation. Review it in My Orders before attempting another payment.</p>:<section className="space-y-3 rounded-xl border border-border p-3">
+      <div className="flex items-start justify-between gap-2"><div><h4 className="font-bold">Checkout review</h4><p className="text-xs text-muted-foreground">Current server-calculated prices</p></div><Button type="button" variant="outline" size="icon" aria-label="Refresh current prices" onClick={()=>void review.refetch()}><RefreshCw size={16} className={review.isFetching?"animate-spin":""}/></Button></div>
+      <p className="break-words text-xs text-muted-foreground">{review.data.station_name} · {review.data.station_address}, {review.data.station_town}, {review.data.station_region}</p>
+      <ul className="space-y-2 text-sm">{review.data.items?.map(item=><li key={item.product_id} className="flex justify-between gap-3"><span className="min-w-0 break-words">{item.name} × {item.qty}</span><span className="shrink-0">{feeText(Number(item.price)*item.qty)}</span></li>)}</ul>
+      <div className="space-y-1 border-t border-border pt-2 text-sm"><div className="flex justify-between gap-2"><span>Products</span><span>{feeText(review.data.product_subtotal??0)}</span></div><div className="flex justify-between gap-2"><span>Transport</span><span>{feeText(review.data.transport_fee??0)}</span></div><div className="flex justify-between gap-2"><span>Station handling</span><span>{feeText(review.data.handling_fee??0)}</span></div><div className="flex justify-between gap-2 border-t border-border pt-2 font-bold"><span>Total</span><span>{feeText(review.data.total??0)}</span></div></div>
+      <p className="text-xs text-muted-foreground">Review only. Prices are rechecked before order preparation. Partner payment is not available yet. No coupon, store credit or COD in this initial pathway.</p>
+    </section>)}
+  </div>;
+}
+function QuoteCard({q,side,enabled,userId,onRefresh}:{q:Quote;side:"customer"|"seller";enabled:boolean;userId:string;onRefresh:()=>Promise<unknown>}){
   const [size,setSize]=useState("medium");const [cost,setCost]=useState("");const [carrier,setCarrier]=useState("");const [reference,setReference]=useState("");
   const [editing,setEditing]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
   const lock=useRef(false);
@@ -53,6 +74,7 @@ function QuoteCard({q,side,enabled,onRefresh}:{q:Quote;side:"customer"|"seller";
       <p className="text-xs text-muted-foreground">No transport markup. Enter the cost the customer will pay; zero is allowed when the seller covers transport. Kivora adds the accepted station handling fee automatically.</p>
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={!valid||busy}>{busy?"Sending…":"Send quotation"}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>setEditing(false)}>Back</Button></div>
     </form>:<div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} onClick={()=>setEditing(true)}>Prepare quotation</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>void answer("decline")}>Decline</Button></div>}</>}
+    {side==="customer"&&q.status==="quoted"&&<QuoteCheckoutReview key={userId+":"+q.id} quoteId={q.id} userId={userId}/>}
     {side==="customer"&&["requested","quoted"].includes(q.status)&&<><p className="text-xs text-muted-foreground">{q.status==="requested"?"Awaiting seller quotation.":"Quotation only. Partner pickup payment is not available yet."}</p><Button type="button" variant="outline" disabled={busy} onClick={()=>void cancel()}>Cancel quotation</Button></>}
     {error&&<p role="alert" className="break-words text-sm text-destructive">{error}</p>}
   </article>;
@@ -62,7 +84,7 @@ export function PickupTransportQuotes({userId,side}:{userId:string;side:"custome
   const q=useQuoteWorkspace(userId,side,page);
   const refresh=()=>qc.invalidateQueries({queryKey:["pickup-transport-quotes",userId,side]});
   return <section className="min-w-0 space-y-3"><div className="flex items-center justify-between gap-2"><div><h2 className="font-display text-lg font-bold">{side==="seller"?"Transport quotations":"Your pickup quotations"}</h2><p className="text-xs text-muted-foreground">Review transport requests and quoted delivery costs.</p></div><Button type="button" variant="outline" size="icon" aria-label="Refresh quotations" onClick={()=>void q.refetch()}><RefreshCw size={16} className={q.isFetching?"animate-spin":""}/></Button></div>
-    {q.isPending?<div className="h-32 animate-pulse rounded-xl bg-muted" role="status" aria-label="Loading quotations"/>:q.isError?<div role="alert" className={panel}><AlertCircle size={18}/><p className="my-2 text-sm">Could not load quotations.</p><Button type="button" variant="outline" onClick={()=>void q.refetch()}>Retry</Button></div>:<>{!q.data.enabled&&<p className={panel+" text-sm text-muted-foreground"}>Partner pickup quotations are not enabled yet.</p>}{q.data.quotes.length===0?<div className={panel+" text-center"}><ClipboardList size={28} className="mx-auto text-muted-foreground"/><p className="mt-2 font-semibold">No quotations yet</p></div>:<div className="grid gap-3 xl:grid-cols-2">{q.data.quotes.map(row=><QuoteCard key={userId+":"+row.id} q={row} side={side} enabled={q.isSuccess&&q.data.enabled} onRefresh={refresh}/>)}</div>}
+    {q.isPending?<div className="h-32 animate-pulse rounded-xl bg-muted" role="status" aria-label="Loading quotations"/>:q.isError?<div role="alert" className={panel}><AlertCircle size={18}/><p className="my-2 text-sm">Could not load quotations.</p><Button type="button" variant="outline" onClick={()=>void q.refetch()}>Retry</Button></div>:<>{!q.data.enabled&&<p className={panel+" text-sm text-muted-foreground"}>Partner pickup quotations are not enabled yet.</p>}{q.data.quotes.length===0?<div className={panel+" text-center"}><ClipboardList size={28} className="mx-auto text-muted-foreground"/><p className="mt-2 font-semibold">No quotations yet</p></div>:<div className="grid gap-3 xl:grid-cols-2">{q.data.quotes.map(row=><QuoteCard key={userId+":"+row.id} q={row} side={side} userId={userId} enabled={q.isSuccess&&q.data.enabled} onRefresh={refresh}/>)}</div>}
     <div className="flex items-center justify-between"><Button type="button" variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-xs">Page {page+1}</span><Button type="button" variant="outline" disabled={q.data.quotes.length<pageSize||page*pageSize>=10000} onClick={()=>setPage(p=>p+1)}>Next</Button></div></>}
   </section>;
 }
