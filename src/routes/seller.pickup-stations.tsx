@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MapPin, Phone, Store, RefreshCw, Search, Clock3, Handshake, PackageCheck, AlertCircle, MessageCircle } from "lucide-react";
+import { MapPin, Phone, Store, RefreshCw, Search, Clock3, Handshake, PackageCheck, AlertCircle, MessageCircle, ClipboardList } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
+import { PickupCodPolicies } from "@/components/pickup/PickupCodPolicies";
 import { PickupAgreements } from "@/components/pickup/PickupAgreements";
 import { PickupTransportSettlement } from "@/components/pickup/PickupTransportSettlement";
 import { PickupTransportQuotes } from "@/components/pickup/PickupTransportQuotes";
@@ -23,7 +24,7 @@ const field="min-h-11 min-w-0 rounded-xl border border-input bg-background px-3 
 function SellerPickupDirectory(){
   const {user}=useAuth();const qc=useQueryClient();
   const [region,setRegion]=useState("");const [input,setInput]=useState("");const [search,setSearch]=useState("");const [page,setPage]=useState(0);
-  const [tab,setTab]=useState<"discover"|"agreements"|"messages"|"parcels"|"quotes"|"settlement">("discover");
+  const [tab,setTab]=useState<"discover"|"agreements"|"messages"|"parcels"|"quotes"|"settlement"|"cod">("discover");
   const [thread,setThread]=useState<string|null>(null);
   const q=useQuery({queryKey:["pickup-directory",user?.id,region,search,page],enabled:!!user,queryFn:async()=>{
     const r=await pickupDb.rpc("pickup_marketplace_list",{_region:region||null,_query:search||null,_limit:pageSize,_offset:page*pageSize});
@@ -36,7 +37,8 @@ function SellerPickupDirectory(){
   const refresh=()=>Promise.all([qc.invalidateQueries({queryKey:["pickup-directory",user?.id]}),qc.invalidateQueries({queryKey:["pickup-seller-partnerships",user?.id]})]);
   return <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
     <section className="rounded-3xl bg-[#4c1d95] p-5 text-white sm:p-7"><p className="flex items-center gap-2 text-xs font-bold tracking-wider text-violet-200"><PackageCheck size={18}/> KIVORA PICKUP NETWORK</p><h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Pickup partner hub</h1><p className="mt-2 max-w-xl text-sm text-violet-100">Discover stations, manage partnerships, communicate with operators and track assigned parcels.</p></section>
-    <nav aria-label="Pickup marketplace sections" className="grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-3 lg:grid-cols-6 border border-border bg-card p-1.5">{([{id:"discover",title:"Discover",icon:Search},{id:"agreements",title:"Agreements",icon:Handshake},{id:"messages",title:"Messages",icon:MessageCircle},{id:"parcels",title:"Parcels",icon:PackageCheck},{id:"quotes",title:"Quotes",icon:Clock3},{id:"settlement",title:"Transport",icon:Store}] as const).map(({id,title,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-bold sm:flex-row sm:gap-2 sm:text-sm ${tab===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted"}`}><Icon size={17}/>{title}</button>)}</nav>
+    <nav aria-label="Pickup marketplace sections" className="grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 border border-border bg-card p-1.5">{([{id:"discover",title:"Discover",icon:Search},{id:"agreements",title:"Agreements",icon:Handshake},{id:"messages",title:"Messages",icon:MessageCircle},{id:"parcels",title:"Parcels",icon:PackageCheck},{id:"quotes",title:"Quotes",icon:Clock3},{id:"settlement",title:"Transport",icon:Store},{id:"cod",title:"COD",icon:ClipboardList}] as const).map(({id,title,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-bold sm:flex-row sm:gap-2 sm:text-sm ${tab===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted"}`}><Icon size={17}/>{title}</button>)}</nav>
+    {tab==="cod"&&user&&<PickupCodPolicies key={user.id} userId={user.id}/>}
     {tab==="settlement"&&user&&<PickupTransportSettlement key={user.id} userId={user.id}/>}
     {tab==="quotes"&&user&&<PickupTransportQuotes key={user.id} userId={user.id} side="seller"/>}
     {tab==="parcels"&&user&&<PickupParcelWorkspace userId={user.id}/>}
