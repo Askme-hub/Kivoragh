@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, X, ShieldCheck, ShieldOff, BadgeCheck, Clock } from "lucide-react";
+import { VerificationMark } from "@/components/VerificationMark";
+import { Check, X, ShieldCheck, ShieldOff, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin/sellers")({ component: AdminSellers });
@@ -142,7 +143,7 @@ function AdminSellers() {
                     {s.status}
                   </span>
                   <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${V_CLASS[vs]}`}>
-                    {vs === "verified" ? <BadgeCheck size={11} /> : vs === "pending" ? <Clock size={11} /> : null}
+                    {vs === "verified" ? <VerificationMark size={12} /> : vs === "pending" ? <Clock size={11} /> : null}
                     {V_LABEL[vs]}
                   </span>
                 </div>
