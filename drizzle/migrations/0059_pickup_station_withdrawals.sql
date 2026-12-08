@@ -83,7 +83,6 @@ BEGIN
  -- Same order lock used by issue changes; conservative freeze on any
  -- currently disputed or otherwise ineligible released earning.
  PERFORM 1 FROM public.orders o JOIN public.pickup_station_earnings e ON e.order_id=o.id
-   JOIN public.pickup_station_earning_releases r ON r.order_id=e.order_id
    WHERE e.station_id=_station_id ORDER BY o.id FOR UPDATE OF o;
  v_totals:=public.pickup_station_withdrawal_totals(_station_id);
  IF (v_totals->>'dispute_hold')::boolean THEN RAISE EXCEPTION 'Station balance requires dispute review'; END IF;
@@ -121,7 +120,6 @@ BEGIN
    PERFORM 1 FROM public.pickup_settings WHERE id=true AND station_withdrawals_enabled FOR SHARE;
    IF NOT FOUND THEN RAISE EXCEPTION 'Station withdrawals are disabled'; END IF;
    PERFORM 1 FROM public.orders o JOIN public.pickup_station_earnings e ON e.order_id=o.id
-     JOIN public.pickup_station_earning_releases r ON r.order_id=e.order_id
      WHERE e.station_id=v_station ORDER BY o.id FOR UPDATE OF o;
    v_totals:=public.pickup_station_withdrawal_totals(v_station);
    IF (v_totals->>'dispute_hold')::boolean OR (v_totals->>'available_balance')::numeric<0 THEN RAISE EXCEPTION 'Station balance requires dispute review'; END IF;
