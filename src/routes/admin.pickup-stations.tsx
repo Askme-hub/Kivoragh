@@ -5,6 +5,7 @@ import { Building2, RefreshCw, ShieldCheck, MapPin, Settings2 } from "lucide-rea
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { pickupDb, pickupError } from "@/components/pickup/ApprovedStationTools";
+import { PickupStationWallet } from "@/components/pickup/PickupStationWallet";
 import { StationStatus } from "@/components/pickup/PickupOnboarding";
 import { Button } from "@/components/ui/button";
 import type { Database } from "@/integrations/supabase/types";
@@ -33,12 +34,12 @@ function PickupAdmin(){
     {q.isPending?<div role="status" className="h-40 animate-pulse rounded-2xl bg-muted"><span className="sr-only">Loading applications</span></div>:q.isError?<div role="alert" className="rounded-2xl border border-border bg-card p-5">Could not load applications. <Button onClick={()=>void q.refetch()}>Retry</Button></div>:<>
       <p className="text-sm text-muted-foreground">{q.data?.count??0} applications in this status</p>
       {!q.data?.rows.length&&<div className="rounded-2xl border border-border bg-card p-8 text-center"><Building2 className="mx-auto text-muted-foreground" size={32}/><p className="mt-2 font-semibold">No applications here</p></div>}
-      <div className="space-y-3">{q.data?.rows.map(st=><StationReview key={st.id+st.status} station={st}/>)}</div>
+      <div className="space-y-3">{q.data?.rows.map(st=><StationReview key={st.id+st.status} station={st} userId={user!.id}/>)}</div>
       <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-sm">Page {page+1}</span><Button variant="outline" disabled={(page+1)*pageSize>=(q.data?.count??0)} onClick={()=>setPage(p=>p+1)}>Next</Button></div>
     </>}
   </div>;
 }
-function StationReview({station:s}:{station:Station}){
+function StationReview({station:s,userId}:{station:Station;userId:string}){
   const qc=useQueryClient();
   const [expanded,setExpanded]=useState(false);
   const [reason,setReason]=useState("");
@@ -67,6 +68,7 @@ function StationReview({station:s}:{station:Station}){
       <dl className="grid gap-3 text-sm sm:grid-cols-2">{[["Phone",s.contact_phone],["Alternative phone",s.alt_phone],["Email",s.email],["Region",s.region],["District",s.district],["Town",s.town],["Community",s.community],["Address",s.physical_address],["GhanaPost GPS",s.ghanapost_gps],["Coordinates",s.latitude!=null&&s.longitude!=null?s.latitude+", "+s.longitude:null],["Capacity",String(s.max_parcel_capacity)],["Services",s.collection_services.join(", ").replaceAll("_"," ")],["Operating days",s.operating_days.join(", ")],["Review reason",s.review_reason],["Suspension reason",s.suspension_reason]].map(([k,v])=><div key={k}><dt className="font-semibold">{k}</dt><dd className="mt-1 break-words text-muted-foreground">{v||"Not supplied"}</dd></div>)}</dl>
       <div className="text-sm"><p className="font-semibold">Opening hours</p><p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{JSON.stringify(s.opening_hours)}</p></div>
       <section><h3 className="font-semibold">Review history</h3>{log.isPending?<p className="text-sm">Loading…</p>:log.isError?<Button variant="outline" onClick={()=>void log.refetch()}>Retry history</Button>:<div className="mt-2 space-y-2">{log.data?.map(l=><div key={l.id} className="rounded-lg bg-muted p-3 text-sm"><p className="font-semibold">{l.action} · {new Date(l.created_at).toLocaleString("en-GH")}</p><p>{l.old_status??"—"} → {l.new_status??"—"}</p>{l.reason&&<p className="break-words">{l.reason}</p>}</div>)}</div>}</section>
+      {(s.status==="approved"||s.status==="suspended")&&<div className="border-t border-border pt-4"><PickupStationWallet key={userId+":"+s.id} userId={userId} stationId={s.id} admin/></div>}
       {!!actions.length&&<fieldset disabled={busy} className="space-y-3 border-t border-border pt-4"><label className="block text-sm font-semibold">Review reason<textarea value={reason} onChange={e=>setReason(e.target.value)} maxLength={500} className="mt-1.5 w-full rounded-xl border border-input bg-background p-3" placeholder="Required for rejection and suspension"/></label>{actions.some(a=>a==="approve"||a==="reactivate")&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)} className="mt-1"/> I have verified the business identity, physical location and eligibility outside this screen.</label>}<div className="flex flex-wrap gap-2">{actions.map(a=><Button key={a} type="button" variant={a==="reject"||a==="suspend"?"destructive":"default"} onClick={()=>void decide(a)} className="capitalize">{busy?"Processing…":a}</Button>)}</div></fieldset>}
       {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>}
