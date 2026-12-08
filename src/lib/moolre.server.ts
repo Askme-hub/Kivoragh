@@ -49,6 +49,32 @@ export async function moolreCollect(opts: { channel: MoolreChannel; payer: strin
   }
 }
 
+/** Partner-only collection: bounded provider handshake, no recursive retry.
+ * TP17 continuation follows the existing integration with the SAME reference
+ * and idempotency header. Unknown results remain review-only.
+ * Do not log provider responses, OTPs or payer details.
+ */
+export async function moolreCollectPartner(opts: { channel: MoolreChannel; payer: string; amount: number; externalref: string; otpcode?: string }): Promise<"otp_required"|"prompt"|"review"> {
+  const { account } = creds();
+  const body: Record<string, unknown> = {
+    type: 1, channel: opts.channel, currency: "GHS", payer: toLocalPhone(opts.payer),
+    amount: opts.amount.toFixed(2), externalref: opts.externalref, accountnumber: account,
+    reference: "Kivora partner pickup",
+  };
+  if (opts.otpcode) body.otpcode = opts.otpcode;
+  const first = await call("/open/transact/payment", body);
+  if (first.code === "TP17") {
+    const { otpcode: _ignored, ...verifiedBody } = body;
+    const verified = await call("/open/transact/payment", verifiedBody, opts.externalref);
+    if (verified.code === "TR099" || verified.code === "TP18") return "prompt";
+    // Never recursively resubmit after a repeated or unexpected response.
+    return "review";
+  }
+  if (first.code === "TP14") return "otp_required";
+  if (first.code === "TR099" || first.code === "TP18") return "prompt";
+  return "review";
+}
+
 /** txstatus: 1 paid, 2 failed, 0 pending. */
 export async function moolreStatus(externalref: string): Promise<{ txstatus: 0 | 1 | 2; reason?: string; amount?: number; externalref?: string }> {
   const { account } = creds();

@@ -46,6 +46,7 @@ import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminContentRouteImport } from './routes/admin.content'
 import { Route as AdminCouponsRouteImport } from './routes/admin.coupons'
 import { Route as AdminDeliveryRouteImport } from './routes/admin.delivery'
+import { Route as AdminPickupStationsRouteImport } from './routes/admin.pickup-stations'
 import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
 import { Route as AdminFlashSalesRouteImport } from './routes/admin.flash-sales'
 import { Route as AdminIssuesRouteImport } from './routes/admin.issues'
@@ -71,6 +72,7 @@ import { Route as SellerPosRouteImport } from './routes/seller.pos'
 import { Route as SellerProfileRouteImport } from './routes/seller.profile'
 import { Route as SellerReviewsRouteImport } from './routes/seller.reviews'
 import { Route as SellerStaffRouteImport } from './routes/seller.staff'
+import { Route as SellerPickupStationsRouteImport } from './routes/seller.pickup-stations'
 import { Route as SellerSubscriptionRouteImport } from './routes/seller.subscription'
 import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
@@ -273,6 +275,11 @@ const AdminDeliveryRoute = AdminDeliveryRouteImport.update({
   path: '/delivery',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPickupStationsRoute = AdminPickupStationsRouteImport.update({
+  id: '/pickup-stations',
+  path: '/pickup-stations',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminFinanceRoute = AdminFinanceRouteImport.update({
   id: '/finance',
   path: '/finance',
@@ -398,6 +405,11 @@ const SellerStaffRoute = SellerStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => SellerRoute,
 } as any)
+const SellerPickupStationsRoute = SellerPickupStationsRouteImport.update({
+  id: '/pickup-stations',
+  path: '/pickup-stations',
+  getParentRoute: () => SellerRoute,
+} as any)
 const SellerSubscriptionRoute = SellerSubscriptionRouteImport.update({
   id: '/subscription',
   path: '/subscription',
@@ -517,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/admin/content': typeof AdminContentRoute
   '/admin/coupons': typeof AdminCouponsRoute
   '/admin/delivery': typeof AdminDeliveryRoute
+  '/admin/pickup-stations': typeof AdminPickupStationsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/flash-sales': typeof AdminFlashSalesRoute
   '/admin/issues': typeof AdminIssuesRoute
@@ -540,6 +553,7 @@ export interface FileRoutesByFullPath {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
+  '/seller/pickup-stations': typeof SellerPickupStationsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -594,6 +608,7 @@ export interface FileRoutesByTo {
   '/admin/content': typeof AdminContentRoute
   '/admin/coupons': typeof AdminCouponsRoute
   '/admin/delivery': typeof AdminDeliveryRoute
+  '/admin/pickup-stations': typeof AdminPickupStationsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/flash-sales': typeof AdminFlashSalesRoute
   '/admin/issues': typeof AdminIssuesRoute
@@ -616,6 +631,7 @@ export interface FileRoutesByTo {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
+  '/seller/pickup-stations': typeof SellerPickupStationsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -674,6 +690,7 @@ export interface FileRoutesById {
   '/admin/content': typeof AdminContentRoute
   '/admin/coupons': typeof AdminCouponsRoute
   '/admin/delivery': typeof AdminDeliveryRoute
+  '/admin/pickup-stations': typeof AdminPickupStationsRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/flash-sales': typeof AdminFlashSalesRoute
   '/admin/issues': typeof AdminIssuesRoute
@@ -697,6 +714,7 @@ export interface FileRoutesById {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
+  '/seller/pickup-stations': typeof SellerPickupStationsRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
@@ -756,6 +774,7 @@ export interface FileRouteTypes {
     | '/admin/content'
     | '/admin/coupons'
     | '/admin/delivery'
+    | '/admin/pickup-stations'
     | '/admin/finance'
     | '/admin/flash-sales'
     | '/admin/issues'
@@ -779,6 +798,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
+    | '/seller/pickup-stations'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -833,6 +853,7 @@ export interface FileRouteTypes {
     | '/admin/content'
     | '/admin/coupons'
     | '/admin/delivery'
+    | '/admin/pickup-stations'
     | '/admin/finance'
     | '/admin/flash-sales'
     | '/admin/issues'
@@ -855,6 +876,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
+    | '/seller/pickup-stations'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -912,6 +934,7 @@ export interface FileRouteTypes {
     | '/admin/content'
     | '/admin/coupons'
     | '/admin/delivery'
+    | '/admin/pickup-stations'
     | '/admin/finance'
     | '/admin/flash-sales'
     | '/admin/issues'
@@ -935,6 +958,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
+    | '/seller/pickup-stations'
     | '/seller/subscription'
     | '/seller/wallet'
     | '/shop/$slug'
@@ -1259,6 +1283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDeliveryRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/pickup-stations': {
+      id: '/admin/pickup-stations'
+      path: '/pickup-stations'
+      fullPath: '/admin/pickup-stations'
+      preLoaderRoute: typeof AdminPickupStationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/finance': {
       id: '/admin/finance'
       path: '/finance'
@@ -1434,6 +1465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerStaffRouteImport
       parentRoute: typeof SellerRoute
     }
+    '/seller/pickup-stations': {
+      id: '/seller/pickup-stations'
+      path: '/pickup-stations'
+      fullPath: '/seller/pickup-stations'
+      preLoaderRoute: typeof SellerPickupStationsRouteImport
+      parentRoute: typeof SellerRoute
+    }
     '/seller/subscription': {
       id: '/seller/subscription'
       path: '/subscription'
@@ -1555,6 +1593,7 @@ interface AdminRouteChildren {
   AdminContentRoute: typeof AdminContentRoute
   AdminCouponsRoute: typeof AdminCouponsRoute
   AdminDeliveryRoute: typeof AdminDeliveryRoute
+  AdminPickupStationsRoute: typeof AdminPickupStationsRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminFlashSalesRoute: typeof AdminFlashSalesRoute
   AdminIssuesRoute: typeof AdminIssuesRoute
@@ -1577,6 +1616,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminContentRoute: AdminContentRoute,
   AdminCouponsRoute: AdminCouponsRoute,
   AdminDeliveryRoute: AdminDeliveryRoute,
+  AdminPickupStationsRoute: AdminPickupStationsRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminFlashSalesRoute: AdminFlashSalesRoute,
   AdminIssuesRoute: AdminIssuesRoute,
@@ -1630,6 +1670,7 @@ interface SellerRouteChildren {
   SellerProfileRoute: typeof SellerProfileRoute
   SellerReviewsRoute: typeof SellerReviewsRoute
   SellerStaffRoute: typeof SellerStaffRoute
+  SellerPickupStationsRoute: typeof SellerPickupStationsRoute
   SellerSubscriptionRoute: typeof SellerSubscriptionRoute
   SellerWalletRoute: typeof SellerWalletRoute
   SellerIndexRoute: typeof SellerIndexRoute
@@ -1649,6 +1690,7 @@ const SellerRouteChildren: SellerRouteChildren = {
   SellerProfileRoute: SellerProfileRoute,
   SellerReviewsRoute: SellerReviewsRoute,
   SellerStaffRoute: SellerStaffRoute,
+  SellerPickupStationsRoute: SellerPickupStationsRoute,
   SellerSubscriptionRoute: SellerSubscriptionRoute,
   SellerWalletRoute: SellerWalletRoute,
   SellerIndexRoute: SellerIndexRoute,

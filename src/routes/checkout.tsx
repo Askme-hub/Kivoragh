@@ -26,6 +26,8 @@ import {
   Wallet,
   Clock3,
 } from "lucide-react";
+import { CheckoutPickupQuotes } from "@/components/pickup/PickupTransportQuotes";
+import { useAuth } from "@/hooks/use-auth";
 import { PageHeader } from "@/components/PageHeader";
 import { useShop } from "@/lib/store";
 import { useShoppingQuotes } from "@/lib/shopping-quotes";
@@ -113,6 +115,7 @@ const Schema = z.object({
 });
 
 function Checkout() {
+  const { user } = useAuth();
   const router = useRouter();
   const cart = useShop((s) => s.cart);
   const clearCart = useShop((s) => s.clearCart);
@@ -754,6 +757,8 @@ function Checkout() {
                 )}
               </div>
             </section>
+
+            {mobileStep==="delivery"&&user&&!paying&&!momoOrder&&!cartIssue&&!deliveryIssue&&!isFoodOrder&&cartSellerIds.length===1&&cart.length>0&&cart.length<=30&&cart.every(c=>!!c.product.sellerId)&&<CheckoutPickupQuotes key={user.id+":"+JSON.stringify(cart.map(c=>[c.product.id,c.qty]).sort())} userId={user.id} items={cart.map(c=>({product_id:c.product.id,qty:c.qty}))}/>}
 
             {isFoodOrder && foodSeller && (
               <section className="overflow-hidden rounded-lg border border-primary/20 bg-card">

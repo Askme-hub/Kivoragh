@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
-import { Package, ShoppingBag, Mail, Store, ArrowDownToLine, LayoutGrid, Image as ImageIcon, Gauge, Wallet, TicketPercent, Zap , Crown, LifeBuoy, Truck, MessageSquareDot, Flag, Users, FileText, Gift } from "lucide-react";
+import { Package, ShoppingBag, Mail, Store, ArrowDownToLine, LayoutGrid, Image as ImageIcon, Gauge, Wallet, TicketPercent, Zap , Crown, LifeBuoy, Truck, MessageSquareDot, Flag, Users, FileText, Gift, PackageCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { WorkspaceShell, type WorkspaceItem } from "@/components/WorkspaceShell";
@@ -40,17 +40,18 @@ function AdminLayout() {
     refetchInterval: 60000,
     queryFn: async () => {
       const n = async (q: any) => { const result = await q; return result.error ? undefined : result.count ?? undefined; };
-      const [products, sellers, payouts, issues, reports] = await Promise.all([
+      const [products, sellers, payouts, issues, reports, pickups] = await Promise.all([
         n(supabase.from("products").select("id", { count: "exact", head: true }).eq("approval_status", "pending")),
         n(supabase.from("seller_profiles").select("user_id", { count: "exact", head: true }).eq("status", "pending")),
         n(supabase.from("withdrawal_requests").select("id", { count: "exact", head: true }).eq("status", "pending")),
         n(supabase.from("order_issues").select("id", { count: "exact", head: true }).eq("status", "open")),
         n(supabase.from("chat_reports").select("id", { count: "exact", head: true }).eq("status", "open")),
+        n(supabase.from("pickup_stations").select("id", {count:"exact",head:true}).eq("status","pending_review")),
       ]);
-      return { products, sellers, payouts, issues, reports };
+      return { products, sellers, payouts, issues, reports, pickups };
     },
   });
-  if (loading || (user && role.isPending)) return <div role="status" className="p-6 text-sm text-muted-foreground">Checking admin access…</div>;
+  if (loading || (user && role.isPending)) return <div role="status" className="mx-auto max-w-7xl space-y-4 p-4"><span className="sr-only">Checking admin access</span><div className="h-40 animate-pulse rounded-3xl bg-muted"/><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0,1,2,3].map(i=><div key={i} className="h-28 animate-pulse rounded-2xl bg-muted"/>)}</div></div>;
   if (!user) return <Navigate to="/login" replace/>;
   if (role.isError) return <div className="p-6 text-sm">Could not verify admin access. <button type="button" onClick={()=>role.refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div>;
   if (role.data !== true) return <Navigate to="/" replace/>;
@@ -65,6 +66,7 @@ function AdminLayout() {
     { to: "/admin/categories" as const, label: "Categories", icon: LayoutGrid, group: "Catalogue" },
     { to: "/admin/banners" as const, label: "Banners", icon: ImageIcon, group: "Catalogue" },
     { to: "/admin/sellers" as const, label: "Sellers", icon: Store, group: "Sellers", badge: c?.sellers, quick: true },
+    { to: "/admin/pickup-stations", label: "Pickup Stations", icon: PackageCheck, group: "Sellers", badge:c?.pickups, quick:true },
     { to: "/admin/subscriptions" as const, label: "Subscriptions", icon: Crown, group: "Sellers" },
     { to: "/admin/messages" as const, label: "Messages", icon: Mail, group: "Sellers" },
     { to: "/admin/finance" as const, label: "Finance", icon: Wallet, group: "Money" },

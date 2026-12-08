@@ -1,5 +1,5 @@
 import { usePortal } from "@/components/PortalLanding";
-import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
+import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck, PackageCheck, Handshake, Loader2 } from "lucide-react";
 import { PushToggle } from "@/components/PushToggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -104,6 +104,11 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
   const fetchAnalytics = useServerFn(getSellerAnalytics);
   const { data: analytics, isPending: analyticsLoading, isError: analyticsError } = useQuery({ queryKey: ["seller-analytics", userId], queryFn: () => fetchAnalytics() });
 
+  const pickup=useQuery({queryKey:["seller-pickup-dashboard",userId],queryFn:async()=>{
+    const results=await Promise.all(["active","requested"].map(status=>supabase.from("seller_pickup_partnerships").select("id",{count:"exact",head:true}).eq("seller_id",userId).eq("status",status)));
+    return {active:results[0].error?null:results[0].count,pending:results[1].error?null:results[1].count};
+  },refetchInterval:30000});
+  const pickupCount=(key:"active"|"pending")=>pickup.isPending?"…":pickup.isError||pickup.data?.[key]==null?"—":String(pickup.data[key]);
   const approved = products?.filter((p) => p.approval_status === "approved").length ?? 0;
   const pendingProducts = products?.filter((p) => p.approval_status === "pending").length ?? 0;
   const lowStock = products?.filter((p) => p.approval_status === "approved" && (p.stock ?? 0) <= 3) ?? [];
@@ -130,6 +135,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
     { to: "/seller/orders" as const, label: "Orders", icon: ShoppingBag },
     { to: "/seller/products" as const, label: "Products", icon: Package },
     { to: "/seller/pos" as const, label: "POS", icon: Store },
+    { to: "/seller/pickup-stations" as const, label: "Pickup stations", icon: PackageCheck },
     { to: "/seller/messages" as const, label: "Messages", icon: MessageCircle },
     { to: "/seller/wallet" as const, label: "Wallet", icon: Wallet },
     { to: "/seller/reviews" as const, label: "Reviews", icon: Star },
@@ -151,7 +157,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
   return (
     <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 pb-8 pt-4 sm:px-5 lg:px-6">
       {/* Hero */}
-      <section className="relative isolate min-w-0 overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-6">
+      <section className="relative isolate min-w-0 overflow-hidden rounded-3xl bg-[#39206b] p-4 text-white sm:p-6">
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary-foreground/10" />
         <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-primary-foreground/10" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -165,7 +171,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               </Button>
               {slug && (
                 <>
-                  <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                  <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-white hover:bg-white/10 hover:text-white">
                     <a href={`https://wa.me/?text=${encodeURIComponent(`Shop ${shopName} on Kivora 🛍️ https://kivoragh.shop/shop/${slug}`)}`} target="_blank" rel="noreferrer"><Share2 /> Share</a>
                   </Button>
                   <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
@@ -178,7 +184,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
           </div>
           <Link to="/seller/wallet" className="group min-w-0 rounded-2xl border border-white/15 bg-white/10 p-4 transition hover:bg-white/15 lg:min-w-56">
             <p className="flex items-center gap-1.5 text-xs font-semibold opacity-85"><Wallet className="h-3.5 w-3.5" /> Available balance</p>
-            <p className="mt-1 font-display text-3xl font-extrabold tracking-tight">{metric(walletLoading,walletError,formatGHC(Number(wallet?.balance ?? 0)))}</p>
+            <p className="mt-1 break-words font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{metric(walletLoading,walletError,formatGHC(Number(wallet?.balance ?? 0)))}</p>
             <p className="mt-1 flex items-center gap-1 text-xs font-bold">Manage payouts <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></p>
           </Link>
         </div>
@@ -198,8 +204,16 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
         })}
       </div>
 
+      {/* Pickup fulfillment partner entry */}
+      <section className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 flex-1 items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-300"><PackageCheck size={24}/></span><div className="min-w-0"><h2 className="font-display text-lg font-bold">Pickup partner network</h2><p className="mt-1 text-sm text-muted-foreground">Find stations, negotiate handling fees and manage collection partnerships.</p></div></div><Link to="/seller/pickup-stations" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Open pickup hub <ChevronRight size={17}/></Link></div>
+        <div className="mt-4 grid grid-cols-2 gap-3"><div className="min-w-0 rounded-xl bg-muted/70 p-3"><p className="text-xs text-muted-foreground">Active partnerships</p><p className="mt-1 text-2xl font-bold tabular-nums">{pickupCount("active")}</p></div><div className="min-w-0 rounded-xl bg-muted/70 p-3"><p className="text-xs text-muted-foreground">Pending requests</p><p className="mt-1 text-2xl font-bold tabular-nums">{pickupCount("pending")}</p></div></div>
+        {(pickup.isError||pickup.data?.active===null||pickup.data?.pending===null)&&<button className="mt-2 min-h-10 text-sm font-medium text-primary" onClick={()=>void pickup.refetch()}>Retry partnership counts</button>}
+        <p className="mt-3 text-xs text-muted-foreground">Partner setup only. Customer pickup checkout and parcel operations are not enabled yet.</p>
+      </section>
+
       {/* Sales performance */}
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">
+      <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,0.85fr)]">
         <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
             <div className="flex items-center gap-3">
@@ -224,7 +238,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               <p className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">{metric(analyticsLoading,analyticsError,String(selectedOrders))}</p>
             </div>
           </div>
-          {salesPoints.length > 0 ? (
+          {analyticsLoading ? <div role="status" className="m-4 h-40 animate-pulse rounded-xl bg-muted"><span className="sr-only">Loading sales chart</span></div> : analyticsError ? <p role="alert" className="p-5 text-sm text-muted-foreground">Sales chart unavailable.</p> : salesPoints.length > 0 ? (
             <div className="px-3 pb-4 pt-5 sm:px-5">
               <div className="flex h-36 min-w-0 items-end gap-1 sm:h-44 sm:gap-1.5">
                 {salesPoints.map((point) => {
@@ -263,7 +277,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
             </div>
             <Link to="/seller/products" aria-label="View all products" className="grid h-9 w-9 place-items-center rounded-xl bg-muted text-muted-foreground transition hover:bg-primary/10 hover:text-primary"><ArrowUpRight className="h-4 w-4" /></Link>
           </div>
-          {analytics?.topProducts?.length ? (
+          {analyticsLoading ? <div role="status" className="m-4 h-40 animate-pulse rounded-xl bg-muted"><span className="sr-only">Loading top products</span></div> : analyticsError ? <p role="alert" className="p-5 text-sm text-muted-foreground">Product performance unavailable.</p> : analytics?.topProducts?.length ? (
             <div className="divide-y divide-border">
               {analytics.topProducts.map((product, index) => (
                 <div key={product.name} className="flex items-center gap-3 px-4 py-3">
@@ -292,7 +306,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
       {/* Tools */}
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between px-1 pb-3"><h2 className="text-sm font-bold">Quick actions</h2><span className="text-[11px] font-medium text-muted-foreground">Manage your shop</span></div>
-        <div className="grid min-w-0 grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2 2xl:grid-cols-9">
+        <div className="grid min-w-0 grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2 2xl:grid-cols-5">
           {tools.map((t) => {
             const Icon = t.icon;
             return (

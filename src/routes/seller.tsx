@@ -11,6 +11,7 @@ import {
   Star,
   TicketPercent,
   Calculator,
+  PackageCheck,
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,7 +48,7 @@ function SellerLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, "") });
 
   if (loading || (user && isLoading)) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+    return <div role="status" className="mx-auto max-w-7xl space-y-4 p-4"><span className="sr-only">Loading seller workspace</span><div className="h-40 animate-pulse rounded-3xl bg-muted"/><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0,1,2,3].map(i=><div key={i} className="h-28 animate-pulse rounded-2xl bg-muted"/>)}</div></div>;
   }
 
   if (!user) return <Navigate to="/login" replace />;
@@ -77,8 +78,11 @@ function SellerLayout() {
     { to: "/seller/orders", label: "Orders", icon: ShoppingBag, group: "Sell", quick: true },
     { to: "/seller/pos", label: "POS", icon: Calculator, group: "Sell", quick: true },
 
+    // Fulfillment
+    { to: "/seller/pickup-stations", label: "Pickup Stations", icon: PackageCheck, group: "Fulfillment", quick: true },
+
     // Money
-    { to: "/seller/wallet", label: "Wallet", icon: Wallet, group: "Money", quick: true },
+    { to: "/seller/wallet", label: "Wallet", icon: Wallet, group: "Money" },
     { to: "/seller/subscription", label: "Plans", icon: Crown, group: "Money" },
     { to: "/seller/coupons", label: "Coupons", icon: TicketPercent, group: "Money" },
 

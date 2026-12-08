@@ -16,7 +16,7 @@ import {
   Clock3,
   X,
   ArrowUpDown,
-  BadgeCheck,
+  Tag,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -514,15 +514,12 @@ function StorePage() {
               )}
               {store.business_category && (
                 <p className="mt-1.5 flex items-center gap-2 text-sm text-foreground">
-                  <BadgeCheck size={14} className="text-primary" />
+                  <Tag size={14} className="text-primary" />
                   {store.business_category}
                 </p>
               )}
               {isVerified && (
-                <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                  <BadgeCheck size={14} />
-                  Kivora Verified Seller
-                </p>
+                <div className="mt-3"><VerifiedBadge explainable size="md"/></div>
               )}
             </div>
 

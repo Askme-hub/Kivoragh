@@ -1,0 +1,314 @@
+-- Run after 0053. Uses one existing approved in-stock non-food product read-only.
+-- Creates one synthetic pending order and immutable assignment inside rollback.
+-- No provider requests. Simulated verified-payment calls exercise the DB finalizer only.
+-- Named INSERT side-effect triggers are isolated for initial fixture creation.
+-- Run in a quiet period; use a real in-stock product only as read-only pricing data.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+CREATE FUNCTION pg_temp.quote_actor(_uid uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  RESET ROLE;
+  IF _uid IS NULL THEN
+    PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
+    EXECUTE 'SET LOCAL ROLE anon';
+  ELSE
+    PERFORM set_config('request.jwt.claims',json_build_object('sub',_uid,'role','authenticated')::text,true);
+    EXECUTE 'SET LOCAL ROLE authenticated';
+  END IF;
+END $$;
+CREATE FUNCTION pg_temp.quote_expect_error(_sql text,_expected text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN EXECUTE _sql;
+  EXCEPTION WHEN OTHERS THEN
+    IF strpos(SQLERRM,_expected)=0 THEN RAISE; END IF;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'Expected rejection: %',_expected;
+END $$;
+DO $$
+DECLARE
+  adm uuid; seller uuid; buyer uuid; product uuid; own uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
+  st uuid; l uuid; p uuid; offer uuid; next_offer uuid; q uuid; q2 uuid; q3 uuid; cart jsonb; snapshot jsonb; options jsonb; result jsonb; row_data jsonb; checkout jsonb; prepared jsonb; retry_result jsonb; item_prices jsonb; bad_items jsonb; order_id_test uuid; total_due numeric; reservation jsonb; recovered jsonb; payment_ref text; parcel_id_test uuid; payment_outcome text; ordinary_id uuid; ordinary_ref text;
+  d jsonb:='{"business_name":"Rollback Quote Test","contact_phone":"0200000000","region":"Ashanti","district":"Kumasi","town":"Adum","physical_address":"Test address","opening_hours":{"mon":"08:00-18:00"},"operating_days":["mon"],"collection_services":["parcel_collection"]}';
+BEGIN
+  SELECT user_id INTO adm FROM public.user_roles WHERE role='admin' LIMIT 1;
+  SELECT pr.id,pr.seller_id INTO product,seller
+    FROM public.products pr JOIN public.seller_profiles sp ON sp.user_id=pr.seller_id
+    JOIN public.storefront_product_prices v ON v.id=pr.id
+    WHERE pr.approval_status='approved' AND pr.stock>=1
+      AND v.price_status IN ('regular','promotion') AND v.price IS NOT NULL AND v.price>=0 AND v.price=round(v.price,2) AND sp.status='approved'
+      AND public.is_approved_seller(pr.seller_id) AND pr.seller_id<>adm
+      AND NOT public.has_role(pr.seller_id,'admin')
+      AND NOT EXISTS(SELECT 1 FROM public.food_seller_settings f WHERE f.seller_id=pr.seller_id AND f.is_food_seller)
+    LIMIT 1;
+  SELECT pr.id INTO buyer FROM public.profiles pr JOIN auth.users u ON u.id=pr.id
+    WHERE pr.id<>seller AND pr.id<>adm LIMIT 1;
+  IF adm IS NULL OR product IS NULL OR buyer IS NULL THEN
+    RAISE EXCEPTION 'Test requires an approved in-stock product from a non-food seller, an admin and a separate customer account';
+  END IF;
+  SELECT to_jsonb(pr) INTO snapshot FROM public.products pr WHERE pr.id=product;
+  cart:=jsonb_build_array(jsonb_build_object('product_id',product,'qty',1,'price',0));
+  IF (SELECT quote_requests_enabled FROM public.pickup_settings WHERE id=true) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Quote feature must remain disabled before release';
+  END IF;
+  PERFORM pg_temp.quote_actor(own);
+  st:=public.pickup_save_application(NULL,d);
+  PERFORM public.pickup_submit_application(st);
+  PERFORM pg_temp.quote_actor(adm);
+  PERFORM public.pickup_admin_review(st,'approve');
+  PERFORM public.pickup_set_marketplace_fee_limit(20);
+  PERFORM pg_temp.quote_actor(own);
+  l:=public.pickup_publish_listing(st,'0200000001',3,5,8);
+  PERFORM pg_temp.quote_actor(seller);
+  p:=public.pickup_request_priced_partnership(st,l,NULL);
+  SELECT id INTO offer FROM public.pickup_partnership_offers WHERE partnership_id=p;
+  PERFORM pg_temp.quote_actor(buyer);
+  options:=public.pickup_quote_options(cart);
+  IF options->>'enabled'<>'false' OR jsonb_array_length(options->'stations')<>0 THEN RAISE EXCEPTION 'Quote discovery gate bypass'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_request_transport_quote(%L,%L::jsonb)',st,cart),'Partner pickup quotes are disabled');
+  RESET ROLE;
+  UPDATE public.pickup_settings SET quote_requests_enabled=true WHERE id=true;
+  PERFORM pg_temp.quote_actor(buyer);
+  options:=public.pickup_quote_options(cart);
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(options->'stations') s WHERE s->>'station_id'=st::text) THEN RAISE EXCEPTION 'Unaccepted partnership exposed'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_request_transport_quote(%L,%L::jsonb)',st,cart),'Active partnership required');
+  PERFORM pg_temp.quote_actor(own);
+  PERFORM public.pickup_respond_to_offer(offer,'accepted');
+  PERFORM pg_temp.quote_actor(NULL);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_quote_options(%L::jsonb)',cart),'permission denied');
+  PERFORM pg_temp.quote_actor(buyer);
+  options:=public.pickup_quote_options(cart);
+  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(options->'stations') s WHERE s->>'station_id'=st::text AND (s->>'small_fee')::numeric=3) THEN RAISE EXCEPTION 'Active station not discoverable'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_request_transport_quote(%L,%L::jsonb)',st,cart||cart),'Invalid or duplicate quote item');
+  q:=public.pickup_request_transport_quote(st,cart);
+  IF public.pickup_request_transport_quote(st,cart) IS DISTINCT FROM q THEN RAISE EXCEPTION 'Identical quote retry duplicated request'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_answer_transport_quote(%L,''quote'',''small'',10,''Carrier'',''REF'')',q),'Quote unavailable');
+  PERFORM pg_temp.quote_actor(outsider);
+  result:=public.pickup_transport_quote_workspace('customer',0);
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(result->'quotes') x WHERE x->>'id'=q::text) THEN RAISE EXCEPTION 'Outsider can see quote'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_cancel_transport_quote(%L)',q),'Quote unavailable');
+  PERFORM pg_temp.quote_expect_error('SELECT * FROM public.pickup_transport_quotes','permission denied');
+  PERFORM pg_temp.quote_actor(own);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_answer_transport_quote(%L,''quote'',''small'',10,''Carrier'',''REF'')',q),'Quote unavailable');
+  PERFORM pg_temp.quote_actor(seller);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_answer_transport_quote(%L,''quote'',''small'',-1,''Carrier'',''REF'')',q),'Enter actual carrier cost');
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_answer_transport_quote(%L,''quote'',''small'',10,''Carrier'','''')',q),'Enter actual carrier cost');
+  IF public.pickup_answer_transport_quote(q,'quote','medium',12.50,'Test Carrier','TEST-REF')<>'quoted' THEN RAISE EXCEPTION 'Quote failed'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_answer_transport_quote(%L,''quote'',''small'',0,''Carrier'',''REF'')',q),'Quote request closed');
+  result:=public.pickup_transport_quote_workspace('seller',0);
+  SELECT x INTO row_data FROM jsonb_array_elements(result->'quotes') x WHERE x->>'id'=q::text;
+  IF row_data IS NULL OR (row_data->>'handling_fee')::numeric IS DISTINCT FROM 5::numeric
+    OR (row_data->>'delivery_total')::numeric IS DISTINCT FROM 17.50::numeric
+    OR row_data->>'carrier_reference' IS DISTINCT FROM 'TEST-REF'
+    OR row_data->'items'->0 ? 'price' OR row_data ? 'customer_id' THEN RAISE EXCEPTION 'Seller quote snapshot incorrect'; END IF;
+  PERFORM pg_temp.quote_actor(buyer);
+  result:=public.pickup_transport_quote_workspace('customer',0);
+  SELECT x INTO row_data FROM jsonb_array_elements(result->'quotes') x WHERE x->>'id'=q::text;
+  IF row_data IS NULL OR row_data->>'status'<>'quoted' OR row_data->>'carrier_reference' IS NOT NULL
+    OR (row_data->>'delivery_total')::numeric IS DISTINCT FROM 17.50::numeric THEN RAISE EXCEPTION 'Customer quote projection incorrect'; END IF;
+  checkout:=public.pickup_review_quote_checkout(q);
+  total_due:=(checkout->>'total')::numeric;
+  item_prices:=checkout->'items';
+  IF checkout->>'enabled'<>'false' OR checkout->>'already_prepared'<>'false'
+    OR (checkout->>'handling_fee')::numeric IS DISTINCT FROM 5::numeric
+    OR (checkout->>'transport_fee')::numeric IS DISTINCT FROM 12.50::numeric
+    OR total_due IS DISTINCT FROM ((checkout->>'product_subtotal')::numeric+17.50)
+    OR checkout ? 'carrier_reference' THEN RAISE EXCEPTION 'Checkout review mismatch'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_prepare_quoted_order(%L,%L,%L,%L::jsonb,''Test customer'',''0200000000'')',buyer,q,total_due,item_prices),'permission denied');
+  PERFORM pg_temp.quote_actor(seller);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_review_quote_checkout(%L)',q),'Quote unavailable');
+  PERFORM pg_temp.quote_actor(outsider);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_review_quote_checkout(%L)',q),'Quote unavailable');
+  RESET ROLE;
+  IF (SELECT partner_checkout_enabled FROM public.pickup_settings WHERE id=true) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Partner checkout must remain disabled before release';
+  END IF;
+  IF has_function_privilege('authenticated','public.pickup_prepare_quoted_order(uuid,uuid,numeric,jsonb,text,text)','EXECUTE')
+    OR has_function_privilege('anon','public.pickup_prepare_quoted_order(uuid,uuid,numeric,jsonb,text,text)','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.pickup_prepare_quoted_order(uuid,uuid,numeric,jsonb,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Order preparation grants incorrect'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_prepare_quoted_order(%L,%L,%L,%L::jsonb,''Test customer'',''0200000000'')',buyer,q,total_due,item_prices),'Partner checkout is disabled');
+  UPDATE public.pickup_settings SET partner_checkout_enabled=true,parcel_operations_enabled=true,collection_verification_enabled=true,verification_method='otp' WHERE id=true;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_prepare_quoted_order(%L,%L,%L,%L::jsonb,''Test customer'',''0200000000'')',outsider,q,total_due,item_prices),'Quote unavailable');
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_prepare_quoted_order(%L,%L,%L,%L::jsonb,''Test customer'',''0200000000'')',buyer,q,total_due-1,item_prices),'Checkout total changed');
+  bad_items:=jsonb_set(item_prices,'{0,price}',to_jsonb((item_prices->0->>'price')::numeric+1));
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_prepare_quoted_order(%L,%L,%L,%L::jsonb,''Test customer'',''0200000000'')',buyer,q,total_due,bad_items),'Item prices or quantities changed');
+  IF EXISTS(SELECT 1 FROM public.pickup_order_assignments WHERE quote_id=q) THEN RAISE EXCEPTION 'Rejected checkout persisted assignment'; END IF;
+
+  -- Preserve existing inventory and notification state. These named trigger
+  -- changes are local to the locked transaction and rolled back with fixtures.
+  LOCK TABLE public.orders,public.order_items IN SHARE ROW EXCLUSIVE MODE;
+  ALTER TABLE public.orders DISABLE TRIGGER trg_order_status;
+  ALTER TABLE public.order_items DISABLE TRIGGER trg_decrement_stock;
+  ALTER TABLE public.order_items DISABLE TRIGGER trg_notify_new_order;
+  -- Keep seller attribution, financial integrity and all foreign keys enabled.
+  EXECUTE 'SET LOCAL ROLE service_role';
+  prepared:=public.pickup_prepare_quoted_order(buyer,q,total_due,item_prices,'Test customer','0200000000');
+  order_id_test:=(prepared->>'order_id')::uuid;
+  retry_result:=public.pickup_prepare_quoted_order(buyer,q,total_due,item_prices,'Test customer','0200000000');
+  IF order_id_test IS NULL OR prepared->>'already_prepared'<>'false'
+    OR retry_result->>'already_prepared'<>'true' OR retry_result->>'order_id' IS DISTINCT FROM order_id_test::text
+    THEN RAISE EXCEPTION 'Checkout idempotence failed'; END IF;
+  RESET ROLE;
+  ALTER TABLE public.order_items ENABLE TRIGGER trg_notify_new_order;
+  ALTER TABLE public.order_items ENABLE TRIGGER trg_decrement_stock;
+  ALTER TABLE public.orders ENABLE TRIGGER trg_order_status;
+  IF NOT EXISTS(SELECT 1 FROM public.orders o WHERE o.id=order_id_test AND o.user_id=buyer AND o.total=total_due
+    AND o.shipping_fee=17.50 AND o.payment_status='pending' AND o.status='pending_payment'
+    AND o.payment_reference IS NULL AND o.delivery_type='pickup' AND o.store_credit_applied=0) THEN
+    RAISE EXCEPTION 'Pending order does not match reviewed checkout'; END IF;
+  IF (SELECT count(*) FROM public.order_items WHERE order_id=order_id_test AND seller_id=seller AND product_id=product AND qty=1)<>1 THEN
+    RAISE EXCEPTION 'Incorrect seller or duplicate order items'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.pickup_order_assignments a WHERE a.order_id=order_id_test AND a.quote_id=q
+    AND a.station_id=st AND a.accepted_offer_id=offer AND a.handling_fee=5 AND a.transport_fee=12.50 AND a.order_total=total_due) THEN
+    RAISE EXCEPTION 'Immutable assignment missing or incorrect'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('UPDATE public.pickup_order_assignments SET transport_fee=0 WHERE order_id=%L',order_id_test),'immutable');
+  IF EXISTS(SELECT 1 FROM public.pickup_parcels WHERE order_id=order_id_test) THEN RAISE EXCEPTION 'Unpaid order created parcel'; END IF;
+  PERFORM pg_temp.quote_actor(buyer);
+  checkout:=public.pickup_review_quote_checkout(q);
+  IF checkout->>'already_prepared'<>'true' OR checkout->>'order_id' IS DISTINCT FROM order_id_test::text THEN
+    RAISE EXCEPTION 'Existing order recovery failed'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_cancel_transport_quote(%L)',q),'Quote is assigned to an order');
+  PERFORM pg_temp.quote_expect_error('SELECT * FROM public.pickup_order_assignments','permission denied');
+  RESET ROLE;
+  IF (SELECT partner_payment_enabled FROM public.pickup_settings WHERE id=true) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Partner payment must remain disabled before release';
+  END IF;
+  PERFORM pg_temp.quote_actor(buyer);
+  recovered:=public.pickup_payment_recovery(order_id_test);
+  IF (recovered->>'request_reserved')::boolean IS DISTINCT FROM false OR recovered->>'payment_status' IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'Unreserved recovery metadata incorrect'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_claim_payment_request(%L,%L,''MTN'',''0240000000'')',buyer,order_id_test),'permission denied');
+  PERFORM pg_temp.quote_expect_error('SELECT * FROM public.pickup_payment_requests','permission denied');
+  PERFORM pg_temp.quote_actor(outsider);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_payment_recovery(%L)',order_id_test),'Order unavailable');
+  PERFORM pg_temp.quote_actor(NULL);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_payment_recovery(%L)',order_id_test),'permission denied');
+  RESET ROLE;
+  IF has_function_privilege('authenticated','public.pickup_claim_payment_request(uuid,uuid,text,text)','EXECUTE')
+    OR has_function_privilege('anon','public.pickup_claim_payment_request(uuid,uuid,text,text)','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.pickup_claim_payment_request(uuid,uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Payment reservation grants incorrect'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_claim_payment_request(%L,%L,''MTN'',''0240000000'')',buyer,order_id_test),'Partner payment is disabled');
+  UPDATE public.pickup_settings SET partner_payment_enabled=true WHERE id=true;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_claim_payment_request(%L,%L,''MTN'',''0240000000'')',outsider,order_id_test),'Order unavailable');
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_claim_payment_request(%L,%L,''INVALID'',''0240000000'')',buyer,order_id_test),'Invalid mobile money network');
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.pickup_claim_payment_request(%L,%L,''MTN'',''abc'')',buyer,order_id_test),'Invalid Ghana mobile money number');
+  IF EXISTS(SELECT 1 FROM public.pickup_payment_requests WHERE order_id=order_id_test) THEN RAISE EXCEPTION 'Rejected request reserved payment'; END IF;
+  EXECUTE 'SET LOCAL ROLE service_role';
+  reservation:=public.pickup_claim_payment_request(buyer,order_id_test,'MTN','+233240000000');
+  payment_ref:=reservation->>'reference';
+  IF (reservation->>'should_submit')::boolean IS DISTINCT FROM true
+    OR payment_ref IS NULL OR reservation->>'payer' IS DISTINCT FROM '0240000000'
+    OR (reservation->>'amount')::numeric IS DISTINCT FROM total_due THEN RAISE EXCEPTION 'Initial payment claim incorrect'; END IF;
+  recovered:=public.pickup_claim_payment_request(buyer,order_id_test,'TELECEL','0200000000');
+  IF (recovered->>'should_submit')::boolean IS DISTINCT FROM false OR recovered->>'reference' IS DISTINCT FROM payment_ref
+    OR recovered ? 'payer' OR recovered ? 'channel' THEN RAISE EXCEPTION 'Duplicate payment submission allowed'; END IF;
+  RESET ROLE;
+  UPDATE public.pickup_settings SET partner_payment_enabled=false WHERE id=true;
+  EXECUTE 'SET LOCAL ROLE service_role';
+  recovered:=public.pickup_claim_payment_request(buyer,order_id_test,'MTN','0240000000');
+  IF (recovered->>'should_submit')::boolean IS DISTINCT FROM false OR recovered->>'reference' IS DISTINCT FROM payment_ref THEN
+    RAISE EXCEPTION 'Recovery lost when gate closed'; END IF;
+  RESET ROLE;
+  IF (SELECT count(*) FROM public.pickup_payment_requests WHERE order_id=order_id_test)<>1 THEN RAISE EXCEPTION 'Duplicate payment reservations'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.orders WHERE id=order_id_test AND payment_reference=payment_ref
+    AND payment_status='pending' AND status='pending_payment' AND total=total_due) THEN
+    RAISE EXCEPTION 'Payment reservation modified paid state or total'; END IF;
+  PERFORM pg_temp.quote_expect_error(format('UPDATE public.pickup_payment_requests SET amount=0 WHERE order_id=%L',order_id_test),'immutable');
+  IF EXISTS(SELECT 1 FROM public.pickup_parcels WHERE order_id=order_id_test) THEN RAISE EXCEPTION 'Reservation created unpaid parcel'; END IF;
+  PERFORM pg_temp.quote_actor(buyer);
+  recovered:=public.pickup_payment_recovery(order_id_test);
+  IF (recovered->>'request_reserved')::boolean IS DISTINCT FROM true OR recovered->>'payment_status' IS DISTINCT FROM 'pending'
+    OR recovered ? 'payer' OR recovered ? 'channel' OR recovered ? 'reference' THEN RAISE EXCEPTION 'Customer recovery exposed private payment metadata'; END IF;
+  RESET ROLE;
+  -- Verify current service-only finalizer permissions.
+  IF has_function_privilege('authenticated','public.finalize_verified_order_payment(uuid,text,numeric)','EXECUTE')
+    OR has_function_privilege('anon','public.finalize_verified_order_payment(uuid,text,numeric)','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.finalize_verified_order_payment(uuid,text,numeric)','EXECUTE') THEN
+    RAISE EXCEPTION 'Finalizer permissions incorrect'; END IF;
+  PERFORM pg_temp.quote_actor(buyer);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.finalize_verified_order_payment(%L,%L,%L)',order_id_test,payment_ref,total_due),'permission denied');
+  RESET ROLE;
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.finalize_verified_order_payment(%L,%L,%L)',order_id_test,'wrong-reference',total_due),'Payment reference mismatch');
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.finalize_verified_order_payment(%L,%L,%L)',order_id_test,payment_ref,total_due+1),'Payment amount mismatch');
+  PERFORM pg_temp.quote_expect_error(format('UPDATE public.orders SET total=total+1 WHERE id=%L',order_id_test),'Partner order assignment and amounts are locked');
+  PERFORM pg_temp.quote_expect_error(format('UPDATE public.order_items SET qty=qty+1 WHERE order_id=%L',order_id_test),'Assigned pickup order item financial fields are locked');
+  PERFORM pg_temp.quote_expect_error(format('DELETE FROM public.order_items WHERE order_id=%L',order_id_test),'Assigned pickup order items are locked');
+
+  -- Use nested rollback to test late verified payment against a cancelled
+  -- fixture, without retaining its stock restoration or notifications.
+  BEGIN
+    UPDATE public.orders SET status='cancelled',cancelled_at=now(),cancelled_by='buyer' WHERE id=order_id_test;
+    payment_outcome:=public.finalize_verified_order_payment(order_id_test,payment_ref,total_due);
+    IF payment_outcome IS DISTINCT FROM 'review' OR NOT EXISTS(
+      SELECT 1 FROM public.orders WHERE id=order_id_test AND status='cancelled' AND payment_status='paid' AND refund_status='pending'
+    ) OR EXISTS(SELECT 1 FROM public.pickup_parcels WHERE order_id=order_id_test) THEN
+      RAISE EXCEPTION 'Late payment did not enter refund review';
+    END IF;
+    RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='Rollback late-payment fixture';
+  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+  END;
+
+  -- A verified payment received after collection becomes unavailable must
+  -- be recorded as paid/refund pending, not create an unusable parcel.
+  BEGIN
+    UPDATE public.pickup_settings SET collection_verification_enabled=false WHERE id=true;
+    payment_outcome:=public.finalize_verified_order_payment(order_id_test,payment_ref,total_due);
+    IF payment_outcome IS DISTINCT FROM 'review' OR NOT EXISTS(
+      SELECT 1 FROM public.orders WHERE id=order_id_test AND status='cancelled' AND payment_status='paid'
+        AND refund_status='pending' AND amount_paid=total_due
+    ) OR EXISTS(SELECT 1 FROM public.pickup_parcels WHERE order_id=order_id_test) THEN
+      RAISE EXCEPTION 'Unavailable pickup did not enter refund review';
+    END IF;
+    RAISE EXCEPTION USING ERRCODE='PZ002',MESSAGE='Rollback unavailable-pickup fixture';
+  EXCEPTION WHEN SQLSTATE 'PZ002' THEN NULL;
+  END;
+
+  -- Payment gate was closed after reservation. Verified in-flight payments
+  -- must still reconcile, not create another request.
+  EXECUTE 'SET LOCAL ROLE service_role';
+  payment_outcome:=public.finalize_verified_order_payment(order_id_test,payment_ref,total_due);
+  IF payment_outcome IS DISTINCT FROM 'finalized' THEN RAISE EXCEPTION 'Verified partner payment failed: %',payment_outcome; END IF;
+  IF public.finalize_verified_order_payment(order_id_test,payment_ref,total_due) IS DISTINCT FROM 'already_paid' THEN
+    RAISE EXCEPTION 'Payment finalizer retry failed'; END IF;
+  RESET ROLE;
+  SELECT id INTO parcel_id_test FROM public.pickup_parcels WHERE order_id=order_id_test AND seller_id=seller;
+  IF parcel_id_test IS NULL OR (SELECT count(*) FROM public.pickup_parcels WHERE order_id=order_id_test)<>1
+    OR NOT EXISTS(SELECT 1 FROM public.pickup_parcels WHERE id=parcel_id_test AND station_id=st AND partnership_id=p
+      AND accepted_offer_id=offer AND parcel_size='medium' AND handling_fee=5 AND status='prepared') THEN
+    RAISE EXCEPTION 'Missing or duplicate assigned parcel'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.orders WHERE id=order_id_test AND status='placed' AND payment_status='paid'
+     AND amount_paid=total_due AND payment_reference=payment_ref) THEN RAISE EXCEPTION 'Verified order state mismatch'; END IF;
+  -- Even the trusted server and administrators must not bypass the parcel flow.
+  PERFORM pg_temp.quote_expect_error(format('UPDATE public.orders SET status=''delivered'' WHERE id=%L',order_id_test),'Use the pickup parcel workflow');
+  PERFORM pg_temp.quote_expect_error(format('UPDATE public.order_items SET fulfillment_status=''delivered'' WHERE order_id=%L',order_id_test),'Use the pickup parcel workflow');
+  PERFORM pg_temp.quote_expect_error(format('UPDATE public.order_items SET fulfillment_status=''shipped'' WHERE order_id=%L',order_id_test),'Use the pickup parcel workflow');
+  IF EXISTS(SELECT 1 FROM public.order_items WHERE order_id=order_id_test AND seller_net IS NOT NULL) THEN
+    RAISE EXCEPTION 'Uncollected parcel generated seller earnings'; END IF;
+  PERFORM pg_temp.quote_actor(seller);
+  IF public.pickup_dispatch_parcel(parcel_id_test) IS DISTINCT FROM 'dispatched' THEN RAISE EXCEPTION 'Paid parcel dispatch failed'; END IF;
+  PERFORM pg_temp.quote_actor(buyer);
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.buyer_cancel_order(%L)',order_id_test),'Dispatched pickup parcels require return or dispute review');
+  PERFORM pg_temp.quote_expect_error(format('SELECT public.confirm_order_received(%L)',order_id_test),'No delivered items to confirm');
+  RESET ROLE;
+
+  -- Non-partner payment smoke test. This synthetic legacy order is not
+  -- a partner assignment; the original verified-payment logic must still work.
+  ordinary_ref:='TEST-LEGACY-'||gen_random_uuid()::text;
+  INSERT INTO public.orders(user_id,total,item_count,status,payment_status,payment_method,payment_reference,
+    delivery_name,delivery_phone,delivery_region,delivery_city,delivery_address,delivery_type,shipping_fee,discount,store_credit_applied)
+    VALUES(buyer,25,1,'pending_payment','pending','online',ordinary_ref,'Test customer','0200000000','Ashanti','Kumasi','Test address','door',0,0,0)
+    RETURNING id INTO ordinary_id;
+  EXECUTE 'SET LOCAL ROLE service_role';
+  IF public.finalize_verified_order_payment(ordinary_id,ordinary_ref,25) IS DISTINCT FROM 'finalized'
+    OR public.finalize_verified_order_payment(ordinary_id,ordinary_ref,25) IS DISTINCT FROM 'already_paid' THEN
+    RAISE EXCEPTION 'Ordinary payment regression'; END IF;
+  RESET ROLE;
+  IF EXISTS(SELECT 1 FROM public.pickup_parcels WHERE order_id=ordinary_id) OR NOT EXISTS(
+    SELECT 1 FROM public.orders WHERE id=ordinary_id AND payment_status='paid' AND amount_paid=25 AND status='placed'
+  ) THEN RAISE EXCEPTION 'Ordinary payment path changed'; END IF;
+  IF (SELECT to_jsonb(pr) FROM public.products pr WHERE pr.id=product) IS DISTINCT FROM snapshot THEN RAISE EXCEPTION 'Fixture changed product'; END IF;
+  RAISE NOTICE 'PASS: verified-payment binding, atomic parcel, replay, late-payment refund review, fulfillment and escrow guards, dispatch cancellation, and ordinary payment smoke test';
+END $$;
+ROLLBACK;
