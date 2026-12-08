@@ -172,12 +172,14 @@ CREATE TRIGGER aa_pickup_guard_cod_parcel_pending BEFORE INSERT ON public.pickup
 CREATE FUNCTION public.pickup_reserve_cod_upfront(_customer_id uuid,_order_id uuid,_channel text,_payer text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_c public.pickup_cod_orders%ROWTYPE; v_o public.orders%ROWTYPE; v_a public.pickup_order_assignments%ROWTYPE;
- v_r public.pickup_cod_upfront_requests%ROWTYPE; v_num text; v_ref text;
+ v_r public.pickup_cod_upfront_requests%ROWTYPE; v_plan public.pickup_cod_checkout_plans%ROWTYPE; v_num text; v_ref text;
 BEGIN
  SELECT * INTO v_c FROM public.pickup_cod_orders WHERE order_id=_order_id AND customer_id=_customer_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'COD order unavailable'; END IF;
  SELECT * INTO v_a FROM public.pickup_order_assignments WHERE order_id=_order_id;
  PERFORM 1 FROM public.pickup_stations WHERE id=v_a.station_id FOR UPDATE;
+ PERFORM 1 FROM public.seller_profiles WHERE user_id=v_a.seller_id FOR SHARE;
+ PERFORM 1 FROM public.seller_pickup_partnerships WHERE id=v_a.partnership_id FOR SHARE;
  SELECT * INTO v_o FROM public.orders WHERE id=_order_id AND user_id=_customer_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'COD order unavailable'; END IF;
  SELECT * INTO v_r FROM public.pickup_cod_upfront_requests WHERE order_id=_order_id;
@@ -189,6 +191,23 @@ BEGIN
  OR v_o.total IS DISTINCT FROM v_a.order_total OR v_c.upfront+v_c.due_at_station IS DISTINCT FROM v_o.total
  OR v_o.payment_reference IS NOT NULL OR coalesce(v_o.amount_paid,0)<>0 OR v_o.store_credit_applied IS DISTINCT FROM 0::numeric
  THEN RAISE EXCEPTION 'COD order requires review'; END IF;
+ SELECT * INTO v_plan FROM public.pickup_cod_checkout_plans WHERE id=v_c.plan_id;
+ IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.pickup_stations s WHERE s.id=v_a.station_id AND s.status='approved'
+    AND 'parcel_collection'=ANY(s.collection_services) AND 'cod_collection'=ANY(s.collection_services))
+ OR NOT public.is_approved_seller(v_a.seller_id)
+ OR NOT EXISTS(SELECT 1 FROM public.seller_pickup_partnerships p WHERE p.id=v_a.partnership_id
+    AND p.seller_id=v_a.seller_id AND p.station_id=v_a.station_id AND p.status='active')
+ OR NOT EXISTS(SELECT 1 FROM public.pickup_cod_policies p WHERE p.partnership_id=v_a.partnership_id
+    AND p.accepted_offer_id=v_a.accepted_offer_id AND p.mode=v_plan.mode AND p.maximum_total>=v_a.order_total)
+ OR v_a.accepted_offer_id IS DISTINCT FROM (SELECT o.id FROM public.pickup_partnership_offers o
+    JOIN public.pickup_partnership_offer_decisions d ON d.offer_id=o.id WHERE o.partnership_id=v_a.partnership_id
+    AND d.decision='accepted' ORDER BY o.version_number DESC LIMIT 1)
+ OR NOT EXISTS(SELECT 1 FROM public.phone_verifications v WHERE v.user_id=_customer_id AND v.phone=v_c.verified_phone
+    AND v.verified_at>=now()-interval '24 hours' AND v.verified_at<=now())
+ OR EXISTS(SELECT 1 FROM public.phone_verifications v WHERE v.user_id<>_customer_id AND v.phone=v_c.verified_phone
+    AND v.verified_at>=now()-interval '24 hours' AND v.verified_at<=now())
+ OR EXISTS(SELECT 1 FROM public.order_issues i JOIN public.orders o ON o.id=i.order_id WHERE o.user_id=_customer_id AND i.status='open')
+ THEN RAISE EXCEPTION 'COD order requires eligibility review'; END IF;
  v_num:=translate(trim(coalesce(_payer,'')),'+ -()','');
  IF length(v_num)=12 AND left(v_num,3)='233' THEN v_num:='0'||substr(v_num,4); END IF;
  IF _channel IS NULL OR _channel NOT IN ('MTN','TELECEL','AT') OR length(v_num)<>10 OR left(v_num,1)<>'0'
