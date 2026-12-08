@@ -36,6 +36,15 @@ const field = "w-full border-2 border-border bg-background text-foreground focus
 function Login() {
   const router = useRouter();
   const portal=usePortal();
+  const afterLogin = () => {
+    // Resolve the current hostname at the time of navigation, not during hydration.
+    const host = window.location.hostname.toLowerCase();
+    if (["admin.kivoragh.shop","seller.kivoragh.shop","pos.kivoragh.shop","pickup.kivoragh.shop"].includes(host)) {
+      void router.navigate({to:"/portal",replace:true});
+    } else {
+      void router.navigate({to:"/",replace:true});
+    }
+  };
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,9 +66,10 @@ function Login() {
         if (!agree) throw new Error("Please accept the Terms & Conditions");
         if (!parsed.data.email) {
           const t = await phoneSignup({ data: { name: parsed.data.name, phone: parsed.data.phone, password, referral_code: referralCode.trim().toUpperCase() } });
-          await supabase.auth.setSession(t);
+          const { error } = await supabase.auth.setSession(t);
+          if (error) throw error;
           toast.success("Welcome to Kivora!");
-          router.navigate({ to: "/" });
+          afterLogin();
           return;
         }
         const { data, error } = await supabase.auth.signUp({
@@ -88,7 +98,7 @@ function Login() {
         }
         toast.success("Signed in");
       }
-      router.navigate({ to: "/" });
+      afterLogin();
     } catch (err: any) {
       toast.error(err.message ?? "Authentication failed");
     } finally {
@@ -99,7 +109,7 @@ function Login() {
   const social = async (provider: "google" | "apple") => {
     const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin });
     if (result.error) toast.error(result.error.message ?? "Sign-in failed");
-    else if (!result.redirected) router.navigate({ to: "/" });
+    else if (!result.redirected) afterLogin();
   };
 
   if (sentTo) {

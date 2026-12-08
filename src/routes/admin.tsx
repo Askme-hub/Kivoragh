@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, Link } from "@tanstack/react-router";
 import { Package, ShoppingBag, Mail, Store, ArrowDownToLine, LayoutGrid, Image as ImageIcon, Gauge, Wallet, TicketPercent, Zap , Crown, LifeBuoy, Truck, MessageSquareDot, Flag, Users, FileText, Gift } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
@@ -17,18 +17,7 @@ export const Route = createFileRoute("/admin")({
     { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex, nofollow" },
   ] }),
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/login" });
-    const { data: role } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", data.user.id)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (!role) throw redirect({ to: "/" });
-  },
+
 });
 
 function AdminLayout() {
@@ -53,7 +42,7 @@ function AdminLayout() {
   if (loading || (user && role.isPending)) return <div role="status" className="p-6 text-sm text-muted-foreground">Checking admin access…</div>;
   if (!user) return <Navigate to="/login" replace/>;
   if (role.isError) return <div className="p-6 text-sm">Could not verify admin access. <button type="button" onClick={()=>role.refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div>;
-  if (role.data !== true) return <Navigate to="/" replace/>;
+  if (role.data !== true) return <div role="alert" className="mx-auto max-w-md space-y-4 rounded-xl border border-border bg-card p-6 mt-8"><h1 className="text-xl font-bold">Administrator access required</h1><p className="text-sm text-muted-foreground">You are signed in, but this account does not have the administrator role. If you believe this is incorrect, retry the access check.</p><button type="button" onClick={()=>role.refetch()} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Retry access check</button><Link to="/portal" className="block text-sm font-semibold text-primary">Return to portal home</Link></div>;
   const tabs: WorkspaceItem[] = [
     { to: "/admin" as const, label: "Overview", icon: Gauge, exact: true, group: "Dashboard", quick: true },
     { to: "/admin/users" as const, label: "Users & Roles", icon: Users, group: "Dashboard" },
