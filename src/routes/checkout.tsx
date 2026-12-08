@@ -291,6 +291,23 @@ function Checkout() {
     };
   }, [deliveryType, itemsTotal, sellerDelivery, appliedCoupon, selectedRegion, zones, stations, pickupStation]);
 
+  // Explain the existing shipping calculation without introducing additional charges.
+  const shippingBreakdown = useMemo(() => {
+    if (deliveryType === "pickup") {
+      const station = stations.find(s => s.label === pickupStation);
+      return station ? [{ sellerId: station.id, name: station.shop, fee: station.fee, reason: "Seller pickup fee · " + station.label }] : [];
+    }
+    return sellerDelivery.map(s => {
+      const ownFee = Number(s.door_delivery_fee) || 0;
+      return { sellerId: s.user_id, name: s.shop_name, fee: doorDeliveryFee(selectedRegion, [ownFee], zones),
+        reason: ownFee > zone.fee ? "Seller delivery rate" : "Regional delivery rate · " + zone.label };
+    });
+  }, [deliveryType, stations, pickupStation, sellerDelivery, selectedRegion, zones, zone.fee, zone.label]);
+  const feesConfirmed = !!selected && !showForm && !cartIssue && !deliveryIssue &&
+    cart.every(c => !!c.product.sellerId) &&
+    (deliveryType === "door" ? shippingBreakdown.length === cartSellerIds.length && cartSellerIds.length > 0 : shippingBreakdown.length === 1) &&
+    Math.round(shippingBreakdown.reduce((sum, row) => sum + row.fee, 0) * 100) === Math.round(shipping * 100);
+
   const maxStoreCredit = Math.min(storeCreditBalance, grand);
   const appliedStoreCredit = useStoreCredit ? Math.min(maxStoreCredit, Math.max(0, Number(storeCreditAmount) || 0)) : 0;
   const amountDue = Math.max(0, grand - appliedStoreCredit);
@@ -582,6 +599,7 @@ function Checkout() {
           const seller = sellerDelivery.find(s => s.user_id === sellerId);
           const subtotal = products.reduce((sum, c) => sum + Number(c.product.price) * c.qty, 0);
           const count = products.reduce((sum, c) => sum + c.qty, 0);
+          const deliveryCharge = feesConfirmed ? shippingBreakdown.find(row => row.sellerId === sellerId) : undefined;
           return (
             <section key={sellerId || "unknown"} className="overflow-hidden rounded-xl border border-border" aria-label={seller?.shop_name || `Shop ${index + 1}`}>
               <div className="flex items-start gap-2.5 bg-muted/40 px-3 py-3">
@@ -600,7 +618,7 @@ function Checkout() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 break-words text-sm font-medium">{c.product.name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Qty {c.qty} · {formatGHC(Number(c.product.price) * c.qty)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{formatGHC(Number(c.product.price))} × {c.qty} = {formatGHC(Number(c.product.price) * c.qty)}</p>
                     </div>
                   </div>
                 ))}
@@ -612,11 +630,17 @@ function Checkout() {
                   <p className="break-words text-muted-foreground">{deliveryType === "pickup" ? (pickupStation || "Choose a pickup station") : selected ? `${selected.city}, ${selected.region}` : "Select a delivery address"}</p>
                 </div>
               </div>
+              <div className="space-y-1.5 border-t border-border bg-muted/20 px-3 py-3 text-xs">
+                <div className="flex justify-between gap-2"><span className="text-muted-foreground">Products subtotal</span><span className="font-medium">{formatGHC(subtotal)}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-muted-foreground">Delivery charge</span><span className="font-medium">{deliveryCharge ? formatGHC(deliveryCharge.fee) : "Pending confirmation"}</span></div>
+                {deliveryCharge && <p className="text-[11px] text-muted-foreground">{deliveryCharge.reason}</p>}
+                {deliveryCharge && <div className="flex justify-between gap-2 border-t border-border pt-2"><span className="font-semibold">Shop total before discounts</span><span className="font-bold">{formatGHC(subtotal + deliveryCharge.fee)}</span></div>}
+              </div>
             </section>
           );
         })}
       </div>
-      {cartSellerIds.length > 1 && <p className="text-xs leading-relaxed text-muted-foreground">Products are grouped by shop for easier review. Delivery fees and payment are calculated for the current checkout below.</p>}
+      {cartSellerIds.length > 1 && <p className="text-xs leading-relaxed text-muted-foreground">Each shop ships separately. The delivery charges above are included in the combined delivery total below, not added a second time.</p>}
 
       <div className="h-px bg-border" />
 
@@ -626,16 +650,17 @@ function Checkout() {
           <span className="font-medium">{formatGHC(itemsTotal)}</span>
         </div>
         <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
-          <span className="text-muted-foreground">Shipping</span>
+          <span className="text-muted-foreground">Combined delivery fees</span>
           <span className={cn("font-medium", shipping === 0 && "text-success")}>
-            {shipping === 0 ? "FREE" : formatGHC(shipping)}
+            {!feesConfirmed ? formatGHC(shipping) + " (est.)" : shipping === 0 ? "FREE" : formatGHC(shipping)}
           </span>
         </div>
-        {deliveryType !== "pickup" && (
-          <p className="text-[11px] text-muted-foreground">
-            {zone.label} · arrives in {zone.eta}
-          </p>
-        )}
+        {feesConfirmed ? <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+          {shippingBreakdown.map(row => <div key={row.sellerId} className="flex items-start justify-between gap-3 text-xs"><div className="min-w-0"><p className="break-words font-medium">{row.name}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{row.reason}</p></div><span className="shrink-0 font-semibold">{formatGHC(row.fee)}</span></div>)}
+          {deliveryType === "door" && <p className="border-t border-border pt-2 text-[11px] leading-relaxed text-muted-foreground">Each shop is charged the regional rate ({formatGHC(zone.fee)}) or its own delivery rate, whichever is higher. These rates are not added together for the same shop. Estimated delivery: {zone.eta}.</p>}
+        </div> : <p className="text-xs text-muted-foreground">Delivery fees are estimates until the address, shop rates and delivery option are confirmed.</p>}
+        <div className="flex justify-between gap-2 text-xs text-muted-foreground"><span>Additional checkout / payment fees</span><span>{formatGHC(0)}</span></div>
+        <p className="text-[11px] text-muted-foreground">Kivora does not add a separate payment fee to this checkout total.</p>
         {discount > 0 && (
           <div className="flex flex-wrap justify-between gap-2 text-success">
             <span>Coupon ({appliedCoupon?.code})</span>
@@ -676,10 +701,14 @@ function Checkout() {
       <div className="h-px bg-border" />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-base font-semibold">Order total</span>
+        <span className="text-base font-semibold">{feesConfirmed ? "Order total" : "Estimated order total"}</span>
         <span className="text-xl font-bold tracking-normal">{formatGHC(grand)}</span>
       </div>
-      {appliedStoreCredit > 0 && <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Remaining to pay</span><span className="font-bold text-primary">{formatGHC(amountDue)}</span></div>}
+      <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3">
+        {appliedStoreCredit > 0 && <div className="flex justify-between gap-2 text-sm"><span className="text-muted-foreground">Less store credit</span><span className="font-semibold text-success">−{formatGHC(appliedStoreCredit)}</span></div>}
+        <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{amountDue <= 0 ? "Remaining to pay" : paymentMethod === "cod" ? "Pay on delivery" : "Pay with Mobile Money"}</span><span className="text-lg font-bold text-primary">{formatGHC(amountDue)}</span></div>
+        <p className="text-xs text-muted-foreground">{paymentMethod === "cod" ? "Due now by cash or MoMo: GH₵ 0.00. The remaining amount is due on delivery." : "Review this amount before confirming your payment."}</p>
+      </div>
 
       <div className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2.5">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-success" />
@@ -1219,7 +1248,7 @@ function Checkout() {
             </section>
 
             {/* Mobile-only order summary (appears above sticky bar) */}
-            <section className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card md:hidden", mobileStep !== "payment" && "hidden")}>
+            <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card md:hidden">
               <div className="p-4">
                 {renderOrderSummary()}
               </div>
