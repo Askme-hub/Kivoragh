@@ -220,6 +220,19 @@ function OrderDetails() {
     refetchOnWindowFocus: true,
   });
 
+  // Resolve grouped membership through the owner-scoped database workspace.
+  const groupQuery = useQuery({
+    queryKey: ["order-master-payment", id, data?.user_id],
+    enabled: Boolean(data),
+    retry: false,
+    queryFn: async () => {
+      const { data: workspace, error } = await (supabase as any).rpc("pickup_customer_payment_workspace", { _order_id: id });
+      if (error) throw error;
+      return workspace as { grouped?: boolean; group_id?: string; master_payment?: { group_number?: string; payment_status?: string; total?: number; paid_order_count?: number; order_count?: number; orders?: { order_id: string; order_number: string; shop_name?: string; total: number; payment_status: string; pickup_station?: string }[] } };
+    },
+    refetchInterval: 15000,
+  });
+
   const productIds: string[] = (data?.order_items ?? []).map((i: any) => i.product_id).filter(Boolean);
   const { data: stockMap } = useQuery({
     queryKey: ["order-stock", id, productIds.join(",")],
@@ -307,6 +320,32 @@ function OrderDetails() {
           {(displayStatus === foodOrderDetails?.status ? FOOD_STATUS_DESCRIPTIONS[displayStatus] : STATUS_DESCRIPTIONS[displayStatus]) ?? "Check the latest order updates below."}
         </div>
       </div>
+
+      {groupQuery.data?.grouped && groupQuery.data.master_payment && (() => {
+        const master = groupQuery.data.master_payment;
+        const status = master.payment_status || "unknown";
+        const labels: Record<string, string> = {
+          paid: "Paid", review: "Requires support review", awaiting_payment: "Awaiting payment",
+          payment_pending: "Payment pending", verified_pending_finalization: "Payment received — confirming orders",
+          cash_on_delivery: "Pay on delivery", partially_paid: "Partially paid", cancelled: "Cancelled",
+          partially_cancelled: "Partially cancelled",
+        };
+        return (
+          <section className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="flex items-start gap-3 border-b border-border p-4">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><CreditCard size={20}/></div>
+              <div className="min-w-0 flex-1"><h2 className="font-semibold">Master checkout</h2><p className="break-all text-xs text-muted-foreground">{master.group_number}</p></div>
+              <button type="button" aria-label="Refresh master checkout" disabled={groupQuery.isFetching} onClick={() => groupQuery.refetch()} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-border"><RefreshCw size={16} className={groupQuery.isFetching ? "animate-spin" : ""}/></button>
+            </div>
+            <div className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">Master total</span><span className="text-lg font-bold">{formatGHC(Number(master.total ?? 0))}</span></div>
+              <div className="rounded-lg bg-muted p-3 text-sm"><p className="font-semibold">{labels[status] || "Check with Kivora support"}</p><p className="mt-1 text-xs text-muted-foreground">{master.paid_order_count ?? 0} of {master.order_count ?? 0} seller orders paid.</p></div>
+              {master.orders?.map(child => <Link key={child.order_id} to="/orders/$id" params={{id: child.order_id}} className="flex items-center gap-3 rounded-lg border border-border p-3"><Store size={18} className="shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{child.shop_name || child.order_number}</p><p className="break-words text-xs text-muted-foreground">{child.pickup_station || child.order_number} · {child.payment_status}</p></div><span className="shrink-0 text-xs font-semibold">{formatGHC(child.total)}</span><ChevronRight size={14}/></Link>)}
+              <p className="text-xs text-muted-foreground">Manage payment or refund questions through the master checkout. Do not pay individual seller orders again.</p>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Delivery progress */}
       <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
@@ -572,7 +611,7 @@ function OrderDetails() {
         ))}
       </div>
 
-      {!isFoodOrderDetailsLoading && !foodDetailsError && <CancelBlock order={data} foodStatus={foodOrderDetails?.status ?? null} />}
+      {!isFoodOrderDetailsLoading && !foodDetailsError && groupQuery.isSuccess && !groupQuery.data?.grouped && <CancelBlock order={data} foodStatus={foodOrderDetails?.status ?? null} />}
 
       {/* Need help */}
       <div className="px-4 py-4 mt-2 text-center">

@@ -771,6 +771,23 @@ function Checkout() {
               </div>
             </section>
 
+            {cartSellerIds.length > 1 && !isFoodOrder && mobileStep === "delivery" && (
+              <section className="rounded-xl border border-border bg-card p-4">
+                <h2 className="flex items-center gap-2 text-sm font-semibold"><Store size={18} className="text-primary"/> Delivery by shop</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Review the options offered by each shop. This checkout currently uses one delivery method.</p>
+                <div className="mt-3 space-y-2">
+                  {cartSellerIds.map((sellerId, index) => {
+                    const seller = sellerDelivery.find(s => s.user_id === sellerId);
+                    return <div key={sellerId} className="rounded-lg border border-border p-3">
+                      <p className="break-words text-sm font-semibold">{seller?.shop_name || `Shop ${index + 1}`}</p>
+                      <div className="mt-2 flex items-center gap-2 text-xs"><Truck size={15} className="text-primary"/> Door delivery{deliveryType === "door" && <span className="ml-auto font-medium text-primary">Selected</span>}</div>
+                      <div className="mt-2 flex items-start gap-2 text-xs text-muted-foreground"><MapPin size={15} className="shrink-0"/><span>{seller?.pickup_enabled && seller.pickup_station ? `Pickup offered: ${seller.pickup_station}. Separate pickup checkout required for now.` : "No seller pickup option listed"}</span></div>
+                    </div>;
+                  })}
+                </div>
+              </section>
+            )}
+
             {isFoodOrder && foodSeller && (
               <section className="overflow-hidden rounded-lg border border-primary/20 bg-card">
                 <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
