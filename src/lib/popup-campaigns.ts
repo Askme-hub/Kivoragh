@@ -1,4 +1,4 @@
-export type PopupTrigger = "browsing" | "category" | "cart_nudge";
+export type PopupTrigger = "announcement" | "browsing" | "category" | "cart_nudge";
 
 export type PopupCampaign = {
   id: string;
@@ -47,6 +47,8 @@ export function pickCampaign(
   ctx: { views: ViewLog; cartCount: number; exitIntent: boolean; seen: Record<string, number>; now: number },
 ): PopupCampaign | null {
   const live = list.filter((c) => c.active && (!c.ends_at || new Date(c.ends_at).getTime() > ctx.now) && ctx.now - (ctx.seen[c.id] ?? 0) > 86_400_000);
+  const announcement = live.find(c => c.trigger === "announcement");
+  if (announcement) return announcement;
   const cart = live.find((c) => c.trigger === "cart_nudge" && ctx.cartCount > 0 && ctx.exitIntent);
   if (cart) return cart;
   const cat = live.find((c) => c.trigger === "category" && c.category && ctx.views.lastCat === c.category.toLowerCase() && (ctx.views.cats[c.category.toLowerCase()] ?? 0) >= (c.min_views ?? 1));

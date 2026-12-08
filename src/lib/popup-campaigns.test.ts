@@ -12,3 +12,13 @@ describe("pickCampaign", () => {
   it("category deal matches viewed category", () => expect(pickCampaign([phones], { ...base, views: { total: 1, cats: { phones: 1 }, lastCat: "phones" } })?.id).toBe("p"));
   it("same offer not repeated within a day", () => expect(pickCampaign(DEFAULT_CAMPAIGNS, { ...base, views: { total: 3, cats: {} }, seen: { "default-browse": Date.now() - 1000 } })).toBeNull());
 });
+
+describe("storefront flyer announcements",()=>{
+ const flyer:PopupCampaign={id:"flyer",title:"Offer",active:true,trigger:"announcement",image_url:"https://example.com/flyer.png"};
+ it("shows an announcement without product views",()=>expect(pickCampaign([flyer],base)?.id).toBe("flyer"));
+ it("does not show expired, inactive or recently seen announcements",()=>{
+  expect(pickCampaign([{...flyer,ends_at:new Date(base.now-1000).toISOString()}],base)).toBeNull();
+  expect(pickCampaign([{...flyer,active:false}],base)).toBeNull();
+  expect(pickCampaign([flyer],{...base,seen:{flyer:base.now-1000}})).toBeNull();
+ });
+});

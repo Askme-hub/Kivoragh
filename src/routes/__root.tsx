@@ -2,6 +2,7 @@ import { canonicalBusinessPage, portalAllowsPage, portalForHost } from "@/lib/po
 import { portalThemes } from "@/lib/portal-pwa";
 import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { usePortal } from "@/components/PortalLanding";
+import { PromoPopup } from "@/components/PromoPopup";
 import { WhatsAppSupport } from "@/components/WhatsAppSupport";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -201,6 +202,7 @@ function RootComponent() {
       </div>
 
       <OfflineBanner />
+      {!workspace && !paymentFlow && <PromoPopup />}
       {!workspace && <InstallSheet />}
       {!workspace && path === "/account" && <InstalledNotificationPrompt />}
       {!workspace && <CompleteAccountPrompt />}

@@ -13,6 +13,7 @@ export const Route = createFileRoute("/admin/popups")({
 });
 
 const TRIGGERS: { v: PopupTrigger; label: string; hint: string }[] = [
+  { v: "announcement", label: "Storefront announcement", hint: "Shows to shoppers after opening an eligible storefront page, without product-view requirements" },
   { v: "cart_nudge", label: "Cart nudge", hint: "Shopper has items in cart and is about to leave or stops scrolling for 25s" },
   { v: "browsing", label: "Browsing interest", hint: "Shows after the shopper views a set number of products" },
   { v: "category", label: "Category deal", hint: "Shows to shoppers looking at a chosen category" },
@@ -21,10 +22,11 @@ const TRIGGERS: { v: PopupTrigger; label: string; hint: string }[] = [
 function AdminPopups() {
   const qc = useQueryClient();
   const { data: categories = [] } = useCategories();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-popups"],
     queryFn: async () => {
-      const { data } = await supabase.from("settings").select("value").eq("key", POPUP_SETTINGS_KEY).maybeSingle();
+      const { data, error } = await supabase.from("settings").select("value").eq("key", POPUP_SETTINGS_KEY).maybeSingle();
+      if (error) throw error;
       return Array.isArray(data?.value) ? (data!.value as unknown as PopupCampaign[]) : DEFAULT_CAMPAIGNS;
     },
   });
@@ -33,7 +35,7 @@ function AdminPopups() {
   useEffect(() => { if (data) setList(data); }, [data]);
 
   const upd = (i: number, patch: Partial<PopupCampaign>) => setList((l) => l.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const add = () => setList((l) => [...l, { id: crypto.randomUUID(), title: "New offer", trigger: "browsing", min_views: 2, active: true, cta_label: "Shop now", link_url: "/" }]);
+  const add = () => setList((l) => [...l, { id: crypto.randomUUID(), title: "New offer", trigger: "announcement", active: true, cta_label: "Shop now", link_url: "/" }]);
   const save = async () => {
     setBusy(true);
     const { error } = await supabase.from("settings").upsert({ key: POPUP_SETTINGS_KEY, value: list as never, updated_at: new Date().toISOString() });
@@ -49,14 +51,15 @@ function AdminPopups() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">Pop-up campaigns</h1>
-          <p className="text-sm text-muted-foreground">Each shopper sees at most one pop-up per visit, and each offer once a day.</p>
+          <p className="text-sm text-muted-foreground">Each shopper sees at most one promotional campaign per visit, and each offer once a day. Announcements need no product views.</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={add} className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-medium"><Plus className="h-4 w-4" />Add</button>
-          <button onClick={save} disabled={busy} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save</button>
+          <button onClick={add} disabled={isLoading || isError || busy} className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-medium"><Plus className="h-4 w-4" />Add</button>
+          <button onClick={save} disabled={busy || isLoading || isError} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save</button>
         </div>
       </div>
       {isLoading && <Loader2 className="h-5 w-5 animate-spin" />}
+      {isError && <p className="text-sm text-destructive">Unable to load campaigns. <button type="button" onClick={() => refetch()}>Retry</button></p>}
       <div className="grid gap-4 lg:grid-cols-2">
         {list.map((c, i) => (
           <div key={c.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -77,7 +80,7 @@ function AdminPopups() {
                 {categories.map((k: { id: string; name: string }) => <option key={k.id} value={k.name}>{k.name}</option>)}
               </select>
             )}
-            {c.trigger !== "cart_nudge" && (
+            {(c.trigger === "category" || c.trigger === "browsing") && (
               <label className="block text-xs text-muted-foreground">Products viewed before showing
                 <input type="number" min={1} className={input} value={c.min_views ?? (c.trigger === "category" ? 1 : 2)} onChange={(e) => upd(i, { min_views: Number(e.target.value) || 1 })} />
               </label>
