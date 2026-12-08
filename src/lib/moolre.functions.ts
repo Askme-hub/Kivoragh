@@ -32,6 +32,7 @@ async function ownOrder(orderId: string, userId: string) {
   const { data: order } = await supabaseAdmin.from("orders")
     .select("id, total, store_credit_applied, payment_status, payment_reference, status, payment_method").eq("id", orderId).eq("user_id", userId).maybeSingle();
   if (!order || !order.payment_reference) throw new Error("Order not found");
+  if (order.payment_reference.startsWith("KVG-")) throw new Error("Use the master checkout to manage this payment.");
   return order;
 }
 

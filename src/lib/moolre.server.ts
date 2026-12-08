@@ -31,6 +31,7 @@ export function toLocalPhone(phone: string) {
 export type CollectResult = { next: "otp" | "prompt" | "error"; message?: string };
 
 export async function moolreCollect(opts: { channel: MoolreChannel; payer: string; amount: number; externalref: string; otpcode?: string; label?: string }, verified = false): Promise<CollectResult> {
+  if (opts.externalref.startsWith("KVG-")) throw new Error("Grouped payments require the dedicated payment workflow.");
   const { account } = creds();
   const body: Record<string, unknown> = {
     type: 1, channel: opts.channel, currency: "GHS", payer: toLocalPhone(opts.payer),
@@ -51,6 +52,7 @@ export async function moolreCollect(opts: { channel: MoolreChannel; payer: strin
 
 /** txstatus: 1 paid, 2 failed, 0 pending. */
 export async function moolreStatus(externalref: string): Promise<{ txstatus: 0 | 1 | 2; reason?: string; amount?: number; externalref?: string }> {
+  if (externalref.startsWith("KVG-")) throw new Error("Grouped payments require the dedicated payment workflow.");
   const { account } = creds();
   const r = await call("/open/transact/status", { type: 1, idtype: 1, id: externalref, accountnumber: account });
   const tx = Number(r.data?.txstatus ?? 0);
