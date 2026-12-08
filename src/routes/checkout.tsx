@@ -561,32 +561,48 @@ function Checkout() {
         </Link>
       </div>
 
-      {/* Mini cart items */}
-      <div className="max-h-48 space-y-3 overflow-y-auto overscroll-contain pr-1">
-        {cart.map((c) => (
-          <div key={c.product.id} className="flex gap-3">
-            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
-              {c.product.image ? (
-                <img
-                  src={c.product.image}
-                  alt=""
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center">
-                  <Package size={18} className="text-muted-foreground" />
+      {/* Group the display by seller, without changing the current checkout contract. */}
+      <div className="space-y-3">
+        {Array.from(new Set(cart.map(c => c.product.sellerId || ""))).map((sellerId, index) => {
+          const products = cart.filter(c => (c.product.sellerId || "") === sellerId);
+          const seller = sellerDelivery.find(s => s.user_id === sellerId);
+          const subtotal = products.reduce((sum, c) => sum + Number(c.product.price) * c.qty, 0);
+          const count = products.reduce((sum, c) => sum + c.qty, 0);
+          return (
+            <section key={sellerId || "unknown"} className="overflow-hidden rounded-xl border border-border" aria-label={seller?.shop_name || `Shop ${index + 1}`}>
+              <div className="flex items-start gap-2.5 bg-muted/40 px-3 py-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Store size={18}/></span>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-semibold">{seller?.shop_name || (sellerId ? `Shop ${index + 1}` : "Unassigned shop")}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{count} {count === 1 ? "item" : "items"}</p>
                 </div>
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 break-words text-sm font-medium leading-tight">{c.product.name}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Qty {c.qty} · {formatGHC(Number(c.product.price) * c.qty)}
-              </p>
-            </div>
-          </div>
-        ))}
+                <span className="shrink-0 text-xs font-semibold">{formatGHC(subtotal)}</span>
+              </div>
+              <div className="divide-y divide-border/60 px-3">
+                {products.map(c => (
+                  <div key={c.product.id} className="flex items-center gap-3 py-3">
+                    <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted">
+                      {c.product.image ? <img src={c.product.image} alt="" loading="lazy" className="h-full w-full object-contain"/> : <Package size={18} className="text-muted-foreground"/>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 break-words text-sm font-medium">{c.product.name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Qty {c.qty} · {formatGHC(Number(c.product.price) * c.qty)}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-start gap-2 border-t border-border px-3 py-2.5 text-xs">
+                {deliveryType === "pickup" ? <MapPin size={15} className="shrink-0 text-primary"/> : <Truck size={15} className="shrink-0 text-primary"/>}
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{deliveryType === "pickup" ? "Pickup" : "Door delivery"}</p>
+                  <p className="break-words text-muted-foreground">{deliveryType === "pickup" ? (pickupStation || "Choose a pickup station") : selected ? `${selected.city}, ${selected.region}` : "Select a delivery address"}</p>
+                </div>
+              </div>
+            </section>
+          );
+        })}
       </div>
+      {cartSellerIds.length > 1 && <p className="text-xs leading-relaxed text-muted-foreground">Products are grouped by shop for easier review. Delivery fees and payment are calculated for the current checkout below.</p>}
 
       <div className="h-px bg-border" />
 
