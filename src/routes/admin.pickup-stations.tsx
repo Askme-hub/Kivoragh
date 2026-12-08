@@ -5,6 +5,7 @@ import { Building2, RefreshCw, ShieldCheck, MapPin, Settings2 } from "lucide-rea
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { pickupDb, pickupError } from "@/components/pickup/ApprovedStationTools";
+import { PickupTransportSettlement } from "@/components/pickup/PickupTransportSettlement";
 import { PickupStationWallet } from "@/components/pickup/PickupStationWallet";
 import { StationStatus } from "@/components/pickup/PickupOnboarding";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,7 @@ function StationReview({station:s,userId}:{station:Station;userId:string}){
       <div className="text-sm"><p className="font-semibold">Opening hours</p><p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{JSON.stringify(s.opening_hours)}</p></div>
       <section><h3 className="font-semibold">Review history</h3>{log.isPending?<p className="text-sm">Loading…</p>:log.isError?<Button variant="outline" onClick={()=>void log.refetch()}>Retry history</Button>:<div className="mt-2 space-y-2">{log.data?.map(l=><div key={l.id} className="rounded-lg bg-muted p-3 text-sm"><p className="font-semibold">{l.action} · {new Date(l.created_at).toLocaleString("en-GH")}</p><p>{l.old_status??"—"} → {l.new_status??"—"}</p>{l.reason&&<p className="break-words">{l.reason}</p>}</div>)}</div>}</section>
       {(s.status==="approved"||s.status==="suspended")&&<div className="border-t border-border pt-4"><PickupStationWallet key={userId+":"+s.id} userId={userId} stationId={s.id} admin/></div>}
+      {(s.status==="approved"||s.status==="suspended")&&<div className="border-t border-border pt-4"><PickupTransportSettlement key={userId+":"+s.id} userId={userId} stationId={s.id} admin/></div>}
       {!!actions.length&&<fieldset disabled={busy} className="space-y-3 border-t border-border pt-4"><label className="block text-sm font-semibold">Review reason<textarea value={reason} onChange={e=>setReason(e.target.value)} maxLength={500} className="mt-1.5 w-full rounded-xl border border-input bg-background p-3" placeholder="Required for rejection and suspension"/></label>{actions.some(a=>a==="approve"||a==="reactivate")&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)} className="mt-1"/> I have verified the business identity, physical location and eligibility outside this screen.</label>}<div className="flex flex-wrap gap-2">{actions.map(a=><Button key={a} type="button" variant={a==="reject"||a==="suspend"?"destructive":"default"} onClick={()=>void decide(a)} className="capitalize">{busy?"Processing…":a}</Button>)}</div></fieldset>}
       {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>}
