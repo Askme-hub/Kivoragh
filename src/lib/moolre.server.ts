@@ -31,6 +31,7 @@ export function toLocalPhone(phone: string) {
 export type CollectResult = { next: "otp" | "prompt" | "error"; message?: string };
 
 export async function moolreCollect(opts: { channel: MoolreChannel; payer: string; amount: number; externalref: string; otpcode?: string; label?: string }, verified = false): Promise<CollectResult> {
+  if (opts.externalref.startsWith("KVG-")) throw new Error("Grouped payments require the dedicated payment workflow.");
   const { account } = creds();
   const body: Record<string, unknown> = {
     type: 1, channel: opts.channel, currency: "GHS", payer: toLocalPhone(opts.payer),
@@ -51,6 +52,7 @@ export async function moolreCollect(opts: { channel: MoolreChannel; payer: strin
 
 /** txstatus: 1 paid, 2 failed, 0 pending. */
 export async function moolreStatus(externalref: string): Promise<{ txstatus: 0 | 1 | 2; reason?: string; amount?: number; externalref?: string }> {
+  if (externalref.startsWith("KVG-")) throw new Error("Grouped payments require the dedicated payment workflow.");
   const { account } = creds();
   const r = await call("/open/transact/status", { type: 1, idtype: 1, id: externalref, accountnumber: account });
   const tx = Number(r.data?.txstatus ?? 0);
@@ -74,4 +76,20 @@ export function verifyMoolreSignature(rawBody: string, header: string | null, se
   const a = Buffer.from(expected);
   const b = Buffer.from(String(parts.v1));
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Status-only master reconciliation. Never submit internal allocations. */
+export async function moolreMasterStatus(reference: string) {
+  if (!/^KVG-PAY-[a-f0-9]{32}$/.test(reference)) throw new Error("Invalid master reference");
+  const { account } = creds();
+  const r = await call("/open/transact/status", { type: 1, idtype: 1, id: reference, accountnumber: account });
+  const d = r.data;
+  return {
+    txstatus: d?.txstatus === undefined ? null : Number(d.txstatus),
+    reference: d?.externalref,
+    transactionId: d?.transactionid,
+    accountMatches: String(d?.accountnumber ?? "") === account,
+    amount: d?.amount,
+    currency: d?.currency,
+  };
 }
