@@ -20,7 +20,11 @@ export const Route = createFileRoute("/api/public/moolre-webhook")({
         // Internal allocations are not external transactions. Master payments
         // must not fall through to the legacy order or subscription handlers.
         if (ref.startsWith("KVG-ALLOC-")) return new Response("Invalid external reference", { status: 409 });
-        if (ref.startsWith("KVG-")) return new Response("Master payment requires reconciliation", { status: 503 });
+        if (ref.startsWith("KVG-")) {
+          const { reconcileMasterPayment } = await import("@/lib/grouped-payment.server");
+          const outcome = await reconcileMasterPayment(ref);
+          return new Response(outcome, { status: outcome === "finalized" ? 200 : 503 });
+        }
 
         // Seller-plan callbacks use the original immutable price.
         if (ref.startsWith("SUB-")) {
