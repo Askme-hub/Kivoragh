@@ -27,6 +27,7 @@ import {
   Clock3,
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { PartnerPickupQuotes } from "@/components/PartnerPickupQuotes";
 import { useShop } from "@/lib/store";
 import { useShoppingQuotes } from "@/lib/shopping-quotes";
 import { supabase } from "@/integrations/supabase/client";
@@ -114,6 +115,15 @@ const Schema = z.object({
 
 function Checkout() {
   const router = useRouter();
+  const { data: pickupAccount } = useQuery({
+    queryKey: ["checkout-pickup-account"],
+    queryFn: async () => {
+      const { data, error } = await supabase.auth.getUser();
+      if (error) throw error;
+      return data.user?.id ?? null;
+    },
+    staleTime: 0,
+  });
   const cart = useShop((s) => s.cart);
   const clearCart = useShop((s) => s.clearCart);
   const itemsTotal = useShop((s) => s.cartTotal());
@@ -782,6 +792,8 @@ function Checkout() {
                       <p className="break-words text-sm font-semibold">{seller?.shop_name || `Shop ${index + 1}`}</p>
                       <div className="mt-2 flex items-center gap-2 text-xs"><Truck size={15} className="text-primary"/> Door delivery{deliveryType === "door" && <span className="ml-auto font-medium text-primary">Selected</span>}</div>
                       <div className="mt-2 flex items-start gap-2 text-xs text-muted-foreground"><MapPin size={15} className="shrink-0"/><span>{seller?.pickup_enabled && seller.pickup_station ? `Pickup offered: ${seller.pickup_station}. Separate pickup checkout required for now.` : "No seller pickup option listed"}</span></div>
+                      {pickupAccount && !foodPending && !foodError && <PartnerPickupQuotes key={JSON.stringify(cart.filter(c => c.product.sellerId === sellerId).map(c => [c.product.id,c.qty]).sort())} accountId={pickupAccount} items={cart.filter(c => c.product.sellerId === sellerId).map(c => ({product_id:c.product.id,qty:c.qty}))}/>}
+
                     </div>;
                   })}
                 </div>
