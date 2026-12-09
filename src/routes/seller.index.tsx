@@ -1,3 +1,4 @@
+import { PickupParcelDesk } from "@/components/PickupParcelDesk";
 import { SellerPickupPartners } from "@/components/SellerPickupPartners";
 import { SellerPickupQuotations } from "@/components/SellerPickupQuotations";
 import { usePortal } from "@/components/PortalLanding";
@@ -204,6 +205,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
 
       <SellerPickupPartners userId={userId} />
       <SellerPickupQuotations userId={userId} />
+      <PickupParcelDesk key={userId} userId={userId} />
 
       {/* Sales performance */}
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">
