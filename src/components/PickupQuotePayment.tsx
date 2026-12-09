@@ -1,4 +1,3 @@
-import {pickupLocationMatches} from "@/lib/pickup-location-match";
 import {useState,useRef} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {useServerFn} from "@tanstack/react-start";
@@ -10,13 +9,13 @@ import {checkMoolrePayment} from "@/lib/moolre.functions";
 import {supabase} from "@/integrations/supabase/client";
 const money=(n:number)=>"GH₵ "+Number(n).toFixed(2);
 type Review={enabled:boolean;already_prepared:boolean;order_id?:string;station_name:string;station_code:string;station_address:string;station_region:string;station_town:string;product_subtotal:number;handling_fee:number;transport_fee:number;total:number;quote_expires_at:string;items:{product_id:string;name:string;qty:number;price:number}[]};
-export function PickupQuoteReview({quoteId,accountId,onPrepared,location}:{quoteId:string;accountId:string;onPrepared:()=>Promise<unknown>;location:{region:string;town:string}}){
+export function PickupQuoteReview({quoteId,accountId,onPrepared,location}:{quoteId:string;accountId:string;onPrepared:()=>Promise<unknown>;location:{addressId:string;region:string;town:string}}){
  const review=useServerFn(reviewPickupQuote),begin=useServerFn(beginPickupPayment);
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[name,setName]=useState(""),[phone,setPhone]=useState(""),[payer,setPayer]=useState(""),[channel,setChannel]=useState<"MTN"|"TELECEL"|"AT">("MTN"),[orderId,setOrderId]=useState("");
  const lock=useRef(false);
- const q=useQuery({queryKey:["pickup-review",accountId,quoteId,location.region,location.town],enabled:open,retry:false,queryFn:async()=>await review({data:{quote_id:quoteId}}) as Review});
+ const q=useQuery({queryKey:["pickup-review",accountId,quoteId,location.addressId,location.region,location.town],enabled:open,retry:false,queryFn:async()=>await review({data:{quote_id:quoteId,address_id:location.addressId}}) as Review});
  const r=q.data;
- const valid=!!r&&pickupLocationMatches({region:r.station_region,town:r.station_town},location)&&!r.already_prepared&&Array.isArray(r.items)&&r.items.length>0&&[r.total,r.product_subtotal,r.handling_fee,r.transport_fee].every(n=>Number.isFinite(n)&&n>=0)&&r.total>0&&Math.round(r.total*100)===Math.round((r.product_subtotal+r.handling_fee+r.transport_fee)*100);
+ const valid=!!r&&!r.already_prepared&&Array.isArray(r.items)&&r.items.length>0&&[r.total,r.product_subtotal,r.handling_fee,r.transport_fee].every(n=>Number.isFinite(n)&&n>=0)&&r.total>0&&Math.round(r.total*100)===Math.round((r.product_subtotal+r.handling_fee+r.transport_fee)*100);
  async function pay(){
  if(!valid||!r||!r.enabled||lock.current||!q.isSuccess||q.isFetching||orderId||Date.parse(r.quote_expires_at)<=Date.now())return;
  if(!confirm("Accept this exact quotation and request "+money(r.total)+" by Mobile Money? Do not also place an ordinary checkout order for these items."))return;

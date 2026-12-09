@@ -1,4 +1,3 @@
-import {pickupLocationMatches} from "./pickup-location-match";
 import {createServerFn} from "@tanstack/react-start";
 import {z} from "zod";
 import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
@@ -21,15 +20,18 @@ async function submit(raw:unknown,otp?:string,expectedId?:string){
  const saved=await rpc("pickup_record_provider_result",{_order_id:c.order_id,_attempt_token:c.attempt_token,_result:stage});
  return {order_id:c.order_id,stage:z.enum(["otp_required","prompt","review"]).parse(saved)};
 }
-export const reviewPickupQuote=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(x=>z.object({quote_id:Id}).parse(x)).handler(async({context,data})=>{
+export const reviewPickupQuote=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(x=>z.object({quote_id:Id,address_id:Id}).parse(x)).handler(async({context,data})=>{
  const r=await(context.supabase as any).rpc("pickup_review_quote_checkout",{_quote_id:data.quote_id});
  if(r.error||!r.data)throw Error("Quotation unavailable or expired. Request a fresh quote.");
+ if(!r.data.already_prepared){const eligible=await(context.supabase as any).rpc("pickup_quote_location_eligible",{_quote_id:data.quote_id,_address_id:data.address_id});if(eligible.error||eligible.data!==true)throw Error("Station outside selected delivery area.");}
  return {...r.data,enabled:r.data.enabled===true&&enabled()};
 });
-export const beginPickupPayment=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(x=>z.object({quote_id:Id,location:z.object({region:z.string().trim().min(1).max(80),town:z.string().trim().min(1).max(100)}),expected_total:Money.refine(n=>n>0),items:z.array(z.object({product_id:Id,qty:z.number().int().min(1).max(99),price:Money})).min(1).max(30),delivery_name:z.string().trim().min(2).max(100),delivery_phone:Phone,channel:Channel,payer:Phone}).parse(x)).handler(async({context,data})=>{
+export const beginPickupPayment=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(x=>z.object({quote_id:Id,location:z.object({addressId:Id,region:z.string().trim().min(1).max(80),town:z.string().trim().min(1).max(100)}),expected_total:Money.refine(n=>n>0),items:z.array(z.object({product_id:Id,qty:z.number().int().min(1).max(99),price:Money})).min(1).max(30),delivery_name:z.string().trim().min(2).max(100),delivery_phone:Phone,channel:Channel,payer:Phone}).parse(x)).handler(async({context,data})=>{
  if(!enabled())throw Error("Partner pickup payment is not open yet.");
  const snapshot=await(context.supabase as any).rpc("pickup_review_quote_checkout",{_quote_id:data.quote_id});
- if(snapshot.error||!snapshot.data||snapshot.data.already_prepared!==false||!pickupLocationMatches({region:snapshot.data.station_region,town:snapshot.data.station_town},data.location))throw Error("Pickup station does not match your delivery location. Check existing orders before retrying.");
+ if(snapshot.error||!snapshot.data||snapshot.data.already_prepared!==false)throw Error("Pickup station does not match your delivery location. Check existing orders before retrying.");
+ const eligible=await(context.supabase as any).rpc("pickup_quote_location_eligible",{_quote_id:data.quote_id,_address_id:data.location.addressId});
+ if(eligible.error||eligible.data!==true)throw Error("Station outside selected delivery area.");
  const {toLocalPhone}=await import("./moolre.server");
  if(!/^0[0-9]{9}$/.test(toLocalPhone(data.payer)))throw Error("Enter a valid Ghana Mobile Money number.");
  const r=await rpc("pickup_begin_provider_payment",{_customer_id:context.userId,_quote_id:data.quote_id,_expected_total:data.expected_total,_expected_items:data.items,_delivery_name:data.delivery_name,_delivery_phone:data.delivery_phone,_channel:data.channel,_payer:data.payer});

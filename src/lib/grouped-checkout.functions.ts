@@ -1,4 +1,3 @@
-import {pickupLocationMatches} from "./pickup-location-match";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -82,7 +81,7 @@ export const getGroupedPaymentWorkspace = createServerFn({ method: "POST" })
 
 export const reviewGroupedPickupQuotes=createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
- .inputValidator(input=>z.object({location:z.object({region:z.string().trim().min(1).max(80),town:z.string().trim().min(1).max(100)}),shops:z.array(z.object({seller_id:Id,quote_id:Id,items:z.array(z.object({product_id:Id,qty:Qty})).min(1).max(30)})).min(2).max(30)}).parse(input))
+ .inputValidator(input=>z.object({location:z.object({addressId:Id,region:z.string().trim().min(1).max(80),town:z.string().trim().min(1).max(100)}),shops:z.array(z.object({seller_id:Id,quote_id:Id,items:z.array(z.object({product_id:Id,qty:Qty})).min(1).max(30)})).min(2).max(30)}).parse(input))
  .handler(async({context,data})=>{
  const shops=data.shops;
  if(new Set(shops.map(s=>s.seller_id)).size!==shops.length||new Set(shops.map(s=>s.quote_id)).size!==shops.length)throw Error("Choose one distinct quotation per seller.");
@@ -96,7 +95,8 @@ export const reviewGroupedPickupQuotes=createServerFn({method:"POST"})
  const r=await(context.supabase as any).rpc("pickup_review_quote_checkout",{_quote_id:s.quote_id});
  if(r.error||!r.data||r.data.already_prepared===true)throw Error("Quotation unavailable, already ordered or expired.");
  const v=Review.parse(r.data);
- if(!pickupLocationMatches({region:v.station_region,town:v.station_town},data.location))throw Error("Pickup station does not match the selected delivery location.");
+ const eligible=await(context.supabase as any).rpc("pickup_quote_location_eligible",{_quote_id:s.quote_id,_address_id:data.location.addressId});
+ if(eligible.error||eligible.data!==true)throw Error("Pickup station does not match the selected delivery location.");
  if(v.quote_id!==s.quote_id||signature(v.items)!==signature(s.items)||!Number.isFinite(Date.parse(v.quote_expires_at))||Date.parse(v.quote_expires_at)<=Date.now())throw Error("Quotation no longer matches your cart.");
  if(Math.round(v.product_subtotal*100)!==v.items.reduce((n,i)=>n+Math.round(i.price*100)*i.qty,0)||Math.round(v.total*100)!==Math.round(v.product_subtotal*100)+Math.round(v.handling_fee*100)+Math.round(v.transport_fee*100))throw Error("Quotation total mismatch.");
  return {...v,seller_id:s.seller_id};

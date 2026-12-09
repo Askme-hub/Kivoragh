@@ -1,3 +1,4 @@
+import {AdminPickupRadius} from "@/components/AdminPickupRadius";
 import { AdminCodPolicy } from "@/components/AdminCodPolicy";
 import { AdminPickupStations } from "@/components/AdminPickupStations";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -106,6 +107,7 @@ function AdminOverview() {
         </div>
       </section>
       <AdminPickupStations />
+      <AdminPickupRadius />
       <AdminCodPolicy />
       <section className="rounded-2xl border border-border bg-card p-3 sm:p-5"><h2 className="font-display text-lg font-bold">Quick actions</h2><div className="mt-3 grid min-w-0 grid-cols-2 gap-2 min-[360px]:grid-cols-4 2xl:grid-cols-8">{actions.map(({to,label,icon:Icon})=><Link key={to} to={to} className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center hover:bg-primary-soft"><Icon size={22} className="text-primary"/><span className="break-words text-xs font-semibold">{label}</span></Link>)}</div></section>
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(260px,.8fr)]">

@@ -227,8 +227,8 @@ function Checkout() {
     [addresses, selectedId],
   );
   const selectedRegion = selected?.region ?? "Greater Accra";
-  const partnerLocation=selected&&!showForm&&selected.region?.trim()&&selected.city?.trim()?{region:selected.region,town:selected.city}:null;
-  const partnerLocationKey=JSON.stringify([selected?.id,partnerLocation?.region,partnerLocation?.town]);
+  const partnerLocation=selected&&!showForm&&selected.region?.trim()&&selected.city?.trim()?{addressId:selected.id,region:selected.region,town:selected.city}:null;
+  const partnerLocationKey=JSON.stringify([selected?.id,partnerLocation?.region,partnerLocation?.town,selected?.latitude,selected?.longitude]);
   const { data: zones = DELIVERY_ZONES, isError: zonesError, isPending: zonesPending } = useDeliveryZones();
   const zone = zoneForRegion(selectedRegion, zones);
 
@@ -833,7 +833,7 @@ function Checkout() {
                 {!isFoodOrder&&!foodPending&&!foodError&&cartSellerIds.length>0&&cart.every(c=>!!c.product.sellerId)&&<button type="button" aria-pressed={partnerMode} disabled={paying||!!momoOrder||!!momoStage} onClick={()=>{setPartnerMode(true);setPickupStation("");setMobileStep("delivery");}} className={cn("relative col-span-full flex min-h-20 flex-col items-start gap-1 rounded-lg border-2 p-3 text-left",partnerMode?"border-primary bg-primary-soft":"border-border hover:border-primary/40")}><MapPin size={20} className="text-primary"/><span className="text-sm font-semibold">Kivora Pickup Station</span><span className="text-[11px] text-muted-foreground">Collect at an approved partner station · choose by shop below</span>{partnerMode&&<Check size={16} className="absolute right-3 top-3 text-primary"/>}</button>}
               </div>
               <div className="p-4">
-                {partnerMode ? <div className="space-y-2 text-sm">{partnerLocation?<p>Pickup locations matching <strong>{partnerLocation.town}, {partnerLocation.region}</strong>. Charges are confirmed by quotation.</p>:<><p>Select or save your delivery address first to find pickup stations in your location.</p><Button type="button" variant="outline" onClick={()=>document.getElementById("address-section")?.scrollIntoView({block:"start"})}>Choose delivery address</Button></>}</div> : deliveryType === "door" ? (
+                {partnerMode ? <div className="space-y-2 text-sm">{partnerLocation?<p>Nearby partnered stations for <strong>{partnerLocation.town}, {partnerLocation.region}</strong>. Charges are confirmed by quotation.</p>:<><p>Select or save your delivery address first to find pickup stations in your location.</p><Button type="button" variant="outline" onClick={()=>document.getElementById("address-section")?.scrollIntoView({block:"start"})}>Choose delivery address</Button></>}</div> : deliveryType === "door" ? (
                   <div className="flex gap-3 text-sm"><Truck className="shrink-0 text-primary" size={22} /><div><p className="font-semibold">Delivered to your address</p><p className="mt-1 text-xs text-muted-foreground">{zone.label} · {zone.eta}</p></div></div>
                 ) : stations.length === 0 ? (
                   <div className="py-5 text-center"><Store size={48} strokeWidth={1.2} className="mx-auto text-muted-foreground" /><p className="mt-3 text-sm font-semibold">No pickup stations available</p><p className="mx-auto mt-2 max-w-xs text-xs text-muted-foreground">The shops in your cart do not currently offer a pickup station.</p><Button variant="outline" className="mt-4" onClick={() => setDeliveryType("door")}><Truck size={16} />Use Door Delivery</Button></div>
