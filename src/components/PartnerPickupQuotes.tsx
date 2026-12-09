@@ -17,7 +17,7 @@ async function rpc(name: string, args: Record<string, unknown>) {
   return data;
 }
 
-export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalonePayment }: { items: Item[]; accountId: string|null; sellerId:string; allowStandalonePayment:boolean }) {
+export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalonePayment, selectedQuoteId, onSelectQuote }: { items: Item[]; accountId: string|null; sellerId:string; allowStandalonePayment:boolean; selectedQuoteId?:string; onSelectQuote?:(id:string)=>void }) {
   const [stationId, setStationId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -89,7 +89,7 @@ export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalon
     {workspace.isError && <p className="text-xs text-destructive">Unable to load quotations. Refresh to retry.</p>}
     {matching.map(q => <div key={q.id} className="space-y-1 rounded-lg border border-border p-3 text-xs">
       <p className="font-semibold">{q.station_name}</p><p className="capitalize">{q.status === "requested" ? "Awaiting seller quotation" : q.status}</p>
-      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}{allowStandalonePayment&&accountId?<PickupQuoteReview quoteId={q.id} accountId={accountId} onPrepared={async()=>{await workspace.refetch();}}/>:<p className="text-muted-foreground">Multi-shop master payment is not available yet. Do not pay each quotation separately.</p>}</>}
+      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}{allowStandalonePayment&&accountId?<PickupQuoteReview quoteId={q.id} accountId={accountId} onPrepared={async()=>{await workspace.refetch();}}/>:<Button type="button" size="sm" variant={selectedQuoteId===q.id?"default":"outline"} disabled={busy||!!q.order_id||!q.quote_expires_at||Date.parse(q.quote_expires_at)<=Date.now()} onClick={()=>onSelectQuote?.(selectedQuoteId===q.id?"":q.id)}>{selectedQuoteId===q.id?"Selected for master checkout":"Use this quotation"}</Button>}</>}
       {q.order_id&&<Link to="/orders/$id" params={{id:q.order_id}} className="block font-semibold text-primary">Open existing order</Link>}
       {["requested","quoted"].includes(q.status) && !q.order_id && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => cancel(q.id)}>Cancel quotation</Button>}
     </div>)}

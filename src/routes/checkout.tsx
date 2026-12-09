@@ -1,3 +1,4 @@
+import { GroupedPickupReview } from "@/components/GroupedPickupReview";
 import { ClientOnly, createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -184,6 +185,7 @@ function Checkout() {
   const [showForm, setShowForm] = useState(false);
   const [deliveryType, setDeliveryType] = useState<"door" | "pickup">("door");
   const [partnerMode,setPartnerMode]=useState(false);
+  const [masterQuoteSelections,setMasterQuoteSelections]=useState<Record<string,string>>({});
   const [pickupStation, setPickupStation] = useState("");
   const [mobileStep, setMobileStep] = useState<"delivery" | "payment">("delivery");
   const [paymentMethod, setPaymentMethod] = useState<"online" | "cod">("cod");
@@ -846,11 +848,12 @@ function Checkout() {
                     const seller = sellerDelivery.find(s => s.user_id === sellerId);
                     return <div key={sellerId} className="rounded-lg border border-border p-3">
                       <p className="break-words text-sm font-semibold">{seller?.shop_name || `Shop ${index + 1}`}</p>
-                      <PartnerPickupQuotes sellerId={sellerId} allowStandalonePayment={cartSellerIds.length===1}  key={JSON.stringify(cart.filter(c => c.product.sellerId === sellerId).map(c => [c.product.id,c.qty]).sort())} accountId={pickupAccount??null} items={cart.filter(c => c.product.sellerId === sellerId).map(c => ({product_id:c.product.id,qty:c.qty}))}/>
+                      <PartnerPickupQuotes sellerId={sellerId} selectedQuoteId={masterQuoteSelections[sellerId+":"+JSON.stringify(cart.filter(c=>c.product.sellerId===sellerId).map(c=>[c.product.id,c.qty]).sort())]} onSelectQuote={id=>setMasterQuoteSelections(prev=>({...prev,[sellerId+":"+JSON.stringify(cart.filter(c=>c.product.sellerId===sellerId).map(c=>[c.product.id,c.qty]).sort())]:id}))} allowStandalonePayment={cartSellerIds.length===1}  key={JSON.stringify(cart.filter(c => c.product.sellerId === sellerId).map(c => [c.product.id,c.qty]).sort())} accountId={pickupAccount??null} items={cart.filter(c => c.product.sellerId === sellerId).map(c => ({product_id:c.product.id,qty:c.qty}))}/>
 
                     </div>;
                   })}
                 </div>
+                {cartSellerIds.length>1&&pickupAccount&&<GroupedPickupReview accountId={pickupAccount} shops={cartSellerIds.map(sellerId=>{const items=cart.filter(c=>c.product.sellerId===sellerId).map(c=>({product_id:c.product.id,qty:c.qty}));return {seller_id:sellerId,name:sellerDelivery.find(s=>s.user_id===sellerId)?.shop_name||"Shop",items,quote_id:masterQuoteSelections[sellerId+":"+JSON.stringify(items.map(i=>[i.product_id,i.qty]).sort())]||""};})}/>}
               </section>
             )}
 
