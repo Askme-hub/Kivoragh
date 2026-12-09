@@ -1,3 +1,4 @@
+import {WorkspaceThemeToggle} from "@/components/WorkspaceThemeToggle";
 import { PortalInstallButton } from "@/components/PortalInstallButton";
 import { usePortal } from "@/components/PortalLanding";
 import type { LucideIcon } from "lucide-react";
@@ -212,6 +213,7 @@ export function WorkspaceShell({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              <WorkspaceThemeToggle />
               <NotificationBell />
               {!portal && <Button asChild variant="outline" size="icon" className="h-11 w-11 rounded-xl">
                 <Link to="/search" search={{ q: "" }} aria-label="Search marketplace">

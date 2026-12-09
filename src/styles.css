@@ -620,3 +620,12 @@ html[data-portal] .btn-hot { background-image:none; background-color:var(--prima
 html[data-portal] .gradient-primary { background-image:linear-gradient(135deg,var(--portal-color),color-mix(in srgb,var(--portal-color) 75%,#101827)); }
 html[data-portal] ::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--primary) 45%,transparent); }
 html[data-portal] .kivora-glow, html[data-portal] .kivora-shadow { box-shadow:0 8px 28px color-mix(in srgb,var(--portal-color) 12%,transparent); }
+
+/* Seller Centre appearance: scoped to the dedicated seller origin. */
+html[data-portal="seller"]:not(.dark) {
+ --background:#f6f7fa;--card:#ffffff;--foreground:#20202b;--muted:#eeeff4;--muted-foreground:#55576a;--border:#dfe1e9;--input:#dfe1e9;--sidebar:#ffffff;--sidebar-foreground:#20202b;--sidebar-border:#dfe1e9;
+}
+html.dark[data-portal="seller"] {
+ --background:#14131a;--card:#201e29;--foreground:#f2effa;--muted:#2c2937;--muted-foreground:#bcb6ca;--border:#3b3749;--input:#3b3749;--sidebar:#1b1923;--sidebar-foreground:#f2effa;--sidebar-border:#3b3749;--primary-soft:#34264c;--primary:#bda3ff;--primary-foreground:#1b1230;--secondary:#302a40;--secondary-foreground:#f2effa;--sidebar-accent:var(--primary-soft);--sidebar-accent-foreground:var(--primary);
+}
+html[data-portal="seller"] .workspace-shell {border-radius:0;}
