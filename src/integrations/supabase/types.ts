@@ -331,6 +331,487 @@ export type Database = {
           },
         ]
       }
+      checkout_group_finalization_authorizations: {
+        Row: {
+          created_at: string
+          group_id: string
+          order_id: string
+          transaction_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          order_id: string
+          transaction_id: number
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          order_id?: string
+          transaction_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_finalization_authorizations_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_group_payment_receipts"
+            referencedColumns: ["group_id"]
+          },
+          {
+            foreignKeyName: "checkout_group_finalization_authorizations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_group_payment_allocations"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      checkout_group_financials: {
+        Row: {
+          created_at: string
+          discount_total: number
+          expected_order_count: number
+          external_amount_due: number
+          group_id: string
+          order_total: number
+          payment_method: string
+          product_subtotal: number
+          shipping_total: number
+          store_credit_total: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          discount_total?: number
+          expected_order_count: number
+          external_amount_due: number
+          group_id: string
+          order_total: number
+          payment_method: string
+          product_subtotal: number
+          shipping_total: number
+          store_credit_total?: number
+        }
+        Update: {
+          created_at?: string
+          discount_total?: number
+          expected_order_count?: number
+          external_amount_due?: number
+          group_id?: string
+          order_total?: number
+          payment_method?: string
+          product_subtotal?: number
+          shipping_total?: number
+          store_credit_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_financials_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checkout_group_order_reservations: {
+        Row: {
+          group_id: string
+          order_id: string
+          order_total: number
+          seller_id: string
+          transaction_id: number
+          verified_phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          order_id: string
+          order_total: number
+          seller_id: string
+          transaction_id: number
+          verified_phone: string
+        }
+        Update: {
+          group_id?: string
+          order_id?: string
+          order_total?: number
+          seller_id?: string
+          transaction_id?: number
+          verified_phone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_order_reservations_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checkout_group_orders: {
+        Row: {
+          created_at: string
+          group_id: string
+          order_id: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          order_id: string
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          order_id?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_orders_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "checkout_group_orders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checkout_group_payment_allocations: {
+        Row: {
+          allocated_amount: number
+          created_at: string
+          group_id: string
+          internal_reference: string
+          order_id: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allocated_amount: number
+          created_at?: string
+          group_id: string
+          internal_reference: string
+          order_id: string
+          seller_id: string
+        }
+        Update: {
+          allocated_amount?: number
+          created_at?: string
+          group_id?: string
+          internal_reference?: string
+          order_id?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_payment_allocations_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_group_payment_requests"
+            referencedColumns: ["group_id"]
+          },
+          {
+            foreignKeyName: "checkout_group_payment_allocations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_group_orders"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      checkout_group_payment_receipts: {
+        Row: {
+          currency: string
+          group_id: string
+          provider_transaction_id: string
+          reference: string
+          verified_amount: number
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          currency?: string
+          group_id: string
+          provider_transaction_id: string
+          reference: string
+          verified_amount: number
+          verified_at?: string
+        }
+        Update: {
+          currency?: string
+          group_id?: string
+          provider_transaction_id?: string
+          reference?: string
+          verified_amount?: number
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_payment_receipts_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_group_payment_requests"
+            referencedColumns: ["group_id"]
+          },
+        ]
+      }
+      checkout_group_payment_requests: {
+        Row: {
+          amount: number
+          channel: string
+          created_at: string
+          currency: string
+          customer_id: string
+          group_id: string
+          provider: string
+          reference: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          channel: string
+          created_at?: string
+          currency?: string
+          customer_id: string
+          group_id: string
+          provider?: string
+          reference: string
+        }
+        Update: {
+          amount?: number
+          channel?: string
+          created_at?: string
+          currency?: string
+          customer_id?: string
+          group_id?: string
+          provider?: string
+          reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_payment_requests_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_group_financials"
+            referencedColumns: ["group_id"]
+          },
+        ]
+      }
+      checkout_group_payment_reviews: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          provider_reference: string
+          provider_transaction_id: string | null
+          reason: string
+          reported_amount: number | null
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          provider_reference: string
+          provider_transaction_id?: string | null
+          reason: string
+          reported_amount?: number | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          provider_reference?: string
+          provider_transaction_id?: string | null
+          reason?: string
+          reported_amount?: number | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_payment_reviews_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checkout_group_provider_sessions: {
+        Row: {
+          attempt_token: string
+          created_at: string
+          group_id: string
+          network: string
+          otp_attempts: number
+          payer: string
+          stage: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_token?: string
+          created_at?: string
+          group_id: string
+          network: string
+          otp_attempts?: number
+          payer: string
+          stage?: string
+          updated_at?: string
+        }
+        Update: {
+          attempt_token?: string
+          created_at?: string
+          group_id?: string
+          network?: string
+          otp_attempts?: number
+          payer?: string
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_group_provider_sessions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_group_payment_requests"
+            referencedColumns: ["group_id"]
+          },
+        ]
+      }
+      checkout_group_settings: {
+        Row: {
+          grouped_checkout_enabled: boolean
+          grouped_cod_enabled: boolean
+          grouped_prepaid_enabled: boolean
+          id: boolean
+          maximum_sellers: number
+          mixed_delivery_enabled: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          grouped_checkout_enabled?: boolean
+          grouped_cod_enabled?: boolean
+          grouped_prepaid_enabled?: boolean
+          id?: boolean
+          maximum_sellers?: number
+          mixed_delivery_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          grouped_checkout_enabled?: boolean
+          grouped_cod_enabled?: boolean
+          grouped_prepaid_enabled?: boolean
+          id?: boolean
+          maximum_sellers?: number
+          mixed_delivery_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      checkout_groups: {
+        Row: {
+          created_at: string
+          customer_id: string
+          group_number: string
+          id: string
+          request_key: string
+          request_payload: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          group_number?: string
+          id?: string
+          request_key: string
+          request_payload?: Json | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          group_number?: string
+          id?: string
+          request_key?: string
+          request_payload?: Json | null
+        }
+        Relationships: []
+      }
+      cod_customer_tiers: {
+        Row: {
+          enabled: boolean
+          maximum_active_orders: number
+          maximum_order_total: number
+          minimum_successful_orders: number
+          tier: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          maximum_active_orders: number
+          maximum_order_total: number
+          minimum_successful_orders: number
+          tier: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          maximum_active_orders?: number
+          maximum_order_total?: number
+          minimum_successful_orders?: number
+          tier?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      cod_order_policy: {
+        Row: {
+          id: boolean
+          minimum_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          minimum_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          minimum_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       conversations: {
         Row: {
           created_at: string
@@ -460,6 +941,224 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      door_cod_checkout_plans: {
+        Row: {
+          amount_due: number
+          created_at: string
+          customer_id: string
+          delivery_fee: number
+          delivery_snapshot: NonNullable<Json>
+          discount: number
+          id: string
+          order_id: string
+          order_total: number
+          priced_items: NonNullable<Json>
+          product_subtotal: number
+          seller_id: string
+          store_credit: number
+          verified_phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_due: number
+          created_at?: string
+          customer_id: string
+          delivery_fee: number
+          delivery_snapshot: NonNullable<Json>
+          discount?: number
+          id?: string
+          order_id: string
+          order_total: number
+          priced_items: NonNullable<Json>
+          product_subtotal: number
+          seller_id: string
+          store_credit?: number
+          verified_phone: string
+        }
+        Update: {
+          amount_due?: number
+          created_at?: string
+          customer_id?: string
+          delivery_fee?: number
+          delivery_snapshot?: NonNullable<Json>
+          discount?: number
+          id?: string
+          order_id?: string
+          order_total?: number
+          priced_items?: NonNullable<Json>
+          product_subtotal?: number
+          seller_id?: string
+          store_credit?: number
+          verified_phone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "door_cod_checkout_plans_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      door_cod_collection_proofs: {
+        Row: {
+          amount_collected: number
+          challenge_id: string
+          collected_at: string
+          collected_by: string
+          customer_id: string
+          order_id: string
+          payment_channel: string
+          provider_reference: string | null
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_collected: number
+          challenge_id: string
+          collected_at?: string
+          collected_by: string
+          customer_id: string
+          order_id: string
+          payment_channel: string
+          provider_reference?: string | null
+          seller_id: string
+        }
+        Update: {
+          amount_collected?: number
+          challenge_id?: string
+          collected_at?: string
+          collected_by?: string
+          customer_id?: string
+          order_id?: string
+          payment_channel?: string
+          provider_reference?: string | null
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "door_cod_collection_proofs_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: true
+            referencedRelation: "door_cod_delivery_challenges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "door_cod_collection_proofs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "door_cod_checkout_plans"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      door_cod_delivery_challenges: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          customer_id: string
+          expires_at: string
+          id: string
+          issued_at: string
+          order_id: string
+          revoked_at: string | null
+          salt: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          customer_id: string
+          expires_at: string
+          id?: string
+          issued_at?: string
+          order_id: string
+          revoked_at?: string | null
+          salt?: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          customer_id?: string
+          expires_at?: string
+          id?: string
+          issued_at?: string
+          order_id?: string
+          revoked_at?: string | null
+          salt?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "door_cod_delivery_challenges_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "door_cod_checkout_plans"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      door_cod_settings: {
+        Row: {
+          collection_enabled: boolean
+          id: boolean
+          otp_required: boolean
+          preparation_enabled: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          collection_enabled?: boolean
+          id?: boolean
+          otp_required?: boolean
+          preparation_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          collection_enabled?: boolean
+          id?: boolean
+          otp_required?: boolean
+          preparation_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      door_cod_verified_payments: {
+        Row: {
+          amount: number
+          order_id: string
+          provider: string
+          provider_reference: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          order_id: string
+          provider: string
+          provider_reference: string
+          verified_at?: string
+        }
+        Update: {
+          amount?: number
+          order_id?: string
+          provider?: string
+          provider_reference?: string
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "door_cod_verified_payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "door_cod_checkout_plans"
+            referencedColumns: ["order_id"]
+          },
+        ]
       }
       flash_sale_items: {
         Row: {
@@ -1412,16 +2111,803 @@ export type Database = {
         }
         Relationships: []
       }
+      pickup_cod_checkout_plans: {
+        Row: {
+          accepted_offer_id: string
+          cancelled_at: string | null
+          cod_fee: number
+          created_at: string
+          customer_id: string
+          due_at_station: number
+          expires_at: string
+          handling_fee: number
+          id: string
+          mode: string
+          partnership_id: string
+          priced_items: NonNullable<Json>
+          product_subtotal: number
+          quote_id: string
+          seller_id: string
+          station_id: string
+          total: number
+          transport_fee: number
+          trusted_customer: boolean
+          upfront: number
+          verified_phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_offer_id: string
+          cancelled_at?: string | null
+          cod_fee: number
+          created_at?: string
+          customer_id: string
+          due_at_station: number
+          expires_at: string
+          handling_fee: number
+          id?: string
+          mode: string
+          partnership_id: string
+          priced_items: NonNullable<Json>
+          product_subtotal: number
+          quote_id: string
+          seller_id: string
+          station_id: string
+          total: number
+          transport_fee: number
+          trusted_customer: boolean
+          upfront: number
+          verified_phone: string
+        }
+        Update: {
+          accepted_offer_id?: string
+          cancelled_at?: string | null
+          cod_fee?: number
+          created_at?: string
+          customer_id?: string
+          due_at_station?: number
+          expires_at?: string
+          handling_fee?: number
+          id?: string
+          mode?: string
+          partnership_id?: string
+          priced_items?: NonNullable<Json>
+          product_subtotal?: number
+          quote_id?: string
+          seller_id?: string
+          station_id?: string
+          total?: number
+          transport_fee?: number
+          trusted_customer?: boolean
+          upfront?: number
+          verified_phone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_cod_checkout_plans_accepted_offer_id_fkey"
+            columns: ["accepted_offer_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_partnership_offer_decisions"
+            referencedColumns: ["offer_id"]
+          },
+          {
+            foreignKeyName: "pickup_cod_checkout_plans_partnership_id_fkey"
+            columns: ["partnership_id"]
+            isOneToOne: false
+            referencedRelation: "seller_pickup_partnerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_cod_checkout_plans_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_transport_quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_cod_checkout_plans_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_cod_policies: {
+        Row: {
+          accepted_offer_id: string
+          maximum_total: number
+          mode: string
+          partnership_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_offer_id: string
+          maximum_total: number
+          mode: string
+          partnership_id: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_offer_id?: string
+          maximum_total?: number
+          mode?: string
+          partnership_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_cod_policies_accepted_offer_id_fkey"
+            columns: ["accepted_offer_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_partnership_offer_decisions"
+            referencedColumns: ["offer_id"]
+          },
+          {
+            foreignKeyName: "pickup_cod_policies_partnership_id_fkey"
+            columns: ["partnership_id"]
+            isOneToOne: true
+            referencedRelation: "seller_pickup_partnerships"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_collection_challenges: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          customer_id: string
+          expires_at: string
+          id: string
+          issued_at: string
+          parcel_id: string
+          revoked_at: string | null
+          salt: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          customer_id: string
+          expires_at: string
+          id?: string
+          issued_at?: string
+          parcel_id: string
+          revoked_at?: string | null
+          salt?: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          customer_id?: string
+          expires_at?: string
+          id?: string
+          issued_at?: string
+          parcel_id?: string
+          revoked_at?: string | null
+          salt?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_collection_challenges_parcel_id_fkey"
+            columns: ["parcel_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_parcels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_collection_proofs: {
+        Row: {
+          challenge_id: string
+          collected_at: string
+          collected_by: string
+          customer_id: string
+          parcel_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          challenge_id: string
+          collected_at?: string
+          collected_by: string
+          customer_id: string
+          parcel_id: string
+        }
+        Update: {
+          challenge_id?: string
+          collected_at?: string
+          collected_by?: string
+          customer_id?: string
+          parcel_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_collection_proofs_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_collection_challenges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_collection_proofs_parcel_id_fkey"
+            columns: ["parcel_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_parcels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_conversations: {
+        Row: {
+          closed: boolean
+          created_at: string
+          id: string
+          last_message_at: string
+          seller_id: string
+          seller_shop_name: string
+          station_code: string
+          station_id: string
+          station_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed?: boolean
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          seller_id: string
+          seller_shop_name: string
+          station_code: string
+          station_id: string
+          station_name: string
+        }
+        Update: {
+          closed?: boolean
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          seller_id?: string
+          seller_shop_name?: string
+          station_code?: string
+          station_id?: string
+          station_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_conversations_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_discovery_policy: {
+        Row: {
+          id: boolean
+          radius_km: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          radius_km?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          radius_km?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      pickup_manual_payout_references: {
+        Row: {
+          reference: string
+          source: string
+          source_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          reference: string
+          source: string
+          source_id: string
+        }
+        Update: {
+          reference?: string
+          source?: string
+          source_id?: string
+        }
+        Relationships: []
+      }
+      pickup_messages: {
+        Row: {
+          body: string
+          client_message_id: string
+          conversation_id: string
+          created_at: string
+          id: string
+          sender_id: string
+          sender_side: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          client_message_id: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          sender_id: string
+          sender_side: string
+        }
+        Update: {
+          body?: string
+          client_message_id?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+          sender_side?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_order_assignments: {
+        Row: {
+          accepted_offer_id: string
+          created_at: string
+          customer_id: string
+          handling_fee: number
+          order_id: string
+          order_total: number
+          parcel_size: string
+          partnership_id: string
+          priced_items: NonNullable<Json>
+          product_subtotal: number
+          quote_id: string
+          seller_id: string
+          station_id: string
+          station_snapshot: NonNullable<Json>
+          transport_fee: number
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_offer_id: string
+          created_at?: string
+          customer_id: string
+          handling_fee: number
+          order_id: string
+          order_total: number
+          parcel_size: string
+          partnership_id: string
+          priced_items: NonNullable<Json>
+          product_subtotal: number
+          quote_id: string
+          seller_id: string
+          station_id: string
+          station_snapshot: NonNullable<Json>
+          transport_fee: number
+        }
+        Update: {
+          accepted_offer_id?: string
+          created_at?: string
+          customer_id?: string
+          handling_fee?: number
+          order_id?: string
+          order_total?: number
+          parcel_size?: string
+          partnership_id?: string
+          priced_items?: NonNullable<Json>
+          product_subtotal?: number
+          quote_id?: string
+          seller_id?: string
+          station_id?: string
+          station_snapshot?: NonNullable<Json>
+          transport_fee?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_order_assignments_accepted_offer_id_fkey"
+            columns: ["accepted_offer_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_partnership_offer_decisions"
+            referencedColumns: ["offer_id"]
+          },
+          {
+            foreignKeyName: "pickup_order_assignments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_order_assignments_partnership_id_fkey"
+            columns: ["partnership_id"]
+            isOneToOne: false
+            referencedRelation: "seller_pickup_partnerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_order_assignments_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_transport_quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_order_assignments_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_parcel_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          event_type: string
+          id: string
+          parcel_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          event_type: string
+          id?: string
+          parcel_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          parcel_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_parcel_events_parcel_id_fkey"
+            columns: ["parcel_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_parcels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_parcels: {
+        Row: {
+          accepted_offer_id: string
+          barcode: string
+          created_at: string
+          dispatched_at: string | null
+          dispatched_by: string | null
+          handling_fee: number
+          id: string
+          order_id: string
+          parcel_size: string
+          partnership_id: string
+          received_at: string | null
+          received_by: string | null
+          seller_id: string
+          station_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_offer_id: string
+          barcode?: string
+          created_at?: string
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          handling_fee: number
+          id?: string
+          order_id: string
+          parcel_size: string
+          partnership_id: string
+          received_at?: string | null
+          received_by?: string | null
+          seller_id: string
+          station_id: string
+          status?: string
+        }
+        Update: {
+          accepted_offer_id?: string
+          barcode?: string
+          created_at?: string
+          dispatched_at?: string | null
+          dispatched_by?: string | null
+          handling_fee?: number
+          id?: string
+          order_id?: string
+          parcel_size?: string
+          partnership_id?: string
+          received_at?: string | null
+          received_by?: string | null
+          seller_id?: string
+          station_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_parcels_accepted_offer_id_fkey"
+            columns: ["accepted_offer_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_partnership_offer_decisions"
+            referencedColumns: ["offer_id"]
+          },
+          {
+            foreignKeyName: "pickup_parcels_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_parcels_partnership_id_fkey"
+            columns: ["partnership_id"]
+            isOneToOne: false
+            referencedRelation: "seller_pickup_partnerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_parcels_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_partnership_offer_decisions: {
+        Row: {
+          decided_at: string
+          decided_by: string
+          decider_side: string
+          decision: string
+          offer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          decided_at?: string
+          decided_by: string
+          decider_side: string
+          decision: string
+          offer_id: string
+        }
+        Update: {
+          decided_at?: string
+          decided_by?: string
+          decider_side?: string
+          decision?: string
+          offer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_partnership_offer_decisions_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_partnership_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_partnership_offers: {
+        Row: {
+          cod_extra_fee: number | null
+          created_at: string
+          id: string
+          large_parcel_fee: number
+          listing_id: string | null
+          medium_parcel_fee: number
+          note: string | null
+          partnership_id: string
+          proposed_by: string
+          proposer_side: string
+          return_fee: number | null
+          small_parcel_fee: number
+          suspension_count: number
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          cod_extra_fee?: number | null
+          created_at?: string
+          id?: string
+          large_parcel_fee: number
+          listing_id?: string | null
+          medium_parcel_fee: number
+          note?: string | null
+          partnership_id: string
+          proposed_by: string
+          proposer_side: string
+          return_fee?: number | null
+          small_parcel_fee: number
+          suspension_count: number
+          version_number: number
+        }
+        Update: {
+          cod_extra_fee?: number | null
+          created_at?: string
+          id?: string
+          large_parcel_fee?: number
+          listing_id?: string | null
+          medium_parcel_fee?: number
+          note?: string | null
+          partnership_id?: string
+          proposed_by?: string
+          proposer_side?: string
+          return_fee?: number | null
+          small_parcel_fee?: number
+          suspension_count?: number
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_partnership_offers_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_station_listing_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_partnership_offers_partnership_id_fkey"
+            columns: ["partnership_id"]
+            isOneToOne: false
+            referencedRelation: "seller_pickup_partnerships"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_payment_provider_state: {
+        Row: {
+          attempt_token: string
+          order_id: string
+          otp_attempts: number
+          stage: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_token?: string
+          order_id: string
+          otp_attempts?: number
+          stage: string
+          updated_at?: string
+        }
+        Update: {
+          attempt_token?: string
+          order_id?: string
+          otp_attempts?: number
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_payment_provider_state_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_payment_requests"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      pickup_payment_requests: {
+        Row: {
+          amount: number
+          channel: string
+          customer_id: string
+          order_id: string
+          payer: string
+          reference: string
+          reserved_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          channel: string
+          customer_id: string
+          order_id: string
+          payer: string
+          reference: string
+          reserved_at?: string
+        }
+        Update: {
+          amount?: number
+          channel?: string
+          customer_id?: string
+          order_id?: string
+          payer?: string
+          reference?: string
+          reserved_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_payment_requests_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_order_assignments"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      pickup_seller_escrow_releases: {
+        Row: {
+          amount: number
+          item_id: string
+          order_id: string
+          released_at: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          item_id: string
+          order_id: string
+          released_at?: string
+          seller_id: string
+        }
+        Update: {
+          amount?: number
+          item_id?: string
+          order_id?: string
+          released_at?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_seller_escrow_releases_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_seller_escrow_releases_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_order_assignments"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
       pickup_settings: {
         Row: {
           cod_enabled: boolean
+          collection_verification_enabled: boolean
           first_time_cod_limit: number
           handling_fee: number
           holding_period_days: number
           id: boolean
+          marketplace_max_fee: number
+          parcel_operations_enabled: boolean
+          partner_checkout_enabled: boolean
+          partner_cod_checkout_enabled: boolean
+          partner_cod_preparation_enabled: boolean
+          partner_payment_enabled: boolean
+          partner_seller_release_enabled: boolean
+          quote_requests_enabled: boolean
           require_customer_verification: boolean
           return_after_days: number
+          station_earnings_release_enabled: boolean
+          station_withdrawals_enabled: boolean
           transport_markup_percent: number
+          transport_settlement_enabled: boolean
           updated_at: string
           updated_by: string | null
           verification_method: string
@@ -1429,26 +2915,50 @@ export type Database = {
         ComputedFields: never
         Insert: {
           cod_enabled?: boolean
+          collection_verification_enabled?: boolean
           first_time_cod_limit?: number
           handling_fee?: number
           holding_period_days?: number
           id?: boolean
+          marketplace_max_fee?: number
+          parcel_operations_enabled?: boolean
+          partner_checkout_enabled?: boolean
+          partner_cod_checkout_enabled?: boolean
+          partner_cod_preparation_enabled?: boolean
+          partner_payment_enabled?: boolean
+          partner_seller_release_enabled?: boolean
+          quote_requests_enabled?: boolean
           require_customer_verification?: boolean
           return_after_days?: number
+          station_earnings_release_enabled?: boolean
+          station_withdrawals_enabled?: boolean
           transport_markup_percent?: number
+          transport_settlement_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
           verification_method?: string
         }
         Update: {
           cod_enabled?: boolean
+          collection_verification_enabled?: boolean
           first_time_cod_limit?: number
           handling_fee?: number
           holding_period_days?: number
           id?: boolean
+          marketplace_max_fee?: number
+          parcel_operations_enabled?: boolean
+          partner_checkout_enabled?: boolean
+          partner_cod_checkout_enabled?: boolean
+          partner_cod_preparation_enabled?: boolean
+          partner_payment_enabled?: boolean
+          partner_seller_release_enabled?: boolean
+          quote_requests_enabled?: boolean
           require_customer_verification?: boolean
           return_after_days?: number
+          station_earnings_release_enabled?: boolean
+          station_withdrawals_enabled?: boolean
           transport_markup_percent?: number
+          transport_settlement_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
           verification_method?: string
@@ -1490,6 +3000,143 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "pickup_station_admin_log_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_station_earning_releases: {
+        Row: {
+          order_id: string
+          released_at: string
+          released_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          order_id: string
+          released_at?: string
+          released_by: string
+        }
+        Update: {
+          order_id?: string
+          released_at?: string
+          released_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_earning_releases_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_station_earnings"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      pickup_station_earnings: {
+        Row: {
+          amount: number
+          earned_at: string
+          order_id: string
+          parcel_id: string
+          station_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          earned_at: string
+          order_id: string
+          parcel_id: string
+          station_id: string
+        }
+        Update: {
+          amount?: number
+          earned_at?: string
+          order_id?: string
+          parcel_id?: string
+          station_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_earnings_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_order_assignments"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pickup_station_earnings_parcel_id_fkey"
+            columns: ["parcel_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_collection_proofs"
+            referencedColumns: ["parcel_id"]
+          },
+          {
+            foreignKeyName: "pickup_station_earnings_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_station_listing_versions: {
+        Row: {
+          accepting_partnerships: boolean
+          cod_extra_fee: number | null
+          created_at: string
+          created_by: string
+          id: string
+          large_parcel_fee: number
+          medium_parcel_fee: number
+          public_description: string
+          public_phone: string
+          return_fee: number | null
+          share_map_pin: boolean
+          small_parcel_fee: number
+          station_id: string
+          suspension_count: number
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          accepting_partnerships?: boolean
+          cod_extra_fee?: number | null
+          created_at?: string
+          created_by: string
+          id?: string
+          large_parcel_fee: number
+          medium_parcel_fee: number
+          public_description?: string
+          public_phone: string
+          return_fee?: number | null
+          share_map_pin?: boolean
+          small_parcel_fee: number
+          station_id: string
+          suspension_count: number
+          version_number: number
+        }
+        Update: {
+          accepting_partnerships?: boolean
+          cod_extra_fee?: number | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          large_parcel_fee?: number
+          medium_parcel_fee?: number
+          public_description?: string
+          public_phone?: string
+          return_fee?: number | null
+          share_map_pin?: boolean
+          small_parcel_fee?: number
+          station_id?: string
+          suspension_count?: number
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_listing_versions_station_id_fkey"
             columns: ["station_id"]
             isOneToOne: false
             referencedRelation: "pickup_stations"
@@ -1547,6 +3194,123 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "pickup_station_members_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_station_verification_tokens: {
+        Row: {
+          issued_at: string
+          issued_by: string
+          station_id: string
+          verification_token: string
+        }
+        ComputedFields: never
+        Insert: {
+          issued_at?: string
+          issued_by: string
+          station_id: string
+          verification_token: string
+        }
+        Update: {
+          issued_at?: string
+          issued_by?: string
+          station_id?: string
+          verification_token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_verification_tokens_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_station_withdrawal_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          note: string | null
+          status: string
+          withdrawal_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          note?: string | null
+          status: string
+          withdrawal_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          note?: string | null
+          status?: string
+          withdrawal_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_withdrawal_events_withdrawal_id_fkey"
+            columns: ["withdrawal_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_station_withdrawals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_station_withdrawals: {
+        Row: {
+          account_name: string
+          account_number: string
+          amount: number
+          created_at: string
+          id: string
+          network: string
+          owner_id: string
+          payout_reference: string | null
+          request_key: string
+          station_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_name: string
+          account_number: string
+          amount: number
+          created_at?: string
+          id?: string
+          network: string
+          owner_id: string
+          payout_reference?: string | null
+          request_key: string
+          station_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          amount?: number
+          created_at?: string
+          id?: string
+          network?: string
+          owner_id?: string
+          payout_reference?: string | null
+          request_key?: string
+          station_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_station_withdrawals_station_id_fkey"
             columns: ["station_id"]
             isOneToOne: false
             referencedRelation: "pickup_stations"
@@ -1650,6 +3414,189 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      pickup_transport_claim_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          note: string
+          order_id: string
+          payout_reference: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          note: string
+          order_id: string
+          payout_reference?: string | null
+          status: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          note?: string
+          order_id?: string
+          payout_reference?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_transport_claim_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_transport_claims"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
+      pickup_transport_claims: {
+        Row: {
+          account_name: string
+          account_number: string
+          actual_amount: number
+          booking_reference: string
+          carrier_name: string
+          created_at: string
+          evidence_note: string
+          network: string
+          order_id: string
+          quoted_amount: number
+          receipt_reference: string
+          seller_id: string
+          station_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_name: string
+          account_number: string
+          actual_amount: number
+          booking_reference: string
+          carrier_name: string
+          created_at?: string
+          evidence_note: string
+          network: string
+          order_id: string
+          quoted_amount: number
+          receipt_reference: string
+          seller_id: string
+          station_id: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          actual_amount?: number
+          booking_reference?: string
+          carrier_name?: string
+          created_at?: string
+          evidence_note?: string
+          network?: string
+          order_id?: string
+          quoted_amount?: number
+          receipt_reference?: string
+          seller_id?: string
+          station_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_transport_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_order_assignments"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pickup_transport_claims_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_transport_quotes: {
+        Row: {
+          accepted_offer_id: string
+          carrier_name: string | null
+          carrier_reference: string | null
+          created_at: string
+          customer_id: string
+          handling_fee: number | null
+          id: string
+          items: NonNullable<Json>
+          parcel_size: string | null
+          partnership_id: string
+          quote_expires_at: string | null
+          quoted_at: string | null
+          request_expires_at: string
+          seller_id: string
+          station_id: string
+          status: string
+          transport_fee: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_offer_id: string
+          carrier_name?: string | null
+          carrier_reference?: string | null
+          created_at?: string
+          customer_id: string
+          handling_fee?: number | null
+          id?: string
+          items: NonNullable<Json>
+          parcel_size?: string | null
+          partnership_id: string
+          quote_expires_at?: string | null
+          quoted_at?: string | null
+          request_expires_at: string
+          seller_id: string
+          station_id: string
+          status?: string
+          transport_fee?: number | null
+        }
+        Update: {
+          accepted_offer_id?: string
+          carrier_name?: string | null
+          carrier_reference?: string | null
+          created_at?: string
+          customer_id?: string
+          handling_fee?: number | null
+          id?: string
+          items?: NonNullable<Json>
+          parcel_size?: string | null
+          partnership_id?: string
+          quote_expires_at?: string | null
+          quoted_at?: string | null
+          request_expires_at?: string
+          seller_id?: string
+          station_id?: string
+          status?: string
+          transport_fee?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_transport_quotes_accepted_offer_id_fkey"
+            columns: ["accepted_offer_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_partnership_offer_decisions"
+            referencedColumns: ["offer_id"]
+          },
+          {
+            foreignKeyName: "pickup_transport_quotes_partnership_id_fkey"
+            columns: ["partnership_id"]
+            isOneToOne: false
+            referencedRelation: "seller_pickup_partnerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_transport_quotes_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_stations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       pos_sales: {
         Row: {
@@ -2829,10 +4776,27 @@ export type Database = {
           balance: number
         }[]
       }
+      assert_group_payment_ready: {
+        Args: { _customer_id: string; _group_id: string }
+        Returns: undefined
+      }
+      begin_checkout_group_provider_payment: {
+        Args: {
+          _customer_id: string
+          _group_id: string
+          _network: string
+          _payer: string
+        }
+        Returns: Json
+      }
       buyer_cancel_order: { Args: { _order_id: string }; Returns: string }
       cancel_unsubmitted_moolre_withdrawal: {
         Args: { _admin_note?: string; _withdrawal_id: string }
         Returns: boolean
+      }
+      claim_checkout_group_otp_attempt: {
+        Args: { _customer_id: string; _group_id: string }
+        Returns: Json
       }
       claim_referral_code: {
         Args: { _code: string; _source?: string }
@@ -2843,6 +4807,32 @@ export type Database = {
       }
       close_staff_pos_shift: {
         Args: { _closing_cash: number; _note?: string; _shift_id: string }
+        Returns: Json
+      }
+      cod_admin_set_minimum_order: {
+        Args: { _minimum: number }
+        Returns: number
+      }
+      cod_assert_checkout_eligible: {
+        Args: { _checkout_total: number; _customer_id: string; _phone: string }
+        Returns: Json
+      }
+      cod_customer_active_exposure: {
+        Args: { _customer_id: string; _phone: string }
+        Returns: Json
+      }
+      cod_my_customer_risk: { Args: Record<PropertyKey, never>; Returns: Json }
+      cod_normalize_phone: { Args: { _phone: string }; Returns: string }
+      cod_public_minimum_order: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      cod_successful_purchase_count: {
+        Args: { _customer_id: string }
+        Returns: number
+      }
+      complete_checkout_group_provider_attempt: {
+        Args: { _attempt_token: string; _group_id: string; _outcome: string }
         Returns: Json
       }
       complete_referral_event: {
@@ -2857,6 +4847,27 @@ export type Database = {
       confirm_order_received: {
         Args: { _order_id: string }
         Returns: undefined
+      }
+      create_grouped_door_cod_checkout: {
+        Args: {
+          _customer_id: string
+          _delivery: Json
+          _expected_total: number
+          _items: Json
+          _request_key: string
+        }
+        Returns: Json
+      }
+      create_grouped_pickup_checkout: {
+        Args: {
+          _customer_id: string
+          _delivery_name: string
+          _delivery_phone: string
+          _expected_total: number
+          _quotes: Json
+          _request_key: string
+        }
+        Returns: Json
       }
       create_pos_scanner_session: {
         Args: { _desktop_key: string; _token: string }
@@ -2898,6 +4909,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      door_cod_confirm_cash_collection: {
+        Args: { _amount_received: number; _code: string; _order_id: string }
+        Returns: Json
+      }
+      door_cod_hash_code: {
+        Args: { _code: string; _salt: string }
+        Returns: string
+      }
+      door_cod_issue_delivery_code: {
+        Args: { _confirmed_amount: number; _order_id: string }
+        Returns: Json
+      }
       finalize_moolre_seller_withdrawal: {
         Args: {
           _moolre_code?: string
@@ -2908,6 +4931,10 @@ export type Database = {
           _withdrawal_id: string
         }
         Returns: boolean
+      }
+      finalize_verified_checkout_group: {
+        Args: { _group_id: string }
+        Returns: Json
       }
       finalize_verified_order_payment: {
         Args: {
@@ -2965,6 +4992,15 @@ export type Database = {
         }
         Returns: Json
       }
+      group_payment_allocation_authorized: {
+        Args: {
+          _amount: number
+          _customer_id: string
+          _order_id: string
+          _reference: string
+        }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -3014,17 +5050,119 @@ export type Database = {
         }
         Returns: string
       }
+      my_checkout_group_payment: { Args: { _group_id: string }; Returns: Json }
+      my_checkout_group_provider_session: {
+        Args: { _group_id: string }
+        Returns: Json
+      }
+      my_checkout_groups: { Args: Record<PropertyKey, never>; Returns: Json }
       open_staff_pos_shift: {
         Args: { _opening_cash: number; _seller_id: string; _shift_id: string }
         Returns: Json
       }
       pickup_accept_invite: { Args: { _token: string }; Returns: Json }
+      pickup_admin_decide_station_withdrawal: {
+        Args: {
+          _decision: string
+          _note?: string
+          _reference?: string
+          _withdrawal_id: string
+        }
+        Returns: string
+      }
+      pickup_admin_decide_transport_claim: {
+        Args: {
+          _decision: string
+          _note: string
+          _order_id: string
+          _reference?: string
+        }
+        Returns: string
+      }
+      pickup_admin_release_station_earning: {
+        Args: { _order_id: string }
+        Returns: string
+      }
       pickup_admin_review: {
         Args: { _action: string; _reason?: string; _station_id: string }
         Returns: string
       }
+      pickup_admin_set_search_radius: {
+        Args: { _radius: number }
+        Returns: number
+      }
+      pickup_answer_transport_quote: {
+        Args: {
+          _carrier_name?: string
+          _carrier_reference?: string
+          _decision: string
+          _parcel_size?: string
+          _quote_id: string
+          _transport_fee?: number
+        }
+        Returns: string
+      }
+      pickup_begin_provider_payment: {
+        Args: {
+          _channel: string
+          _customer_id: string
+          _delivery_name: string
+          _delivery_phone: string
+          _expected_items: Json
+          _expected_total: number
+          _payer: string
+          _quote_id: string
+        }
+        Returns: Json
+      }
+      pickup_cancel_cod_plan: { Args: { _quote_id: string }; Returns: string }
+      pickup_cancel_transport_quote: {
+        Args: { _quote_id: string }
+        Returns: string
+      }
+      pickup_checkout_snapshot: {
+        Args: { _customer_id: string; _quote_id: string }
+        Returns: Json
+      }
+      pickup_claim_payment_request: {
+        Args: {
+          _channel: string
+          _customer_id: string
+          _order_id: string
+          _payer: string
+        }
+        Returns: Json
+      }
+      pickup_claim_provider_otp: {
+        Args: { _customer_id: string; _order_id: string }
+        Returns: Json
+      }
+      pickup_cod_eligibility: {
+        Args: { _phone: string; _quote_id: string }
+        Returns: Json
+      }
+      pickup_cod_plan_projection: { Args: { _plan_id: string }; Returns: Json }
+      pickup_cod_policy_workspace: { Args: { _offset?: number }; Returns: Json }
+      pickup_collection_check_policy: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      pickup_confirm_collection: {
+        Args: { _barcode: string; _code: string; _station_id: string }
+        Returns: Json
+      }
+      pickup_conversation_can_read: {
+        Args: { _conversation_id: string }
+        Returns: boolean
+      }
       pickup_create_member_invite: {
         Args: { _name: string; _role: string; _station_id: string }
+        Returns: Json
+      }
+      pickup_customer_cod_plan: { Args: { _quote_id: string }; Returns: Json }
+      pickup_customer_collection: { Args: { _order_id: string }; Returns: Json }
+      pickup_customer_payment_workspace: {
+        Args: { _order_id: string }
         Returns: Json
       }
       pickup_decide_partnership: {
@@ -3047,23 +5185,289 @@ export type Database = {
           town: string
         }[]
       }
+      pickup_dispatch_parcel: { Args: { _parcel_id: string }; Returns: string }
+      pickup_distance_km: {
+        Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
+        Returns: number
+      }
+      pickup_is_partner_order: { Args: { _order_id: string }; Returns: boolean }
+      pickup_issue_collection_code: {
+        Args: { _parcel_id: string }
+        Returns: Json
+      }
+      pickup_issue_verification_token: {
+        Args: { _station_id: string }
+        Returns: string
+      }
       pickup_manage_member: {
         Args: { _action: string; _member_id: string }
+        Returns: string
+      }
+      pickup_marketplace_list: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _query?: string
+          _region?: string
+        }
+        Returns: {
+          approved_at: string
+          business_name: string
+          cod_extra_fee: number
+          collection_services: string[]
+          community: string
+          district: string
+          ghanapost_gps: string
+          large_parcel_fee: number
+          latitude: number
+          listing_id: string
+          longitude: number
+          max_parcel_capacity: number
+          medium_parcel_fee: number
+          opening_hours: Json
+          operating_days: string[]
+          public_address: string
+          public_description: string
+          public_phone: string
+          region: string
+          return_fee: number
+          small_parcel_fee: number
+          station_code: string
+          station_id: string
+          town: string
+          version_number: number
+        }[]
+      }
+      pickup_nearby_seller_locations: {
+        Args: { _address_id: string; _seller_id: string }
+        Returns: Json
+      }
+      pickup_normalize_location: { Args: { _value: string }; Returns: string }
+      pickup_open_conversation: {
+        Args: { _station_id: string }
+        Returns: string
+      }
+      pickup_owner_fee_limit: { Args: { _station_id: string }; Returns: number }
+      pickup_parcel_workspace: {
+        Args: {
+          _offset?: number
+          _query?: string
+          _station_id?: string
+          _status?: string
+        }
+        Returns: Json
+      }
+      pickup_partnership_identities: {
+        Args: { _partnership_ids: string[] }
+        Returns: {
+          partnership_id: string
+          seller_shop_name: string
+          station_code: string
+          station_name: string
+        }[]
+      }
+      pickup_pause_listing: { Args: { _station_id: string }; Returns: string }
+      pickup_payment_recovery: { Args: { _order_id: string }; Returns: Json }
+      pickup_prepare_cod_plan: {
+        Args: {
+          _expected_items: Json
+          _expected_mode: string
+          _expected_total: number
+          _expected_upfront: number
+          _phone: string
+          _quote_id: string
+        }
+        Returns: Json
+      }
+      pickup_prepare_quoted_order: {
+        Args: {
+          _customer_id: string
+          _delivery_name: string
+          _delivery_phone: string
+          _expected_items: Json
+          _expected_total: number
+          _quote_id: string
+        }
+        Returns: Json
+      }
+      pickup_pricing_party: {
+        Args: { _seller: string; _station: string }
+        Returns: string
+      }
+      pickup_propose_partnership_rates: {
+        Args: {
+          _cod_extra_fee?: number
+          _expected_offer_id: string
+          _large_fee: number
+          _medium_fee: number
+          _note?: string
+          _partnership_id: string
+          _return_fee?: number
+          _small_fee: number
+        }
+        Returns: string
+      }
+      pickup_provider_recovery: { Args: { _order_id: string }; Returns: Json }
+      pickup_public_seller_locations: {
+        Args: { _product_id?: string; _seller_id: string }
+        Returns: Json
+      }
+      pickup_publish_listing: {
+        Args: {
+          _cod_extra_fee?: number
+          _description?: string
+          _large_fee: number
+          _medium_fee: number
+          _public_phone: string
+          _return_fee?: number
+          _share_map_pin?: boolean
+          _small_fee: number
+          _station_id: string
+        }
+        Returns: string
+      }
+      pickup_quote_cart: { Args: { _items: Json }; Returns: Json }
+      pickup_quote_location_eligible: {
+        Args: { _address_id: string; _quote_id: string }
+        Returns: boolean
+      }
+      pickup_quote_options: { Args: { _items: Json }; Returns: Json }
+      pickup_receive_parcel: {
+        Args: { _barcode: string; _station_id: string }
+        Returns: Json
+      }
+      pickup_record_provider_result: {
+        Args: { _attempt_token: string; _order_id: string; _result: string }
         Returns: string
       }
       pickup_request_partnership: {
         Args: { _note?: string; _station_id: string }
         Returns: string
       }
+      pickup_request_priced_partnership: {
+        Args: { _listing_id: string; _note?: string; _station_id: string }
+        Returns: string
+      }
+      pickup_request_station_withdrawal: {
+        Args: {
+          _account_name: string
+          _account_number: string
+          _amount: number
+          _network: string
+          _request_key: string
+          _station_id: string
+        }
+        Returns: string
+      }
+      pickup_request_transport_quote: {
+        Args: { _items: Json; _station_id: string }
+        Returns: string
+      }
+      pickup_respond_to_offer: {
+        Args: { _decision: string; _offer_id: string }
+        Returns: string
+      }
+      pickup_review_quote_checkout: {
+        Args: { _quote_id: string }
+        Returns: Json
+      }
       pickup_save_application: {
         Args: { _data: Json; _station_id: string }
         Returns: string
+      }
+      pickup_search_radius: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      pickup_seller_order_context: {
+        Args: { _order_id: string }
+        Returns: Json
+      }
+      pickup_seller_release_eligible: {
+        Args: { _item_id: string }
+        Returns: boolean
+      }
+      pickup_send_message: {
+        Args: {
+          _body: string
+          _client_message_id: string
+          _conversation_id: string
+        }
+        Returns: string
+      }
+      pickup_set_cod_policy: {
+        Args: { _maximum_total: number; _mode: string; _partnership_id: string }
+        Returns: undefined
+      }
+      pickup_set_conversation_closed: {
+        Args: { _closed: boolean; _conversation_id: string }
+        Returns: undefined
+      }
+      pickup_set_marketplace_fee_limit: {
+        Args: { _max_fee: number }
+        Returns: undefined
+      }
+      pickup_station_earning_eligible: {
+        Args: { _order_id: string }
+        Returns: boolean
+      }
+      pickup_station_wallet_workspace: {
+        Args: { _offset?: number; _station_id: string }
+        Returns: Json
+      }
+      pickup_station_withdrawal_totals: {
+        Args: { _station_id: string }
+        Returns: Json
+      }
+      pickup_station_withdrawal_workspace: {
+        Args: { _offset?: number; _station_id: string }
+        Returns: Json
       }
       pickup_submit_application: {
         Args: { _station_id: string }
         Returns: undefined
       }
+      pickup_submit_transport_claim: {
+        Args: {
+          _account_name: string
+          _account_number: string
+          _actual_amount: number
+          _evidence_note: string
+          _network: string
+          _order_id: string
+          _receipt_reference: string
+        }
+        Returns: string
+      }
+      pickup_transport_claim_status: {
+        Args: { _order_id: string }
+        Returns: string
+      }
+      pickup_transport_quote_workspace: {
+        Args: { _offset?: number; _side?: string }
+        Returns: Json
+      }
+      pickup_transport_reimbursement_eligible: {
+        Args: { _order_id: string }
+        Returns: boolean
+      }
+      pickup_transport_settlement_workspace: {
+        Args: { _offset?: number; _station_id?: string }
+        Returns: Json
+      }
       pickup_update_settings: { Args: { _data: Json }; Returns: undefined }
+      pickup_validate_partnership_rates: {
+        Args: {
+          _cod: number
+          _large: number
+          _medium: number
+          _return: number
+          _small: number
+          _station: string
+        }
+        Returns: undefined
+      }
+      pickup_verify_public_station: { Args: { _token: string }; Returns: Json }
       pos_guest_scanner_action: {
         Args: {
           _action: string
@@ -3182,6 +5586,16 @@ export type Database = {
           value: number
         }[]
       }
+      record_group_payment_review: {
+        Args: {
+          _amount: number
+          _group_id: string
+          _reason: string
+          _reference: string
+          _transaction_id: string
+        }
+        Returns: undefined
+      }
       record_pos_sale: {
         Args: {
           _customer_name?: string
@@ -3227,6 +5641,15 @@ export type Database = {
         }
         Returns: Json
       }
+      record_verified_checkout_group_payment: {
+        Args: {
+          _currency: string
+          _provider_transaction_id: string
+          _reference: string
+          _verified_amount: number
+        }
+        Returns: Json
+      }
       recover_staff_pos_sale: {
         Args: { _request_id: string; _seller_id: string }
         Returns: Json
@@ -3239,6 +5662,10 @@ export type Database = {
       release_seller_escrow_internal: {
         Args: { _order_id?: string; _seller_id: string }
         Returns: number
+      }
+      reserve_checkout_group_payment: {
+        Args: { _channel: string; _customer_id: string; _group_id: string }
+        Returns: Json
       }
       review_staff_pos_shift: {
         Args: { _note?: string; _shift_id: string }
