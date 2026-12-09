@@ -1,3 +1,4 @@
+import { PublicPickupLocations } from "@/components/PublicPickupLocations";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -293,6 +294,7 @@ function StorePage() {
           </div>
         </div>
 
+        {!food&&store.user_id&&<PublicPickupLocations key={store.user_id} sellerId={store.user_id}/>}
         {tab === "products" && (
           <div className="mt-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

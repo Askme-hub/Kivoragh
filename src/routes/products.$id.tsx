@@ -1,3 +1,4 @@
+import { PublicPickupLocations } from "@/components/PublicPickupLocations";
 import { trackProductView } from "@/lib/popup-campaigns";
 import { trackViewed } from "@/lib/recently-viewed";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
@@ -244,6 +245,7 @@ function ProductDetails() {
             </section>
 
             <SellerCard sellerId={data.seller_id ?? null} productId={data.id} />
+            {data.seller_id&&data.stock>0&&<PublicPickupLocations key={data.id} sellerId={data.seller_id} productId={data.id}/> }
 
             <div className="divide-y divide-border bg-card px-4 lg:rounded-lg lg:border lg:border-border">
               <div className="flex items-start gap-3 py-3 text-sm">

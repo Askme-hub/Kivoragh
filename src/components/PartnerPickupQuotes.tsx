@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 type Item = { product_id: string; qty: number };
 type Station = { station_id: string; station_name: string; station_code: string; town: string; region: string; address: string; small_fee: number; medium_fee: number; large_fee: number };
 type Quote = { id: string; items: Item[]; station_code: string; station_name: string; status: string; quote_expires_at?: string; handling_fee?: number; transport_fee?: number; delivery_total?: number; order_id?: string };
-const money = (n: number) => "GH₵ " + Number(n).toFixed(2);
+const money = (n: number | null | undefined) => n==null||!Number.isFinite(Number(n))?"Not confirmed":"GH₵ " + Number(n).toFixed(2);
 const signature = (items: Item[]) => JSON.stringify(items.map(i => [i.product_id, i.qty]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))));
 async function rpc(name: string, args: Record<string, unknown>) {
   const { data, error } = await (supabase as any).rpc(name, args);
@@ -67,10 +67,10 @@ export function PartnerPickupQuotes({ items, accountId }: { items: Item[]; accou
   if (items.length > 30) return <p className="mt-2 text-xs text-muted-foreground">Partner pickup quotes support up to 30 products per shop.</p>;
   if (options.isPending) return <p className="mt-2 text-xs text-muted-foreground">Checking partner pickup options…</p>;
   if (options.isError) return <Button type="button" variant="ghost" size="sm" onClick={() => options.refetch()}>Retry pickup options</Button>;
-  if (!enabled) return null;
+  if (!enabled) return <p className="mt-2 text-xs text-muted-foreground">Partner pickup quotations are not open yet.</p>;
   return <div className="mt-3 space-y-3 border-t border-border pt-3">
     <p className="flex items-center gap-2 text-sm font-semibold"><MapPin size={16} className="text-primary"/> Partner pickup quotations</p>
-    <p className="text-xs text-muted-foreground">Request a quote separately. This does not change your current delivery selection or initiate payment.</p>
+    <p className="text-xs text-muted-foreground">Select your seller’s partner station and request an exact delivery quotation. This is separate from the ordinary checkout: do not place or pay for the ordinary order expecting it to use this partner station.</p>
     {stations.length === 0 ? <p className="text-xs text-muted-foreground">No approved partner stations available.</p> : <>
       <label className="block text-xs font-medium">Choose a partner station
         <select value={stationId} onChange={e => setStationId(e.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-sm">
@@ -85,7 +85,7 @@ export function PartnerPickupQuotes({ items, accountId }: { items: Item[]; accou
     {workspace.isError && <p className="text-xs text-destructive">Unable to load quotations. Refresh to retry.</p>}
     {matching.map(q => <div key={q.id} className="space-y-1 rounded-lg border border-border p-3 text-xs">
       <p className="font-semibold">{q.station_name}</p><p className="capitalize">{q.status === "requested" ? "Awaiting seller quotation" : q.status}</p>
-      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee ?? 0)} · Transport: {money(q.transport_fee ?? 0)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total ?? 0)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}<p className="text-muted-foreground">Grouped checkout payment is not available yet.</p></>}
+      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}<p className="text-muted-foreground">Grouped checkout payment is not available yet.</p></>}
       {["requested","quoted"].includes(q.status) && !q.order_id && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => cancel(q.id)}>Cancel quotation</Button>}
     </div>)}
     {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}

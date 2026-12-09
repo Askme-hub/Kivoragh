@@ -1,3 +1,5 @@
+import { PickupMap } from "@/components/LocationPicker";
+import { stationPoint,stationDirections } from "@/lib/pickup-location";
 import { PickupAgreement } from "@/components/PickupAgreements";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -6,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-type Station = {station_id:string;listing_id:string;version_number:number;small_parcel_fee:number;medium_parcel_fee:number;large_parcel_fee:number;cod_extra_fee:number|null;return_fee:number|null;public_phone:string;public_description:string;station_code:string;business_name:string;region:string;town:string;public_address:string;collection_services:string[]};
+type Station = {latitude:number|null;longitude:number|null;station_id:string;listing_id:string;version_number:number;small_parcel_fee:number;medium_parcel_fee:number;large_parcel_fee:number;cod_extra_fee:number|null;return_fee:number|null;public_phone:string;public_description:string;station_code:string;business_name:string;region:string;town:string;public_address:string;collection_services:string[]};
 type Partnership = {id:string;station_id:string;status:string;requested_at:string;station_name?:string;station_code?:string};
 export function SellerPickupPartners({userId}:{userId:string}){
  const [search,setSearch]=useState("");
@@ -67,6 +69,7 @@ export function SellerPickupPartners({userId}:{userId:string}){
    {!visible.length&&<p className="py-5 text-center text-sm text-muted-foreground">No matching approved stations.</p>}
    <div className="grid gap-2 xl:grid-cols-2">{visible.map(st=><article key={st.station_code} className="space-y-2 rounded-xl border border-border p-3"><div className="flex items-start gap-3"><MapPin size={20} className="shrink-0 text-primary"/><div className="min-w-0"><h3 className="break-words text-sm font-bold">{st.business_name}</h3><p className="text-xs text-muted-foreground">{st.town}, {st.region} · {st.station_code}</p><p className="mt-1 break-words text-xs">{st.public_address}</p></div></div><div className="flex flex-wrap gap-1">{(st.collection_services??[]).map(service=><span key={service} className="rounded-md bg-muted px-2 py-1 text-xs">{service.replaceAll("_"," ")}</span>)}</div>
    <dl className="space-y-1.5 rounded-lg bg-muted/40 p-3 text-xs">{([["Small parcel",st.small_parcel_fee],["Medium parcel",st.medium_parcel_fee],["Large parcel",st.large_parcel_fee],["COD service (not enabled for checkout)",st.cod_extra_fee],["Return drop-off",st.return_fee]] as [string,number|null][]).map(([label,fee])=><div key={label} className="flex justify-between gap-3"><dt>{label}</dt><dd className="font-semibold">{money(fee)}</dd></div>)}</dl>
+   {stationPoint(st.latitude,st.longitude)&&<><PickupMap point={stationPoint(st.latitude,st.longitude)!}/><a href={stationDirections(stationPoint(st.latitude,st.longitude)!)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-xs font-semibold text-primary">Open directions</a></>}
    {st.public_description&&<p className="text-xs text-muted-foreground">{st.public_description}</p>}
    <Button type="button" className="w-full" variant="outline" disabled={busy||!partners.isSuccess||(partners.data??[]).some(p=>p.station_id===st.station_id&&["active","requested","suspended"].includes(p.status))} onClick={()=>{setSelected(st);setNote("");setMessage("");}}>{(partners.data??[]).some(p=>p.station_id===st.station_id&&["active","requested","suspended"].includes(p.status))?"Partnership already exists":"Review and request partnership"}</Button>
    </article>)}</div>
