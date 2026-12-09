@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   Package,
   Plus,
@@ -13,7 +13,6 @@ import {
   Users,
   LayoutDashboard, MapPin, Sparkles,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { SubscriptionAlert } from "@/components/SubscriptionAlert";
 import { WorkspaceShell, type WorkspaceItem } from "@/components/WorkspaceShell";
 import { useAuth } from "@/hooks/use-auth";
@@ -34,16 +33,14 @@ export const Route = createFileRoute("/seller")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/login" });
-  },
+  ssr: false,
 });
 
 function SellerLayout() {
   const { user, loading } = useAuth();
-  const { data: isSeller, isLoading } = useIsSeller(user);
+  const role=useIsSeller(user);
+  const isSeller=role.data;
+  const isLoading=role.isPending;
   const path = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, "") });
 
   if (loading || (user && isLoading)) {
@@ -51,6 +48,8 @@ function SellerLayout() {
   }
 
   if (!user) return <Navigate to="/login" replace />;
+
+  if(role.isError)return <div role="alert" className="mx-auto mt-8 max-w-md space-y-3 rounded-xl border border-border bg-card p-5"><h1 className="font-bold">Unable to verify seller access</h1><p className="text-sm text-muted-foreground">Your account is still signed in. Check your connection and retry.</p><button type="button" onClick={()=>role.refetch()} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Retry access check</button></div>;
 
   // Not an approved seller yet: only show the registration / application status screen.
   if (!isSeller) {

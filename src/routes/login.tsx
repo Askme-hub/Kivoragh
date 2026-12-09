@@ -1,7 +1,8 @@
+import {useAuth} from "@/hooks/use-auth";
 import { usePortal } from "@/components/PortalLanding";
 import { createFileRoute, useRouter, Link } from "@tanstack/react-router";
 import { ArrowLeft, Eye, EyeOff, MailCheck } from "lucide-react";
-import { useState } from "react";
+import { useState,useEffect,useRef } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
@@ -36,6 +37,8 @@ const field = "w-full border-2 border-border bg-background text-foreground focus
 function Login() {
   const router = useRouter();
   const portal=usePortal();
+  const auth=useAuth();
+  const loginLock=useRef(false);
   const afterLogin = () => {
     // Resolve the current hostname at the time of navigation, not during hydration.
     const host = window.location.hostname.toLowerCase();
@@ -56,9 +59,12 @@ function Login() {
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
+  useEffect(()=>{if(portal&&!auth.loading&&auth.user){void router.navigate({to:"/portal",replace:true});}},[portal,auth.loading,auth.user?.id,router]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    if(loginLock.current)return;
+    loginLock.current=true;setLoading(true);
     try {
       if (mode === "signup") {
         const parsed = signupSchema.safeParse({ name, email, phone: phone.replace(/\s/g, ""), password });
@@ -102,7 +108,7 @@ function Login() {
     } catch (err: any) {
       toast.error(err.message ?? "Authentication failed");
     } finally {
-      setLoading(false);
+      loginLock.current=false;setLoading(false);
     }
   };
 
