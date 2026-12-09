@@ -67,13 +67,13 @@ import { Route as SellerIndexRouteImport } from './routes/seller.index'
 import { Route as SellerCaptionsRouteImport } from './routes/seller.captions'
 import { Route as SellerCouponsRouteImport } from './routes/seller.coupons'
 import { Route as SellerMessagesRouteImport } from './routes/seller.messages'
+import { Route as SellerPickupRouteImport } from './routes/seller.pickup'
 import { Route as SellerPosRouteImport } from './routes/seller.pos'
 import { Route as SellerProfileRouteImport } from './routes/seller.profile'
 import { Route as SellerReviewsRouteImport } from './routes/seller.reviews'
 import { Route as SellerStaffRouteImport } from './routes/seller.staff'
 import { Route as SellerSubscriptionRouteImport } from './routes/seller.subscription'
 import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
-import { Route as SellerPickupRouteImport } from './routes/seller.pickup'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
 import { Route as SubscriptionCallbackRouteImport } from './routes/subscription.callback'
 import { Route as ApiPublicMoolreWebhookRouteImport } from './routes/api/public/moolre-webhook'
@@ -379,6 +379,11 @@ const SellerMessagesRoute = SellerMessagesRouteImport.update({
   path: '/messages',
   getParentRoute: () => SellerRoute,
 } as any)
+const SellerPickupRoute = SellerPickupRouteImport.update({
+  id: '/pickup',
+  path: '/pickup',
+  getParentRoute: () => SellerRoute,
+} as any)
 const SellerPosRoute = SellerPosRouteImport.update({
   id: '/pos',
   path: '/pos',
@@ -407,11 +412,6 @@ const SellerSubscriptionRoute = SellerSubscriptionRouteImport.update({
 const SellerWalletRoute = SellerWalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
-  getParentRoute: () => SellerRoute,
-} as any)
-const SellerPickupRoute = SellerPickupRouteImport.update({
-  id: '/pickup',
-  path: '/pickup',
   getParentRoute: () => SellerRoute,
 } as any)
 const ShopSlugRoute = ShopSlugRouteImport.update({
@@ -542,12 +542,12 @@ export interface FileRoutesByFullPath {
   '/seller/captions': typeof SellerCaptionsRoute
   '/seller/coupons': typeof SellerCouponsRoute
   '/seller/messages': typeof SellerMessagesRoute
+  '/seller/pickup': typeof SellerPickupRoute
   '/seller/pos': typeof SellerPosRouteWithChildren
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
-  '/seller/pickup': typeof SellerPickupRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -620,11 +620,11 @@ export interface FileRoutesByTo {
   '/seller/captions': typeof SellerCaptionsRoute
   '/seller/coupons': typeof SellerCouponsRoute
   '/seller/messages': typeof SellerMessagesRoute
+  '/seller/pickup': typeof SellerPickupRoute
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
-  '/seller/pickup': typeof SellerPickupRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -701,12 +701,12 @@ export interface FileRoutesById {
   '/seller/captions': typeof SellerCaptionsRoute
   '/seller/coupons': typeof SellerCouponsRoute
   '/seller/messages': typeof SellerMessagesRoute
+  '/seller/pickup': typeof SellerPickupRoute
   '/seller/pos': typeof SellerPosRouteWithChildren
   '/seller/profile': typeof SellerProfileRoute
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
-  '/seller/pickup': typeof SellerPickupRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -784,12 +784,12 @@ export interface FileRouteTypes {
     | '/seller/captions'
     | '/seller/coupons'
     | '/seller/messages'
+    | '/seller/pickup'
     | '/seller/pos'
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
-    | '/seller/pickup'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -862,11 +862,11 @@ export interface FileRouteTypes {
     | '/seller/captions'
     | '/seller/coupons'
     | '/seller/messages'
+    | '/seller/pickup'
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
-    | '/seller/pickup'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -942,12 +942,12 @@ export interface FileRouteTypes {
     | '/seller/captions'
     | '/seller/coupons'
     | '/seller/messages'
+    | '/seller/pickup'
     | '/seller/pos'
     | '/seller/profile'
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
-    | '/seller/pickup'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -1418,6 +1418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerMessagesRouteImport
       parentRoute: typeof SellerRoute
     }
+    '/seller/pickup': {
+      id: '/seller/pickup'
+      path: '/pickup'
+      fullPath: '/seller/pickup'
+      preLoaderRoute: typeof SellerPickupRouteImport
+      parentRoute: typeof SellerRoute
+    }
     '/seller/pos': {
       id: '/seller/pos'
       path: '/pos'
@@ -1451,13 +1458,6 @@ declare module '@tanstack/react-router' {
       path: '/subscription'
       fullPath: '/seller/subscription'
       preLoaderRoute: typeof SellerSubscriptionRouteImport
-      parentRoute: typeof SellerRoute
-    }
-    '/seller/pickup': {
-      id: '/seller/pickup'
-      path: '/pickup'
-      fullPath: '/seller/pickup'
-      preLoaderRoute: typeof SellerPickupRouteImport
       parentRoute: typeof SellerRoute
     }
     '/seller/wallet': {
@@ -1645,12 +1645,12 @@ interface SellerRouteChildren {
   SellerCaptionsRoute: typeof SellerCaptionsRoute
   SellerCouponsRoute: typeof SellerCouponsRoute
   SellerMessagesRoute: typeof SellerMessagesRoute
+  SellerPickupRoute: typeof SellerPickupRoute
   SellerPosRoute: typeof SellerPosRouteWithChildren
   SellerProfileRoute: typeof SellerProfileRoute
   SellerReviewsRoute: typeof SellerReviewsRoute
   SellerStaffRoute: typeof SellerStaffRoute
   SellerSubscriptionRoute: typeof SellerSubscriptionRoute
-  SellerPickupRoute: typeof SellerPickupRoute
   SellerWalletRoute: typeof SellerWalletRoute
   SellerIndexRoute: typeof SellerIndexRoute
   SellerOrdersIdRoute: typeof SellerOrdersIdRoute
@@ -1665,12 +1665,12 @@ const SellerRouteChildren: SellerRouteChildren = {
   SellerCaptionsRoute: SellerCaptionsRoute,
   SellerCouponsRoute: SellerCouponsRoute,
   SellerMessagesRoute: SellerMessagesRoute,
+  SellerPickupRoute: SellerPickupRoute,
   SellerPosRoute: SellerPosRouteWithChildren,
   SellerProfileRoute: SellerProfileRoute,
   SellerReviewsRoute: SellerReviewsRoute,
   SellerStaffRoute: SellerStaffRoute,
   SellerSubscriptionRoute: SellerSubscriptionRoute,
-  SellerPickupRoute: SellerPickupRoute,
   SellerWalletRoute: SellerWalletRoute,
   SellerIndexRoute: SellerIndexRoute,
   SellerOrdersIdRoute: SellerOrdersIdRoute,

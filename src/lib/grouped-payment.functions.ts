@@ -65,5 +65,5 @@ export const recoverGroupedMoolrePayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: session, error } = await (context.supabase as any).rpc("my_checkout_group_provider_session", { _group_id: data.group_id });
     if (error || !session) throw new Error("Checkout unavailable");
-    return session as Record<string, unknown>;
+    return session as Record<string, string | number | boolean | null>;
   });

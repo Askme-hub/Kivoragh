@@ -20,7 +20,7 @@ async function trustedRpc(name: string, args: Record<string, unknown>) {
     throw new Error("Grouped checkout could not be prepared. Review your cart or contact support.");
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Unexpected checkout response.");
-  return data as Record<string, unknown>;
+  return data as Record<string, string | number | boolean | null>;
 }
 
 export const prepareGroupedDoorCod = createServerFn({ method: "POST" })
@@ -76,7 +76,7 @@ export const getGroupedPaymentWorkspace = createServerFn({ method: "POST" })
     const { data: result, error } = await (context.supabase as any)
       .rpc("my_checkout_group_payment", { _group_id: data.group_id });
     if (error || !result) throw new Error("Checkout unavailable.");
-    return result as Record<string, unknown>;
+    return result as Record<string, string | number | boolean | null>;
   });
 
 export const reviewGroupedPickupQuotes=createServerFn({method:"POST"})

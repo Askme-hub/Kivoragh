@@ -219,7 +219,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               <p className="mt-2 text-sm font-bold">All caught up</p>
               <p className="text-xs text-muted-foreground">Nothing needs action right now.</p>
             </div>
-          ) : <div className="grid gap-2 sm:grid-cols-2">{tasks.map((t) => {
+          ) : <><div className="grid gap-2 sm:grid-cols-2">{tasks.map((t) => {
             const Icon = t.icon;
             return (
               <Link key={t.title} to={t.to} className={`flex items-center gap-3 rounded-2xl border p-3.5 shadow-sm transition active:scale-[0.99] ${t.warn ? "border-warning/30 bg-warning/5 hover:bg-warning/10" : "border-border bg-card hover:bg-muted/30"}`}>
@@ -231,7 +231,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
             );
-          })}</div>
+          })}</div></>}
           <div className="rounded-xl border border-border bg-muted/20 p-3">
             <p className="text-xs font-semibold text-muted-foreground">Total earned on Kivora</p>
             <p className="mt-1 font-display text-2xl font-extrabold">{metric(walletLoading,walletError||!wallet,formatGHC(Number(wallet?.total_earned ?? 0)))}</p>
