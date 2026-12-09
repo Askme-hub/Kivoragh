@@ -2,7 +2,8 @@ import { usePortal } from "@/components/PortalLanding";
 import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
 import { PushToggle } from "@/components/PushToggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -83,6 +84,10 @@ function SellerDashboard() {
 
 function Overview({ userId, shopName, slug }: { userId: string; shopName: string; slug: string | null }) {
   const [salesRange, setSalesRange] = useState<7 | 30>(7);
+  const [activeDay,setActiveDay]=useState<string|null>(null);
+  const qc=useQueryClient();
+  const [refreshing,setRefreshing]=useState(false);
+  async function refreshOverview(){if(refreshing)return;setRefreshing(true);try{await Promise.all(["seller-products-summary","seller-dashboard-wallet","seller-dashboard-orders","seller-analytics"].map(k=>qc.invalidateQueries({queryKey:[k,userId]})));}finally{setRefreshing(false);}}
   const fetchOrders = useServerFn(getSellerOrders);
   const { data: products, isPending: productsLoading, isError: productsError } = useQuery({
     queryKey: ["seller-products-summary", userId],
@@ -110,25 +115,26 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
   const toPack = orders.filter(o => o.status !== "cancelled" && (o.payment_status === "paid" || o.payment_method === "cod") && (o.food_order ? ["placed","accepted","preparing"].includes(o.food_order.status) : o.items.some(i => !["shipped","delivered","cancelled"].includes(i.fulfillment_status)))).length;
   const onTheWay = orders.filter(o => o.status !== "cancelled" && (o.food_order ? ["out_for_delivery","ready_for_pickup"].includes(o.food_order.status) : o.items.some(i => i.fulfillment_status === "shipped"))).length;
   const delivered = orders.filter(o => o.status !== "cancelled" && (o.food_order ? o.food_order.status === "completed" : o.items.length > 0 && o.items.every(i => i.fulfillment_status === "delivered"))).length;
-  const recentOrders = orders.slice(0, 6);
+  const recentOrders = [...orders].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,6);
   const salesPoints = (analytics?.daily ?? []).slice(-salesRange);
   const salesMax = Math.max(1, ...salesPoints.map((point) => point.revenue));
   const selectedRevenue = salesPoints.reduce((sum, point) => sum + point.revenue, 0);
   const selectedOrders = salesPoints.reduce((sum, point) => sum + point.orders, 0);
-  const hour = new Date().getHours();
+  const hour = Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Accra",hour:"numeric",hourCycle:"h23"}).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
-  const metric = (loading: boolean, error: boolean, value: string) => loading ? "Loading…" : error ? "Unavailable" : value;
+  const metric = (loading: boolean, error: boolean, value: string) => loading ? "…" : error ? "—" : value;
   const kpis = [
     { label: "Sales · 30 days", value: metric(analyticsLoading, analyticsError, formatGHC(analytics?.totalRevenue ?? 0)), icon: TrendingUp },
     { label: "Orders · 30 days", value: metric(analyticsLoading, analyticsError, String(analytics?.totalOrders ?? 0)), icon: ShoppingBag },
-    { label: "Live products", value: metric(productsLoading, productsError, String(approved)), icon: Package },
-    { label: "Pending payout", value: metric(walletLoading, walletError, formatGHC(Number(wallet?.pending ?? 0))), icon: Clock },
+    { label: "Approved products", value: metric(productsLoading, productsError, String(approved)), icon: Package },
+    { label: "Pending payout", value: metric(walletLoading, walletError||!wallet, formatGHC(Number(wallet?.pending ?? 0))), icon: Clock },
   ];
   const tools = [
     { to: "/seller/products/new" as const, label: "Add product", icon: Plus },
     { to: "/seller/orders" as const, label: "Orders", icon: ShoppingBag },
     { to: "/seller/products" as const, label: "Products", icon: Package },
+    { to: "/seller/pickup" as const, label: "Pickup", icon: Truck },
     { to: "/seller/pos" as const, label: "POS", icon: Store },
     { to: "/seller/messages" as const, label: "Messages", icon: MessageCircle },
     { to: "/seller/wallet" as const, label: "Wallet", icon: Wallet },
@@ -150,14 +156,16 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
 
   return (
     <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 pb-8 pt-4 sm:px-5 lg:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold text-muted-foreground">Seller Centre / Overview</p><h2 className="mt-1 text-xl font-bold tracking-tight">Business overview</h2></div><Button type="button" variant="outline" className="min-h-11" disabled={refreshing} onClick={refreshOverview}><RefreshCw size={16} className={refreshing?"animate-spin":""}/>{refreshing?"Refreshing…":"Refresh"}</Button></header>
+      {(productsError||walletError||ordersError||analyticsError)&&<div role="alert" className="rounded-xl border border-border bg-card p-3 text-sm">Some business data is unavailable. Refresh to retry. Missing amounts are not shown as zero.</div>}
       {/* Hero */}
       <section className="relative isolate min-w-0 overflow-hidden rounded-3xl bg-[linear-gradient(120deg,#23163d,#482878)] p-4 text-white sm:p-6">
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary-foreground/10" />
         <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-primary-foreground/10" />
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/75">{greeting} · SELLER CENTRE</p>
-            <h1 className="mt-2 break-words font-display text-2xl font-bold tracking-tight md:text-4xl">{shopName}</h1>
+            <h1 className="mt-2 break-words font-display text-2xl font-bold tracking-tight md:text-3xl">{shopName}</h1>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/80">Manage sales, fulfillment, pickup quotations and shop activity in one place.</p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button asChild size="sm" variant="secondary">
@@ -177,14 +185,15 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               <PushToggle />
             </div>
           </div>
-          <Link to="/seller/wallet" className="group min-w-0 rounded-2xl border border-white/15 bg-white/10 p-4 transition hover:bg-white/15 lg:min-w-56">
+          <Link to="/seller/wallet" className="group min-w-0 rounded-2xl border border-white/15 bg-white/10 p-4 transition hover:bg-white/15 lg:w-64 lg:shrink-0">
             <p className="flex items-center gap-1.5 text-xs font-semibold opacity-85"><Wallet className="h-3.5 w-3.5" /> Available balance</p>
-            <p className="mt-1 font-display text-3xl font-extrabold tracking-tight">{metric(walletLoading,walletError,formatGHC(Number(wallet?.balance ?? 0)))}</p>
+            <p className="mt-1 font-display break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{metric(walletLoading,walletError||!wallet,formatGHC(Number(wallet?.balance ?? 0)))}</p>
             <p className="mt-1 flex items-center gap-1 text-xs font-bold">Manage payouts <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></p>
           </Link>
         </div>
       </section>
 
+      <section aria-label="Fulfillment at a glance" className="grid grid-cols-1 gap-2 sm:grid-cols-3">{pipeline.map(p=><Link key={p.label} to="/seller/orders" className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 hover:border-primary"><div><p className="text-xs font-semibold text-muted-foreground">{p.label}</p><p className="mt-1 text-xl font-bold tabular-nums">{metric(ordersLoading,ordersError,String(p.value))}</p></div><span className={`rounded-lg p-2 ${p.tone}`}><ShoppingBag size={20}/></span></Link>)}</section>
       {/* KPIs */}
       <div className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-4 sm:gap-3">
         {kpis.map((k) => {
@@ -201,6 +210,34 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
 
       <Link to="/seller/pickup" className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-primary"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><Truck size={22}/></span><div className="min-w-0 flex-1"><h2 className="font-semibold">Pickup &amp; logistics</h2><p className="text-xs text-muted-foreground">Station partners, transport quotations and parcel tracking</p></div><ChevronRight size={20} className="shrink-0 text-muted-foreground"/></Link>
 
+        {/* To-do */}
+        <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <h2 className="px-1 text-sm font-bold">Needs your attention</h2>
+          {productsLoading || ordersLoading || productsError || ordersError ? <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Action summary {productsError || ordersError ? "unavailable" : "loading…"}</p> : tasks.length === 0 ? (
+            <div className="rounded-2xl border border-border bg-card p-5 text-center shadow-sm">
+              <CheckCircle2 className="mx-auto h-9 w-9 text-success" />
+              <p className="mt-2 text-sm font-bold">All caught up</p>
+              <p className="text-xs text-muted-foreground">Nothing needs action right now.</p>
+            </div>
+          ) : <div className="grid gap-2 sm:grid-cols-2">{tasks.map((t) => {
+            const Icon = t.icon;
+            return (
+              <Link key={t.title} to={t.to} className={`flex items-center gap-3 rounded-2xl border p-3.5 shadow-sm transition active:scale-[0.99] ${t.warn ? "border-warning/30 bg-warning/5 hover:bg-warning/10" : "border-border bg-card hover:bg-muted/30"}`}>
+                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${t.warn ? "bg-warning/20 text-warning-ink" : "bg-primary/10 text-primary"}`}><Icon className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold">{t.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">{t.hint}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            );
+          })}</div>
+          <div className="rounded-xl border border-border bg-muted/20 p-3">
+            <p className="text-xs font-semibold text-muted-foreground">Total earned on Kivora</p>
+            <p className="mt-1 font-display text-2xl font-extrabold">{metric(walletLoading,walletError||!wallet,formatGHC(Number(wallet?.total_earned ?? 0)))}</p>
+          </div>
+        </section>
+
       {/* Sales performance */}
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">
         <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
@@ -213,8 +250,8 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               </div>
             </div>
             <div className="flex rounded-xl bg-muted p-1">
-              <button type="button" onClick={() => setSalesRange(7)} aria-pressed={salesRange === 7} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${salesRange === 7 ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>7 days</button>
-              <button type="button" onClick={() => setSalesRange(30)} aria-pressed={salesRange === 30} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${salesRange === 30 ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>30 days</button>
+              <button type="button" onClick={() => {setSalesRange(7);setActiveDay(null);}} aria-pressed={salesRange === 7} className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold transition ${salesRange === 7 ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>7 days</button>
+              <button type="button" onClick={() => {setSalesRange(30);setActiveDay(null);}} aria-pressed={salesRange === 30} className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold transition ${salesRange === 30 ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>30 days</button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 px-4 pt-4 sm:px-5">
@@ -227,13 +264,13 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               <p className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">{metric(analyticsLoading,analyticsError,String(selectedOrders))}</p>
             </div>
           </div>
-          {salesPoints.length > 0 ? (
+          {analyticsLoading||analyticsError?<p className="p-6 text-sm text-muted-foreground">{analyticsLoading?"Loading sales…":"Sales data unavailable."}</p>:salesPoints.length > 0 ? (
             <div className="px-3 pb-4 pt-5 sm:px-5">
               <div className="flex h-36 min-w-0 items-end gap-1 sm:h-44 sm:gap-1.5">
                 {salesPoints.map((point) => {
                   const height = point.revenue > 0 ? Math.max(5, (point.revenue / salesMax) * 100) : 2;
                   return (
-                    <div key={point.date} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end">
+                    <button type="button" key={point.date} aria-label={`${point.label}: ${formatGHC(point.revenue)}, ${point.orders} orders`} aria-pressed={activeDay===point.date} onClick={()=>setActiveDay(point.date)} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end focus-visible:ring-2 focus-visible:ring-primary">
                       <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-foreground px-2.5 py-1.5 text-[10px] font-semibold text-background shadow-lg group-hover:block">
                         {point.label}: {formatGHC(point.revenue)} · {point.orders} orders
                       </div>
@@ -243,11 +280,11 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
                       {(salesRange === 7 || salesPoints.indexOf(point) % 5 === 0 || salesPoints.indexOf(point) === salesPoints.length - 1) && (
                         <span className="mt-2 truncate text-center text-[9px] font-medium text-muted-foreground sm:text-[10px]">{point.label}</span>
                       )}
-                    </div>
+                    </button>
                   );
                 })}
               </div>
-              <p className="mt-3 text-[10px] text-muted-foreground">Hover or tap a bar to inspect its daily sales and order count.</p>
+              <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">{activeDay&&salesPoints.find(p=>p.date===activeDay)?salesPoints.filter(p=>p.date===activeDay).map(p=>`${p.label}: ${formatGHC(p.revenue)} · ${p.orders} orders`).join(""):"Tap or select a bar to view daily sales and orders."}</p>
             </div>
           ) : (
             <div className="px-5 py-12 text-center">
@@ -266,7 +303,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
             </div>
             <Link to="/seller/products" aria-label="View all products" className="grid h-9 w-9 place-items-center rounded-xl bg-muted text-muted-foreground transition hover:bg-primary/10 hover:text-primary"><ArrowUpRight className="h-4 w-4" /></Link>
           </div>
-          {analytics?.topProducts?.length ? (
+          {analyticsLoading||analyticsError?<p className="p-6 text-sm text-muted-foreground">{analyticsLoading?"Loading products…":"Product performance unavailable."}</p>:analytics?.topProducts?.length ? (
             <div className="divide-y divide-border">
               {analytics.topProducts.map((product, index) => (
                 <div key={product.name} className="flex items-center gap-3 px-4 py-3">
@@ -295,7 +332,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
       {/* Tools */}
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between px-1 pb-3"><h2 className="text-sm font-bold">Quick actions</h2><span className="text-[11px] font-medium text-muted-foreground">Manage your shop</span></div>
-        <div className="grid min-w-0 grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2 2xl:grid-cols-9">
+        <div className="grid min-w-0 grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2 xl:grid-cols-5">
           {tools.map((t) => {
             const Icon = t.icon;
             return (
@@ -308,7 +345,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
         </div>
       </section>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(250px,320px)] xl:items-start">
+      <div className="grid min-w-0 gap-4 grid-cols-1">
         {/* Orders */}
         <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -348,33 +385,6 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
           </div>
         </section>
 
-        {/* To-do */}
-        <section className="space-y-3">
-          <h2 className="px-1 text-sm font-bold">Needs your attention</h2>
-          {productsLoading || ordersLoading || productsError || ordersError ? <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Action summary {productsError || ordersError ? "unavailable" : "loading…"}</p> : tasks.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-card p-5 text-center shadow-sm">
-              <CheckCircle2 className="mx-auto h-9 w-9 text-success" />
-              <p className="mt-2 text-sm font-bold">All caught up</p>
-              <p className="text-xs text-muted-foreground">Nothing needs action right now.</p>
-            </div>
-          ) : tasks.map((t) => {
-            const Icon = t.icon;
-            return (
-              <Link key={t.title} to={t.to} className={`flex items-center gap-3 rounded-2xl border p-3.5 shadow-sm transition active:scale-[0.99] ${t.warn ? "border-warning/30 bg-warning/5 hover:bg-warning/10" : "border-border bg-card hover:bg-muted/30"}`}>
-                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${t.warn ? "bg-warning/20 text-warning-ink" : "bg-primary/10 text-primary"}`}><Icon className="h-5 w-5" /></span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold">{t.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">{t.hint}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </Link>
-            );
-          })}
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-xs font-semibold text-muted-foreground">Total earned on Kivora</p>
-            <p className="mt-1 font-display text-2xl font-extrabold">{metric(walletLoading,walletError,formatGHC(Number(wallet?.total_earned ?? 0)))}</p>
-          </div>
-        </section>
       </div>
     </div>
   );
