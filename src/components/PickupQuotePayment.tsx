@@ -1,3 +1,4 @@
+import {pickupLocationMatches} from "@/lib/pickup-location-match";
 import {useState,useRef} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {useServerFn} from "@tanstack/react-start";
@@ -8,19 +9,19 @@ import {reviewPickupQuote,beginPickupPayment,submitPickupPaymentOtp} from "@/lib
 import {checkMoolrePayment} from "@/lib/moolre.functions";
 import {supabase} from "@/integrations/supabase/client";
 const money=(n:number)=>"GH₵ "+Number(n).toFixed(2);
-type Review={enabled:boolean;already_prepared:boolean;order_id?:string;station_name:string;station_code:string;station_address:string;product_subtotal:number;handling_fee:number;transport_fee:number;total:number;quote_expires_at:string;items:{product_id:string;name:string;qty:number;price:number}[]};
-export function PickupQuoteReview({quoteId,accountId,onPrepared}:{quoteId:string;accountId:string;onPrepared:()=>Promise<unknown>}){
+type Review={enabled:boolean;already_prepared:boolean;order_id?:string;station_name:string;station_code:string;station_address:string;station_region:string;station_town:string;product_subtotal:number;handling_fee:number;transport_fee:number;total:number;quote_expires_at:string;items:{product_id:string;name:string;qty:number;price:number}[]};
+export function PickupQuoteReview({quoteId,accountId,onPrepared,location}:{quoteId:string;accountId:string;onPrepared:()=>Promise<unknown>;location:{region:string;town:string}}){
  const review=useServerFn(reviewPickupQuote),begin=useServerFn(beginPickupPayment);
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[name,setName]=useState(""),[phone,setPhone]=useState(""),[payer,setPayer]=useState(""),[channel,setChannel]=useState<"MTN"|"TELECEL"|"AT">("MTN"),[orderId,setOrderId]=useState("");
  const lock=useRef(false);
- const q=useQuery({queryKey:["pickup-review",accountId,quoteId],enabled:open,retry:false,queryFn:async()=>await review({data:{quote_id:quoteId}}) as Review});
+ const q=useQuery({queryKey:["pickup-review",accountId,quoteId,location.region,location.town],enabled:open,retry:false,queryFn:async()=>await review({data:{quote_id:quoteId}}) as Review});
  const r=q.data;
- const valid=!!r&&!r.already_prepared&&Array.isArray(r.items)&&r.items.length>0&&[r.total,r.product_subtotal,r.handling_fee,r.transport_fee].every(n=>Number.isFinite(n)&&n>=0)&&r.total>0&&Math.round(r.total*100)===Math.round((r.product_subtotal+r.handling_fee+r.transport_fee)*100);
+ const valid=!!r&&pickupLocationMatches({region:r.station_region,town:r.station_town},location)&&!r.already_prepared&&Array.isArray(r.items)&&r.items.length>0&&[r.total,r.product_subtotal,r.handling_fee,r.transport_fee].every(n=>Number.isFinite(n)&&n>=0)&&r.total>0&&Math.round(r.total*100)===Math.round((r.product_subtotal+r.handling_fee+r.transport_fee)*100);
  async function pay(){
  if(!valid||!r||!r.enabled||lock.current||!q.isSuccess||q.isFetching||orderId||Date.parse(r.quote_expires_at)<=Date.now())return;
  if(!confirm("Accept this exact quotation and request "+money(r.total)+" by Mobile Money? Do not also place an ordinary checkout order for these items."))return;
  lock.current=true;setBusy(true);setMessage("");
- try{const result=await begin({data:{quote_id:quoteId,expected_total:r.total,items:r.items.map(i=>({product_id:i.product_id,qty:i.qty,price:i.price})),delivery_name:name,delivery_phone:phone,channel,payer}});setOrderId(result.order_id);setMessage("Payment request recorded. Open order to verify or submit the payment OTP.");await onPrepared();}
+ try{const result=await begin({data:{quote_id:quoteId,location,expected_total:r.total,items:r.items.map(i=>({product_id:i.product_id,qty:i.qty,price:i.price})),delivery_name:name,delivery_phone:phone,channel,payer}});setOrderId(result.order_id);setMessage("Payment request recorded. Open order to verify or submit the payment OTP.");await onPrepared();}
  catch(e:any){setMessage((e?.message??"Payment status unknown")+". Check your orders before attempting another purchase.");await q.refetch();}
  finally{lock.current=false;setBusy(false);}
  }

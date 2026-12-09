@@ -1,3 +1,4 @@
+import {pickupLocationMatches} from "./pickup-location-match";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -81,7 +82,7 @@ export const getGroupedPaymentWorkspace = createServerFn({ method: "POST" })
 
 export const reviewGroupedPickupQuotes=createServerFn({method:"POST"})
  .middleware([requireSupabaseAuth])
- .inputValidator(input=>z.object({shops:z.array(z.object({seller_id:Id,quote_id:Id,items:z.array(z.object({product_id:Id,qty:Qty})).min(1).max(30)})).min(2).max(30)}).parse(input))
+ .inputValidator(input=>z.object({location:z.object({region:z.string().trim().min(1).max(80),town:z.string().trim().min(1).max(100)}),shops:z.array(z.object({seller_id:Id,quote_id:Id,items:z.array(z.object({product_id:Id,qty:Qty})).min(1).max(30)})).min(2).max(30)}).parse(input))
  .handler(async({context,data})=>{
  const shops=data.shops;
  if(new Set(shops.map(s=>s.seller_id)).size!==shops.length||new Set(shops.map(s=>s.quote_id)).size!==shops.length)throw Error("Choose one distinct quotation per seller.");
@@ -90,11 +91,12 @@ export const reviewGroupedPickupQuotes=createServerFn({method:"POST"})
  if(new Set(allIds).size!==allIds.length)throw Error("Duplicate cart item.");
  const {data:products,error}=await context.supabase.from("products").select("id,seller_id").in("id",allIds);
  if(error||!products||products.length!==allIds.length||shops.some(s=>s.items.some(i=>!products.some(p=>p.id===i.product_id&&p.seller_id===s.seller_id))))throw Error("Cart seller verification failed.");
- const Review=z.object({enabled:z.boolean(),already_prepared:z.literal(false),quote_id:Id,station_name:z.string(),station_code:z.string(),station_address:z.string(),product_subtotal:Price,handling_fee:Price,transport_fee:Price,total:Money,quote_expires_at:z.string(),items:z.array(z.object({product_id:Id,name:z.string(),qty:Qty,price:Price})).min(1).max(30)});
+ const Review=z.object({enabled:z.boolean(),already_prepared:z.literal(false),quote_id:Id,station_name:z.string(),station_code:z.string(),station_address:z.string(),station_region:z.string(),station_town:z.string(),product_subtotal:Price,handling_fee:Price,transport_fee:Price,total:Money,quote_expires_at:z.string(),items:z.array(z.object({product_id:Id,name:z.string(),qty:Qty,price:Price})).min(1).max(30)});
  const reviews=await Promise.all(shops.map(async s=>{
  const r=await(context.supabase as any).rpc("pickup_review_quote_checkout",{_quote_id:s.quote_id});
  if(r.error||!r.data||r.data.already_prepared===true)throw Error("Quotation unavailable, already ordered or expired.");
  const v=Review.parse(r.data);
+ if(!pickupLocationMatches({region:v.station_region,town:v.station_town},data.location))throw Error("Pickup station does not match the selected delivery location.");
  if(v.quote_id!==s.quote_id||signature(v.items)!==signature(s.items)||!Number.isFinite(Date.parse(v.quote_expires_at))||Date.parse(v.quote_expires_at)<=Date.now())throw Error("Quotation no longer matches your cart.");
  if(Math.round(v.product_subtotal*100)!==v.items.reduce((n,i)=>n+Math.round(i.price*100)*i.qty,0)||Math.round(v.total*100)!==Math.round(v.product_subtotal*100)+Math.round(v.handling_fee*100)+Math.round(v.transport_fee*100))throw Error("Quotation total mismatch.");
  return {...v,seller_id:s.seller_id};

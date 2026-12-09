@@ -1,3 +1,4 @@
+import {pickupLocationMatches} from "@/lib/pickup-location-match";
 import { PickupQuoteReview } from "@/components/PickupQuotePayment";
 import { Link } from "@tanstack/react-router";
 import { useState, useRef } from "react";
@@ -17,7 +18,7 @@ async function rpc(name: string, args: Record<string, unknown>) {
   return data;
 }
 
-export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalonePayment, selectedQuoteId, onSelectQuote }: { items: Item[]; accountId: string|null; sellerId:string; allowStandalonePayment:boolean; selectedQuoteId?:string; onSelectQuote?:(id:string)=>void }) {
+export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalonePayment, selectedQuoteId, onSelectQuote, location, onDoorDelivery }: { items: Item[]; accountId: string|null; sellerId:string; allowStandalonePayment:boolean; selectedQuoteId?:string; onSelectQuote?:(id:string)=>void; location:{region:string;town:string};onDoorDelivery:()=>void }) {
   const [stationId, setStationId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -46,9 +47,11 @@ export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalon
     },
     retry: false, refetchInterval: 20000,
   });
-  const stations = options.data?.stations ?? [];
+  const localDirectory=(directory.data?.stations??[]).filter(s=>pickupLocationMatches(s,location));
+  const localCodes=new Set(localDirectory.map(s=>s.station_code));
+  const stations = (options.data?.stations ?? []).filter(s=>localCodes.has(s.station_code)&&pickupLocationMatches(s,location));
   const station = stations.find(x => x.station_id === stationId);
-  const matching = (workspace.data ?? []).filter(q => signature(q.items) === key);
+  const matching = (workspace.data ?? []).filter(q => signature(q.items) === key && localCodes.has(q.station_code) && stations.some(s=>s.station_code===q.station_code));
   const active = matching.find(q => q.station_code === station?.station_code && ["requested","quoted"].includes(q.status));
   async function request() {
     if (lock.current || !station || !enabled || active || !workspace.isSuccess) return;
@@ -70,12 +73,12 @@ export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalon
   if (items.length > 30) return <p className="mt-2 text-xs text-muted-foreground">Partner pickup quotes support up to 30 products per shop.</p>;
   if(directory.isPending)return <p className="mt-2 text-xs">Checking partnered stations…</p>;
   if(directory.isError)return <div className="mt-2 text-xs">Unable to load partnered stations. <Button type="button" size="sm" variant="outline" onClick={()=>directory.refetch()}>Retry</Button></div>;
-  if(!directory.data?.stations.length)return <p className="mt-2 text-xs text-muted-foreground">No active approved pickup partnerships found for this shop.</p>;
-  if(!enabled)return <div className="mt-3 space-y-2"><p className="text-xs font-semibold">Partner pickup locations</p>{directory.data.stations.map(s=><div key={s.station_id} className="rounded-lg border border-border p-3 text-xs"><p className="font-bold">{s.station_name} · {s.station_code}</p><p>{s.town}, {s.region}</p><p>{s.address}</p></div>)}<p className="text-xs text-muted-foreground">{!accountId?"Sign in to request a quotation.":!directory.data.quote_requests_enabled?"Quotation requests are not enabled yet.":options.isError?"Unable to confirm customer eligibility for these stations.":options.isPending?"Checking quotation eligibility…":"Quotation requests are unavailable."}</p>{options.isError&&<Button type="button" variant="outline" size="sm" onClick={()=>options.refetch()}>Retry eligibility</Button>}</div>;
+  if(!localDirectory.length)return <div className="mt-3 space-y-2 rounded-lg border border-border p-3"><p className="text-sm font-semibold">No pickup station available in {location.town}, {location.region} for this shop.</p><p className="text-xs text-muted-foreground">Choose Door Delivery or change your delivery address.</p><Button type="button" variant="outline" onClick={onDoorDelivery}>Choose Door Delivery</Button></div>;
+  if(!enabled)return <div className="mt-3 space-y-2"><p className="text-xs font-semibold">Partner pickup locations</p>{localDirectory.map(s=><div key={s.station_id} className="rounded-lg border border-border p-3 text-xs"><p className="font-bold">{s.station_name} · {s.station_code}</p><p>{s.town}, {s.region}</p><p>{s.address}</p></div>)}<p className="text-xs text-muted-foreground">{!accountId?"Sign in to request a quotation.":!directory.data.quote_requests_enabled?"Quotation requests are not enabled yet.":options.isError?"Unable to confirm customer eligibility for these stations.":options.isPending?"Checking quotation eligibility…":"Quotation requests are unavailable."}</p>{options.isError&&<Button type="button" variant="outline" size="sm" onClick={()=>options.refetch()}>Retry eligibility</Button>}</div>;
   return <div className="mt-3 space-y-3 border-t border-border pt-3">
     <p className="flex items-center gap-2 text-sm font-semibold"><MapPin size={16} className="text-primary"/> Partner pickup quotations</p>
     <p className="text-xs text-muted-foreground">Select your seller’s partner station and request an exact delivery quotation. This is separate from the ordinary checkout: do not place or pay for the ordinary order expecting it to use this partner station.</p>
-    {stations.length === 0 ? <p className="text-xs text-muted-foreground">No approved partner stations available.</p> : <>
+    {stations.length === 0 ? <div className="space-y-2"><p className="text-xs text-muted-foreground">No eligible pickup station in your selected location.</p><Button type="button" variant="outline" onClick={onDoorDelivery}>Choose Door Delivery</Button></div> : <>
       <label className="block text-xs font-medium">Choose a partner station
         <select value={stationId} onChange={e => setStationId(e.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background p-2 text-sm">
           <option value="">Select station</option>
@@ -89,7 +92,7 @@ export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalon
     {workspace.isError && <p className="text-xs text-destructive">Unable to load quotations. Refresh to retry.</p>}
     {matching.map(q => <div key={q.id} className="space-y-1 rounded-lg border border-border p-3 text-xs">
       <p className="font-semibold">{q.station_name}</p><p className="capitalize">{q.status === "requested" ? "Awaiting seller quotation" : q.status}</p>
-      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}{allowStandalonePayment&&accountId?<PickupQuoteReview quoteId={q.id} accountId={accountId} onPrepared={async()=>{await workspace.refetch();}}/>:<Button type="button" size="sm" variant={selectedQuoteId===q.id?"default":"outline"} disabled={busy||!!q.order_id||!q.quote_expires_at||Date.parse(q.quote_expires_at)<=Date.now()} onClick={()=>onSelectQuote?.(selectedQuoteId===q.id?"":q.id)}>{selectedQuoteId===q.id?"Selected for master checkout":"Use this quotation"}</Button>}</>}
+      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}{allowStandalonePayment&&accountId?<PickupQuoteReview location={location} quoteId={q.id} accountId={accountId} onPrepared={async()=>{await workspace.refetch();}}/>:<Button type="button" size="sm" variant={selectedQuoteId===q.id?"default":"outline"} disabled={busy||!!q.order_id||!q.quote_expires_at||Date.parse(q.quote_expires_at)<=Date.now()} onClick={()=>onSelectQuote?.(selectedQuoteId===q.id?"":q.id)}>{selectedQuoteId===q.id?"Selected for master checkout":"Use this quotation"}</Button>}</>}
       {q.order_id&&<Link to="/orders/$id" params={{id:q.order_id}} className="block font-semibold text-primary">Open existing order</Link>}
       {["requested","quoted"].includes(q.status) && !q.order_id && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => cancel(q.id)}>Cancel quotation</Button>}
     </div>)}
