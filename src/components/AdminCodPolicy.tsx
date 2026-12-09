@@ -1,0 +1,12 @@
+import {useState,useRef} from "react";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {supabase} from "@/integrations/supabase/client";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+export function AdminCodPolicy(){
+ const [draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState("");const lock=useRef(false);const qc=useQueryClient();
+ const q=useQuery({queryKey:["cod-admin-minimum"],retry:false,queryFn:async()=>{const r=await(supabase as any).rpc("cod_public_minimum_order");const n=Number(r.data);if(r.error||r.data==null||!Number.isFinite(n)||n<10||n>200)throw Error("Policy unavailable");return n;}});
+ const value=draft||String(q.data??"");
+ async function save(){const n=Number(value);if(lock.current||!q.isSuccess||!Number.isFinite(n)||n<10||n>200||Math.abs(n*100-Math.round(n*100))>0.00001)return;if(!confirm("Change the minimum for new COD orders to GH₵ "+n.toFixed(2)+"?"))return;lock.current=true;setBusy(true);setMsg("");try{const r=await(supabase as any).rpc("cod_admin_set_minimum_order",{_minimum:n});if(r.error)throw Error("Unable to save");setDraft("");await q.refetch();await qc.invalidateQueries({queryKey:["cod-public-minimum"]});setMsg("Policy saved.");}catch{setMsg("Could not confirm the update. Refresh before retrying.");}finally{lock.current=false;setBusy(false);}}
+ return <section id="cod-policy" className="space-y-3 rounded-2xl border border-border bg-card p-4"><h2 className="font-bold">Pay on Delivery policy</h2><p className="text-xs text-muted-foreground">The minimum applies to the final order total, including delivery and after discounts, before store credit. Existing customer trust limits and feature gates are unchanged.</p>{q.isPending?<p>Loading policy…</p>:q.isError?<Button type="button" variant="outline" onClick={()=>q.refetch()}>Retry policy</Button>:<><label className="block text-sm font-semibold">Minimum COD order (GH₵)<Input type="number" min="10" max="200" step="0.01" value={value} onChange={e=>setDraft(e.target.value)} disabled={busy}/></label><Button type="button" disabled={busy||!draft||Number(value)<10||Number(value)>200} onClick={save}>Save minimum</Button></>}{msg&&<p role="status" className="text-xs">{msg}</p>}<div className="rounded-lg bg-muted p-3 text-xs">Customer tiers, verified phone, outstanding COD exposure and station COD permissions remain enforced by existing backend controls. This setting does not activate pickup COD or grouped COD.</div></section>;
+}

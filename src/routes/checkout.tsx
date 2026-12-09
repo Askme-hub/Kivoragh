@@ -416,9 +416,11 @@ function Checkout() {
 
   // Pay on Delivery only when every shop in the cart is in the buyer's region
   const farShops = sellerDelivery.filter(
-    (s) => !s.deliver_all_regions && (s.store_region ?? "") !== selectedRegion,
+    (s) => (s.store_region ?? "").trim().toLowerCase() !== selectedRegion.trim().toLowerCase(),
   );
-  const codAllowed = !!selected && !deliveryIssue && farShops.length === 0;
+  const codPolicy=useQuery({queryKey:["cod-public-minimum"],retry:false,staleTime:15000,refetchInterval:30000,queryFn:async()=>{const r=await(supabase as any).rpc("cod_public_minimum_order");const n=Number(r.data);if(r.error||r.data==null||!Number.isFinite(n)||n<10||n>200)throw Error("COD policy unavailable");return n;}});
+  const codReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:farShops.length>0?"Pay on Delivery is only available when all shops are in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
+  const codAllowed = !!selected && !deliveryIssue && !codReason && !partnerMode;
   useEffect(() => {
     if (selected && !deliveryIssue && !codAllowed && paymentMethod === "cod") setPaymentMethod("online");
   }, [codAllowed, paymentMethod,selected,deliveryIssue]);
@@ -440,7 +442,7 @@ function Checkout() {
       : paymentMethod === "online" && amountDue > 0 && momoPhone.replace(/\D/g, "").length < 9
         ? "Enter your Mobile Money number"
       : paymentMethod === "cod" && !codAllowed
-        ? `Pay on Delivery is only for shops in ${selectedRegion}`
+        ? (codReason??"Pay on Delivery unavailable for this delivery option")
         : cart.length === 0
           ? "Your cart is empty"
           : null);
@@ -734,11 +736,11 @@ function Checkout() {
           <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primary/10 text-primary"><ShieldCheck size={34}/></div>
           <div className="space-y-2 text-center">
             <h2 id="cod-notice-title" className="text-2xl font-bold">{codNotice.kind==="amount"||codNotice.kind==="active"?"Pay on Delivery limit reached":"Pay on Delivery unavailable"}</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">{codNotice.kind==="amount"?"This purchase would exceed your current Pay on Delivery allowance.":codNotice.kind==="active"?"You have reached the number of unpaid delivery orders allowed for your account.":codNotice.kind==="issue"?"An outstanding order issue needs to be resolved before you can use Pay on Delivery.":codNotice.kind==="support"?"Your phone verification needs a support review before Pay on Delivery can be used.":"Pay on Delivery is not currently available for your account."}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{codNotice.kind==="minimum"?"Your order is below the minimum value for Pay on Delivery.":codNotice.kind==="amount"?"This purchase would exceed your current Pay on Delivery allowance.":codNotice.kind==="active"?"You have reached the number of unpaid delivery orders allowed for your account.":codNotice.kind==="issue"?"An outstanding order issue needs to be resolved before you can use Pay on Delivery.":codNotice.kind==="support"?"Your phone verification needs a support review before Pay on Delivery can be used.":"Pay on Delivery is not currently available for your account."}</p>
           </div>
           <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
             <div className="flex justify-between gap-3"><span>Current order total</span><strong>{formatGHC(grand)}</strong></div>
-            {codNotice.limit!==undefined&&<div className="flex justify-between gap-3"><span>Your COD allowance</span><strong>{formatGHC(codNotice.limit)}</strong></div>}
+            {codNotice.limit!==undefined&&<div className="flex justify-between gap-3"><span>{codNotice.kind==="minimum"?"Minimum COD order":"Your COD allowance"}</span><strong>{formatGHC(codNotice.limit)}</strong></div>}
             <p className="border-t border-border pt-2 text-xs text-muted-foreground">This COD request was not accepted. Your cart is still available.</p>
           </div>
           <div className="space-y-2"><h3 className="font-semibold">What you can do</h3>
@@ -1127,7 +1129,7 @@ function Checkout() {
                   onClick={() => {
                     if (!codAllowed) {
                       toast.error(
-                        `Pay on Delivery is only available when the shop is in ${selectedRegion}.`,
+                        codReason??"Pay on Delivery is unavailable.",
                       );
                       return;
                     }
@@ -1173,11 +1175,7 @@ function Checkout() {
                         </p>
                       ) : (
                         <p className="mt-1.5 text-[11px] font-medium text-destructive">
-                          Only available when all shops are in your region.{" "}
-                          {farShops
-                            .map((f) => `${f.shop_name} is in ${f.store_region ?? "another region"}`)
-                            .join("; ")}
-                          .
+                          {codReason??"Pay on Delivery unavailable for this delivery option."}
                         </p>
                       ))}
                   </div>

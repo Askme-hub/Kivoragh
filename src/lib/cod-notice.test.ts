@@ -1,6 +1,9 @@
 import { describe,it,expect } from "vitest";
 import { classifyCodDenial } from "./cod-notice";
 describe("COD customer notices",()=>{
+ it("maps minimum separately from maximum exposure",()=>{
+  expect(classifyCodDenial("COD_LIMIT_MINIMUM:10.00")).toEqual({kind:"minimum",limit:10});
+ });
  it("maps amount and active limits",()=>{
   expect(classifyCodDenial("Combined checkout exceeds your COD limit of GHS 200")).toEqual({kind:"amount",limit:200});
   expect(classifyCodDenial("COD_LIMIT_AMOUNT:500.00")).toEqual({kind:"amount",limit:500});

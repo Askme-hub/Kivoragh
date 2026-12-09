@@ -93,7 +93,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
       if (sids.length > 0) {
         const { data: shops, error: shopsError } = await supabaseAdmin.from("seller_profiles").select("shop_name, store_region, deliver_all_regions").in("user_id", sids);
         if(shopsError||shops?.length!==sids.length)throw new Error("Could not verify Pay on Delivery eligibility");
-        const far = (shops ?? []).filter((s: any) => !s.deliver_all_regions && (s.store_region ?? "") !== data.delivery.region);
+        const far = (shops ?? []).filter((s: any) => (s.store_region ?? "").trim().toLowerCase() !== data.delivery.region.trim().toLowerCase());
         if (far.length > 0)
           throw new Error(`Pay on Delivery is only available for shops in ${data.delivery.region}. ${far.map((s: any) => s.shop_name).join(", ")} ships from another region — please pay online.`);
       }
@@ -152,6 +152,10 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     }
     const total = Math.max(0, itemsTotal + shipping - discount);
     if(!Number.isFinite(shipping)||shipping<0||!Number.isFinite(total))throw new Error("Invalid delivery total");
+    const policy=await(context.supabase as any).rpc("cod_public_minimum_order");
+    const minimum=Number(policy.data);
+    if(policy.error||policy.data==null||!Number.isFinite(minimum)||minimum<10||minimum>200)throw Error("COD_LIMIT_RESTRICTED");
+    if(Math.round(total*100)<Math.round(minimum*100))throw Error("COD_LIMIT_MINIMUM:"+minimum.toFixed(2));
     if(data.expected_order_total!==undefined&&Math.round(total*100)!==Math.round(data.expected_order_total*100))throw new Error("Order total changed. Review your cart and delivery fees before confirming.");
 if (total <= 0) throw new Error("Invalid cart total");
 
@@ -183,7 +187,7 @@ if (total <= 0) throw new Error("Invalid cart total");
       .single();
     if (error) {
       const denial=classifyCodDenial(error.message);
-      if(denial)throw new Error(denial.kind==="amount" ? "COD_LIMIT_AMOUNT:"+denial.limit : "COD_LIMIT_"+denial.kind.toUpperCase());
+      if(denial)throw new Error(denial.kind==="minimum" ? "COD_LIMIT_MINIMUM:"+denial.limit : denial.kind==="amount" ? "COD_LIMIT_AMOUNT:"+denial.limit : "COD_LIMIT_"+denial.kind.toUpperCase());
       if(error.message==="Verify your phone number before using COD")throw new Error("Please verify your phone number with the SMS code first.");
       throw new Error("Could not place your order. Check My Orders before trying again.");
     }
