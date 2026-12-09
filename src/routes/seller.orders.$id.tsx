@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+import { useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DestinationLink } from "@/components/DestinationLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,14 +32,17 @@ function SellerOrderDetail() {
   const updateFn = useServerFn(updateItemFulfillment);
   const updateFoodFn = useServerFn(updateFoodOrderStatus);
   const [foodBusy, setFoodBusy] = useState(false);
+  const [parcelBusy,setParcelBusy]=useState(false);
+  const parcelLock=useRef(false);
 
   const [rider, setRider] = useState({ name: "", phone: "", note: "" });
-  const { data: order, isLoading } = useQuery({
+  const { data: order, isLoading, isError, refetch } = useQuery({
     queryKey: ["seller-order", id],
     queryFn: () => fetchOrder({ data: { orderId: id } }),
   });
 
   if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  if(isError)return <p className="p-6 text-sm">Unable to verify order details. <button onClick={()=>refetch()}>Retry</button></p>;
   if (!order) return <p className="p-6 text-sm">Order not found.</p>;
 
   const setStatus = async (status: "processing" | "shipped" | "delivered") => {
@@ -203,7 +208,8 @@ function SellerOrderDetail() {
         </div>
       </div>
 
-      {!order.food_order && (
+      {order.partner_pickup&&<div className="bg-card border border-border rounded-xl p-4 space-y-3"><h2 className="font-bold">Pickup parcel fulfillment</h2><p className="text-sm">{order.partner_pickup.station_name} · {order.partner_pickup.station_code}</p><p className="text-xs">Parcel status: {order.partner_pickup.status??"Awaiting preparation"}</p><p className="text-xs">Pack securely and attach the parcel slip outside. Station staff must never open the parcel.</p>{order.partner_pickup.status==="prepared"&&<button type="button" className="rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50" disabled={parcelBusy||!order.partner_pickup.enabled||order.payment_status!=="paid"||order.status==="cancelled"} onClick={async()=>{if(parcelLock.current||!confirm("Confirm the parcel is sealed, labeled and physically dispatched?"))return;parcelLock.current=true;setParcelBusy(true);try{const {data,error}=await(supabase as any).rpc("pickup_dispatch_parcel",{_parcel_id:order.partner_pickup!.parcel_id});if(error)throw error;if(data!=="dispatched"&&data!=="received")throw Error("Dispatch status not confirmed");toast.success("Parcel dispatched");await refetch();await qc.invalidateQueries({queryKey:["pickup-parcel-desk"]});}catch(e:any){toast.error(e?.message??"Unable to confirm dispatch. Refresh before retrying.");}finally{parcelLock.current=false;setParcelBusy(false);}}}>{parcelBusy?"Recording…":"Confirm sealed parcel dispatch"}</button>}{!order.partner_pickup.enabled&&<p className="text-xs">Parcel operations are not enabled yet.</p>}</div>}
+      {!order.food_order && !order.partner_pickup && (
       <>
       {/* Ordinary marketplace fulfillment — food orders use the food-specific workflow above */}
       <div className="bg-card border border-border rounded-xl p-4 print:hidden">

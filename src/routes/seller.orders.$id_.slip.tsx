@@ -16,17 +16,20 @@ export const Route = createFileRoute("/seller/orders/$id_/slip")({
 function ParcelSlip() {
   const { id } = Route.useParams();
   const fetchOrder = useServerFn(getSellerOrder);
-  const { data: o, isLoading } = useQuery({ queryKey: ["seller-order", id], queryFn: () => fetchOrder({ data: { orderId: id } }) });
+  const { data: o, isLoading, isError, refetch } = useQuery({ queryKey: ["seller-order", id], queryFn: () => fetchOrder({ data: { orderId: id } }) });
   const [qr, setQr] = useState("");
 
   useEffect(() => {
-    if (!o) return;
+    if (!o || o.partner_pickup) { setQr(""); return; }
     QRCode.toDataURL(`https://kivoragh.shop/orders/${o.id}`, { margin: 0, width: 240 }).then(setQr);
   }, [o]);
 
   if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  if (isError) return <p className="p-6 text-sm">Unable to verify order and parcel details. <button onClick={()=>refetch()}>Retry</button></p>;
   if (!o) return <p className="p-6 text-sm">Order not found.</p>;
 
+  const partner=o.partner_pickup;
+  if(partner&&(!partner.barcode||!/^KVP-[a-f0-9]{32}$/.test(partner.barcode)||o.payment_status!=="paid"||o.status==="cancelled"))return <p className="p-6 text-sm">Pickup slip unavailable until the eligible parcel is prepared and payment verified. <Link to="/seller/orders/$id" params={{id}}>Back to order</Link></p>;
   const cod = o.payment_method === "cod";
   const collect = o.sole_seller ? o.order_total : o.subtotal;
   const units = o.items.reduce((a, i) => a + i.qty, 0);
@@ -56,10 +59,10 @@ function ParcelSlip() {
 
         <div className="mt-3 flex gap-3 items-center">
           <div className="flex-1 min-w-0">
-            <div dangerouslySetInnerHTML={{ __html: code128Svg(o.order_number, 64) }} />
-            <p className="text-center font-mono font-bold tracking-[0.3em] mt-1">{o.order_number}</p>
+            <div dangerouslySetInnerHTML={{ __html: code128Svg(partner?.barcode??o.order_number, 64) }} />
+            <p className="text-center font-mono font-bold tracking-[0.3em] mt-1">{partner?.barcode??o.order_number}</p>
           </div>
-          {qr && <img src={qr} alt="Order QR code" className="w-24 h-24 shrink-0" />}
+          {!partner && qr && <img src={qr} alt="Order QR code" className="w-24 h-24 shrink-0" />}
         </div>
 
         <div className="mt-3 border-2 border-current rounded p-2 text-center" style={cod ? { background: "#000", color: "#fff" } : {}}>
@@ -76,7 +79,11 @@ function ParcelSlip() {
           )}
         </div>
 
-        <div className="mt-3 border-2 border-current rounded p-2">
+        {partner?<div className="mt-3 space-y-2 border-2 border-current rounded p-2">
+          <p className="text-[10px] uppercase font-bold">Deliver sealed parcel to pickup station</p>
+          <p className="text-lg font-black">{partner.station_name} · {partner.station_code}</p><p>{partner.station_address}</p><p>{partner.station_town} · {partner.station_region}</p><p>Parcel size: {partner.parcel_size}</p>
+          <p className="border-t border-current pt-2 font-black">SEALED PARCEL — DO NOT OPEN</p><p className="text-[11px]">Inspect exterior only. If damaged or tampered with, keep sealed and contact Kivora support before receipt or handover.</p>
+        </div>:<><div className="mt-3 border-2 border-current rounded p-2">
           <p className="text-[10px] uppercase font-bold">Deliver to</p>
           <p className="text-lg font-black">{o.delivery_name ?? o.customer_name}</p>
           <p className="font-bold">{o.delivery_phone}</p>
@@ -97,13 +104,13 @@ function ParcelSlip() {
             ))}
           </tbody>
           <tfoot><tr className="font-bold"><td className="py-1">{units} unit(s)</td><td /><td className="text-right">{formatGHC(o.subtotal)}</td></tr></tfoot>
-        </table>
+        </table></>}
 
         <div className="mt-4 grid grid-cols-2 gap-4 text-[11px]">
           <div><p>Dispatched by / date</p><div className="border-b border-current h-6" /></div>
           <div><p>Received by (signature)</p><div className="border-b border-current h-6" /></div>
         </div>
-        <p className="mt-3 text-center text-[10px]">Ordered {new Date(o.created_at).toLocaleDateString()} · Scan QR to track · kivoragh.shop · Help: 0257573471</p>
+        <p className="mt-3 text-center text-[10px]">Ordered {new Date(o.created_at).toLocaleDateString()} · {partner?"Scan parcel barcode at pickup station":"Scan QR to track"} · kivoragh.shop · Help: 0257573471</p>
       </div>
     </div>
   );
