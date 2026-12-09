@@ -183,6 +183,7 @@ function Checkout() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [deliveryType, setDeliveryType] = useState<"door" | "pickup">("door");
+  const [partnerMode,setPartnerMode]=useState(false);
   const [pickupStation, setPickupStation] = useState("");
   const [mobileStep, setMobileStep] = useState<"delivery" | "payment">("delivery");
   const [paymentMethod, setPaymentMethod] = useState<"online" | "cod">("cod");
@@ -427,7 +428,7 @@ function Checkout() {
     : null;
 
   const pickupValid=deliveryType!=="pickup"||stations.some(s=>s.label===pickupStation);
-  const deliveryBlocker=cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available pickup station":null);
+  const deliveryBlocker=(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available pickup station":null);
   const blocker = deliveryBlocker ?? (!selected
     ? "Add a delivery address to continue"
     : !pickupValid
@@ -441,7 +442,7 @@ function Checkout() {
           : null);
 
   const pay = async () => {
-    if(payLock.current||momoOrder||momoStage)return;
+    if(partnerMode||payLock.current||momoOrder||momoStage)return;
     if(blocker){toast.info(blocker);return;}
     if (foodBlocker) {
       toast.error(foodBlocker);
@@ -810,11 +811,11 @@ function Checkout() {
               <div className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-2 px-3 pt-3 sm:px-4 md:px-5">
                 {([
                   { v: "door", icon: Truck, title: "Door Delivery", sub: `${zone.eta}`, fee: shipping },
-                  { v: "pickup", icon: Store, title: "Pickup Station", sub: stations.length ? `${stations.length} available` : cartSellerIds.length>1?"One seller per pickup order":"Not available", fee: null },
+                  { v: "pickup", icon: Store, title: "Seller Pickup", sub: stations.length ? `${stations.length} available` : cartSellerIds.length>1?"One seller per direct pickup":"Not available", fee: null },
                 ] as const).map((o) => {
-                  const on = deliveryType === o.v;
+                  const on = !partnerMode && deliveryType === o.v;
                   return (
-                    <button key={o.v} type="button" aria-pressed={on} disabled={o.v==="pickup"&&!stations.length} onClick={() => {setDeliveryType(o.v);if(o.v==="door")setPickupStation("");}}
+                    <button key={o.v} type="button" aria-pressed={on} disabled={o.v==="pickup"&&!stations.length} onClick={() => {if(paying||momoOrder||momoStage)return;setPartnerMode(false);setDeliveryType(o.v);if(o.v==="door")setPickupStation("");}}
                       className={cn("relative flex min-h-20 min-w-0 flex-col items-start gap-1 rounded-lg border-2 p-3 text-left transition", on ? "border-primary bg-primary-soft" : "border-border hover:border-primary/40")}>
                       <o.icon size={20} className={on ? "text-primary" : "text-muted-foreground"} />
                       <span className="text-sm font-semibold">{o.title}</span>
@@ -823,9 +824,10 @@ function Checkout() {
                     </button>
                   );
                 })}
+                {!isFoodOrder&&!foodPending&&!foodError&&cartSellerIds.length>0&&cart.every(c=>!!c.product.sellerId)&&<button type="button" aria-pressed={partnerMode} disabled={paying||!!momoOrder||!!momoStage} onClick={()=>{setPartnerMode(true);setPickupStation("");setMobileStep("delivery");}} className={cn("relative col-span-full flex min-h-20 flex-col items-start gap-1 rounded-lg border-2 p-3 text-left",partnerMode?"border-primary bg-primary-soft":"border-border hover:border-primary/40")}><MapPin size={20} className="text-primary"/><span className="text-sm font-semibold">Kivora Pickup Station</span><span className="text-[11px] text-muted-foreground">Collect at an approved partner station · choose by shop below</span>{partnerMode&&<Check size={16} className="absolute right-3 top-3 text-primary"/>}</button>}
               </div>
               <div className="p-4">
-                {deliveryType === "door" ? (
+                {partnerMode ? <p className="text-sm">Select a partner station for each shop below. Charges are confirmed by quotation; the ordinary checkout estimate does not apply.</p> : deliveryType === "door" ? (
                   <div className="flex gap-3 text-sm"><Truck className="shrink-0 text-primary" size={22} /><div><p className="font-semibold">Delivered to your address</p><p className="mt-1 text-xs text-muted-foreground">{zone.label} · {zone.eta}</p></div></div>
                 ) : stations.length === 0 ? (
                   <div className="py-5 text-center"><Store size={48} strokeWidth={1.2} className="mx-auto text-muted-foreground" /><p className="mt-3 text-sm font-semibold">No pickup stations available</p><p className="mx-auto mt-2 max-w-xs text-xs text-muted-foreground">The shops in your cart do not currently offer a pickup station.</p><Button variant="outline" className="mt-4" onClick={() => setDeliveryType("door")}><Truck size={16} />Use Door Delivery</Button></div>
@@ -835,18 +837,16 @@ function Checkout() {
               </div>
             </section>
 
-            {cartSellerIds.length > 1 && !isFoodOrder && mobileStep === "delivery" && (
+            {partnerMode && !isFoodOrder && !foodPending && !foodError && mobileStep === "delivery" && (
               <section className="rounded-xl border border-border bg-card p-4">
                 <h2 className="flex items-center gap-2 text-sm font-semibold"><Store size={18} className="text-primary"/> Delivery by shop</h2>
-                <p className="mt-1 text-xs text-muted-foreground">Review the options offered by each shop. This checkout currently uses one delivery method.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Choose an approved station for each shop. Quotation requests and payment availability are checked separately.</p>
                 <div className="mt-3 space-y-2">
                   {cartSellerIds.map((sellerId, index) => {
                     const seller = sellerDelivery.find(s => s.user_id === sellerId);
                     return <div key={sellerId} className="rounded-lg border border-border p-3">
                       <p className="break-words text-sm font-semibold">{seller?.shop_name || `Shop ${index + 1}`}</p>
-                      <div className="mt-2 flex items-center gap-2 text-xs"><Truck size={15} className="text-primary"/> Door delivery{deliveryType === "door" && <span className="ml-auto font-medium text-primary">Selected</span>}</div>
-                      <div className="mt-2 flex items-start gap-2 text-xs text-muted-foreground"><MapPin size={15} className="shrink-0"/><span>{seller?.pickup_enabled && seller.pickup_station ? `Pickup offered: ${seller.pickup_station}. Separate pickup checkout required for now.` : "No seller pickup option listed"}</span></div>
-                      {pickupAccount && !foodPending && !foodError && <PartnerPickupQuotes key={JSON.stringify(cart.filter(c => c.product.sellerId === sellerId).map(c => [c.product.id,c.qty]).sort())} accountId={pickupAccount} items={cart.filter(c => c.product.sellerId === sellerId).map(c => ({product_id:c.product.id,qty:c.qty}))}/>}
+                      <PartnerPickupQuotes sellerId={sellerId} allowStandalonePayment={cartSellerIds.length===1}  key={JSON.stringify(cart.filter(c => c.product.sellerId === sellerId).map(c => [c.product.id,c.qty]).sort())} accountId={pickupAccount??null} items={cart.filter(c => c.product.sellerId === sellerId).map(c => ({product_id:c.product.id,qty:c.qty}))}/>
 
                     </div>;
                   })}
@@ -1274,7 +1274,7 @@ function Checkout() {
               )}
 
               {mobileStep === "delivery" ? (
-                <Button type="button" className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment <ChevronRight size={16} /></Button>
+                <Button type="button" className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment <ChevronRight size={16} /></Button>
               ) : (
                 <Button type="button" onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="h-12 w-full rounded-lg text-sm font-bold">
                   {paying ? <><Loader2 size={18} className="animate-spin" /> Processing…</> : <><Lock size={16} /> {paymentMethod === "cod" ? (amountDue <= 0 ? "Place Order · Store Credit" : "Place order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}
@@ -1292,8 +1292,8 @@ function Checkout() {
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto max-w-md px-4 py-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{mobileStep === "delivery" ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
-          {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment<ChevronRight size={16} /></Button> : <>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{mobileStep === "delivery" ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{partnerMode?"Awaiting quotation":formatGHC(amountDue)}</span></div>
+          {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment<ChevronRight size={16} /></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
             <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}

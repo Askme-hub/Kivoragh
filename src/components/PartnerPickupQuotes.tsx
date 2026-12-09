@@ -17,19 +17,20 @@ async function rpc(name: string, args: Record<string, unknown>) {
   return data;
 }
 
-export function PartnerPickupQuotes({ items, accountId }: { items: Item[]; accountId: string }) {
+export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalonePayment }: { items: Item[]; accountId: string|null; sellerId:string; allowStandalonePayment:boolean }) {
   const [stationId, setStationId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const lock = useRef(false);
   const key = signature(items);
+  const directory=useQuery({queryKey:["public-seller-pickup",sellerId,null],retry:false,refetchInterval:30000,queryFn:async()=>{const d=await rpc("pickup_public_seller_locations",{_seller_id:sellerId,_product_id:null});if(!Array.isArray(d?.stations)||typeof d?.quote_requests_enabled!=="boolean")throw Error("Invalid pickup directory");return d as {stations:Omit<Station,"small_fee"|"medium_fee"|"large_fee">[];quote_requests_enabled:boolean};}});
   const options = useQuery({
     queryKey: ["partner-pickup-options", accountId, key],
     queryFn: async () => await rpc("pickup_quote_options", { _items: items }) as { enabled: boolean; stations: Station[] },
     retry: false, staleTime: 15000,
-    enabled: items.length > 0 && items.length <= 30,
+    enabled: !!accountId && directory.data?.quote_requests_enabled===true && items.length > 0 && items.length <= 30,
   });
-  const enabled = options.data?.enabled === true;
+  const enabled = !!accountId && directory.isSuccess && directory.data.quote_requests_enabled===true && options.isSuccess && options.data?.enabled === true;
   const workspace = useQuery({
     queryKey: ["partner-pickup-quotes", accountId],
     enabled,
@@ -67,9 +68,10 @@ export function PartnerPickupQuotes({ items, accountId }: { items: Item[]; accou
     finally { lock.current = false; setBusy(false); }
   }
   if (items.length > 30) return <p className="mt-2 text-xs text-muted-foreground">Partner pickup quotes support up to 30 products per shop.</p>;
-  if (options.isPending) return <p className="mt-2 text-xs text-muted-foreground">Checking partner pickup options…</p>;
-  if (options.isError) return <Button type="button" variant="ghost" size="sm" onClick={() => options.refetch()}>Retry pickup options</Button>;
-  if (!enabled) return <p className="mt-2 text-xs text-muted-foreground">Partner pickup quotations are not open yet.</p>;
+  if(directory.isPending)return <p className="mt-2 text-xs">Checking partnered stations…</p>;
+  if(directory.isError)return <div className="mt-2 text-xs">Unable to load partnered stations. <Button type="button" size="sm" variant="outline" onClick={()=>directory.refetch()}>Retry</Button></div>;
+  if(!directory.data?.stations.length)return <p className="mt-2 text-xs text-muted-foreground">No active approved pickup partnerships found for this shop.</p>;
+  if(!enabled)return <div className="mt-3 space-y-2"><p className="text-xs font-semibold">Partner pickup locations</p>{directory.data.stations.map(s=><div key={s.station_id} className="rounded-lg border border-border p-3 text-xs"><p className="font-bold">{s.station_name} · {s.station_code}</p><p>{s.town}, {s.region}</p><p>{s.address}</p></div>)}<p className="text-xs text-muted-foreground">{!accountId?"Sign in to request a quotation.":!directory.data.quote_requests_enabled?"Quotation requests are not enabled yet.":options.isError?"Unable to confirm customer eligibility for these stations.":options.isPending?"Checking quotation eligibility…":"Quotation requests are unavailable."}</p>{options.isError&&<Button type="button" variant="outline" size="sm" onClick={()=>options.refetch()}>Retry eligibility</Button>}</div>;
   return <div className="mt-3 space-y-3 border-t border-border pt-3">
     <p className="flex items-center gap-2 text-sm font-semibold"><MapPin size={16} className="text-primary"/> Partner pickup quotations</p>
     <p className="text-xs text-muted-foreground">Select your seller’s partner station and request an exact delivery quotation. This is separate from the ordinary checkout: do not place or pay for the ordinary order expecting it to use this partner station.</p>
@@ -87,7 +89,7 @@ export function PartnerPickupQuotes({ items, accountId }: { items: Item[]; accou
     {workspace.isError && <p className="text-xs text-destructive">Unable to load quotations. Refresh to retry.</p>}
     {matching.map(q => <div key={q.id} className="space-y-1 rounded-lg border border-border p-3 text-xs">
       <p className="font-semibold">{q.station_name}</p><p className="capitalize">{q.status === "requested" ? "Awaiting seller quotation" : q.status}</p>
-      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}<PickupQuoteReview quoteId={q.id} accountId={accountId} onPrepared={async()=>{await workspace.refetch();}}/></>}
+      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}{allowStandalonePayment&&accountId?<PickupQuoteReview quoteId={q.id} accountId={accountId} onPrepared={async()=>{await workspace.refetch();}}/>:<p className="text-muted-foreground">Multi-shop master payment is not available yet. Do not pay each quotation separately.</p>}</>}
       {q.order_id&&<Link to="/orders/$id" params={{id:q.order_id}} className="block font-semibold text-primary">Open existing order</Link>}
       {["requested","quoted"].includes(q.status) && !q.order_id && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => cancel(q.id)}>Cancel quotation</Button>}
     </div>)}
