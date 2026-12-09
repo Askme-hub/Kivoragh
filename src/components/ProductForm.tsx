@@ -60,7 +60,10 @@ export function ProductForm({
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [showMore, setShowMore] = useState(false);
+  const [showMore, setShowMore] = useState(true);
+  const [previewOpen,setPreviewOpen]=useState(false);
+  const uploadLock=useRef(false),saveLock=useRef(false);
+  const [progress,setProgress]=useState<{done:number;total:number}|null>(null);
   const [showUrl, setShowUrl] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -76,29 +79,31 @@ export function ProductForm({
     if (initial?.old_price || initial?.description || (initial?.stock ?? 1) !== 1) setShowMore(true);
   }, [initial]);
 
-  const uploadFiles = async (files: File[]) => {
-    const room = MAX_PHOTOS - images.length;
-    if (room <= 0) return toast.error(`Up to ${MAX_PHOTOS} photos`);
-    for (const f of files.slice(0, room)) await uploadFile(f);
-  };
-
-  const uploadFile = async (file: File) => {
-    if (!user) return toast.error("Please log in first");
-    if (!file.type.startsWith("image/")) return toast.error("That file is not an image");
-    if (file.size > MAX_MB * 1024 * 1024) return toast.error(`Image must be under ${MAX_MB}MB`);
-    setUploading(true);
-    const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-    const path = `${user.id}/products/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-    const { error } = await supabase.storage
-      .from("product-images")
-      .upload(path, file, { upsert: false, contentType: file.type });
-    if (error) {
-      setUploading(false);
-      return toast.error(error.message);
-    }
-    const { data } = supabase.storage.from("product-images").getPublicUrl(path);
-    addImage(data.publicUrl);
-    setUploading(false);
+  const uploadFiles=async(files:File[])=>{
+    if(uploadLock.current||saveLock.current||!user)return;
+    const room=MAX_PHOTOS-images.length;
+    if(room<=0)return toast.error("Maximum "+MAX_PHOTOS+" photos");
+    const batch=files.slice(0,room);
+    if(!batch.length)return;
+    if(files.length>room)toast.info("Only "+room+" photo slots remain.");
+    uploadLock.current=true;setUploading(true);setProgress({done:0,total:batch.length});
+    let done=0,success=0;
+    try{
+      for(const file of batch){
+        try{
+          if(!file.type.startsWith("image/"))throw Error("Choose an image file");
+          if(file.size>MAX_MB*1024*1024)throw Error("Image exceeds "+MAX_MB+" MB");
+          const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"jpg";
+          const path=user.id+"/products/"+crypto.randomUUID()+"."+ext;
+          const {error}=await supabase.storage.from("product-images").upload(path,file,{upsert:false,contentType:file.type});
+          if(error)throw error;
+          const {data}=supabase.storage.from("product-images").getPublicUrl(path);
+          addImage(data.publicUrl);success++;
+        }catch(err){toast.error(file.name+": "+(err instanceof Error?err.message:"Upload failed"));}
+        finally{done++;setProgress({done,total:batch.length});}
+      }
+      if(success)toast.success(success+" photo(s) added");
+    }finally{uploadLock.current=false;setUploading(false);setProgress(null);}
   };
 
   const validate = () => {
@@ -124,10 +129,11 @@ export function ProductForm({
   const save = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (!user) return toast.error("Please log in first");
-    if (uploading) return toast.error("Wait for the photo to finish uploading");
-    if (!validate()) return toast.error("Please fix the highlighted fields");
+    if (uploadLock.current || uploading) return toast.error("Wait for the photos to finish uploading");
+    if(saveLock.current)return;
+    if (!validate()) {setShowMore(true);toast.error("Please fix the highlighted fields");requestAnimationFrame(()=>document.querySelector("[data-product-error]")?.scrollIntoView({block:"center"}));return;}
 
-    setBusy(true);
+    saveLock.current=true;setBusy(true);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const payload: any = {
       name: name.trim(),
@@ -145,22 +151,25 @@ export function ProductForm({
       payload.seller_id = asAdmin ? null : user.id;
       payload.approval_status = asAdmin ? "approved" : "pending";
     }
-    const { error } = initial?.id
-      ? await supabase.from("products").update(payload).eq("id", initial.id)
-      : await supabase.from("products").insert(payload);
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success(
-      asAdmin
-        ? initial?.id ? "Product updated" : "Product published"
-        : "Saved — an admin will review it before it shows to shoppers",
-    );
-    onSaved?.();
+    try{
+      let result;
+      if(initial?.id){
+        let query=supabase.from("products").update(payload).eq("id",initial.id);
+        if(!asAdmin)query=query.eq("seller_id",user.id);
+        result=await query.select("id");
+      }else result=await supabase.from("products").insert(payload).select("id");
+      if(result.error)throw result.error;
+      if(result.data?.length!==1)throw Error("Could not confirm product save");
+      toast.success(asAdmin?(initial?.id?"Product updated":"Product published"):(initial?.id?"Product changes saved":"Submitted for admin review"));
+      onSaved?.();
+    }catch(err){toast.error(err instanceof Error?err.message:"Could not confirm save. Check your inventory before retrying.");}
+    finally{saveLock.current=false;setBusy(false);}
+
   };
 
   return (
-    <form onSubmit={save} className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
-      <div className="min-w-0 space-y-5">
+    <form onSubmit={save} className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] lg:items-start lg:gap-6">
+      <fieldset disabled={busy} className="min-w-0 space-y-4 disabled:opacity-75">
       {/* Step 1 — photos */}
       <section className="rounded-2xl border border-border bg-card p-4 shadow-soft">
         <StepLabel n={1} title="Add photos" hint={`Up to ${MAX_PHOTOS} — front, back, side, packaging. First photo is the cover.`} />
@@ -178,25 +187,26 @@ export function ProductForm({
                   {k === 0 ? (
                     <span className="absolute left-1 top-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">Cover</span>
                   ) : (
-                    <button type="button" onClick={() => setImages((l) => [u, ...l.filter((x) => x !== u)])} className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-card/90 px-1.5 py-0.5 text-[10px] font-semibold"><Star size={10} /> Cover</button>
+                    <button type="button" disabled={uploading} aria-label={`Set photo ${k+1} as cover`} onClick={() => setImages((l) => [u, ...l.filter((x) => x !== u)])} className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-card/90 px-1.5 py-0.5 text-[10px] font-semibold"><Star size={10} /> Cover</button>
                   )}
-                  <button type="button" aria-label="Remove photo" onClick={() => setImages((l) => l.filter((x) => x !== u))} className="absolute right-1 top-1 rounded-full bg-destructive p-1 text-destructive-foreground"><X size={12} /></button>
+                  <button type="button" disabled={uploading} aria-label={`Remove photo ${k+1}`} onClick={() => setImages((l) => l.filter((x) => x !== u))} className="absolute right-1 top-1 rounded-full bg-destructive p-2 text-destructive-foreground"><X size={12} /></button>
                 </div>
               ))}
             </div>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <button type="button" disabled={uploading || images.length >= MAX_PHOTOS} onClick={() => cameraRef.current?.click()} className="flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+            <button type="button" disabled={busy || uploading || images.length >= MAX_PHOTOS} onClick={() => cameraRef.current?.click()} className="flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
               <Camera size={16} /> Take photo
             </button>
-            <button type="button" disabled={uploading || images.length >= MAX_PHOTOS} onClick={() => fileInputRef.current?.click()} className="flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
+            <button type="button" disabled={busy || uploading || images.length >= MAX_PHOTOS} onClick={() => fileInputRef.current?.click()} className="flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
               {uploading ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />} {uploading ? "Uploading…" : "From gallery"}
             </button>
-            <button type="button" disabled={images.length >= MAX_PHOTOS} onClick={() => { if (!name.trim()) return toast.error("Type the product name first (step 2)"); setFinder(true); }} className="flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
+            <button type="button" disabled={busy || uploading || images.length >= MAX_PHOTOS} onClick={() => { if (!name.trim()) return toast.error("Type the product name first (step 2)"); setFinder(true); }} className="flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
               <Globe size={16} /> Find online
             </button>
           </div>
-          <p className="mt-2 text-center text-xs text-muted-foreground">{images.length}/{MAX_PHOTOS} photos · JPG/PNG up to {MAX_MB}MB each</p>
+          {progress&&<div role="status" className="mt-3 space-y-1"><p className="text-xs">Uploading photos: {progress.done} of {progress.total} completed</p><progress className="h-2 w-full accent-primary" value={progress.done} max={progress.total}/></div>}
+          <p className="mt-2 text-center text-xs text-muted-foreground">{images.length}/{MAX_PHOTOS} photos · Image files up to {MAX_MB}MB each</p>
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void uploadFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void uploadFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
         </div>
@@ -206,8 +216,8 @@ export function ProductForm({
           </button>
           {showUrl && (
             <div className="mt-2 flex gap-2">
-              <input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm" />
-              <button type="button" onClick={() => { if (/^https?:\/\//.test(linkUrl.trim())) { addImage(linkUrl.trim()); setLinkUrl(""); } else toast.error("Enter a valid link"); }} className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Add</button>
+              <input disabled={uploading} aria-label="Image URL" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://…" className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm" />
+              <button type="button" disabled={uploading || images.length>=MAX_PHOTOS} onClick={() => { if (/^https?:\/\//.test(linkUrl.trim())) { addImage(linkUrl.trim()); setLinkUrl(""); } else toast.error("Enter a valid link"); }} className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Add</button>
             </div>
           )}
         </div>
@@ -218,7 +228,7 @@ export function ProductForm({
 
       {/* Step 2 — the essentials */}
       <section className="rounded-2xl border border-border bg-card p-4 shadow-soft">
-        <StepLabel n={2} title="The basics" hint="Just a name and a price to get started" />
+        <StepLabel n={2} title="Product information" hint="Name and selling price are required. Category helps shoppers find your product." />
         <div className="mt-3 space-y-3">
           <Field label="Product name" error={errors.name}>
             <input
@@ -226,7 +236,7 @@ export function ProductForm({
               onChange={(e) => setName(e.target.value)}
               maxLength={120}
               placeholder="e.g. Nike Air Max 270 — Men's Sneakers"
-              className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
+              aria-label="Product name" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
             />
           </Field>
 
@@ -239,7 +249,7 @@ export function ProductForm({
               min="0"
               step="0.01"
               placeholder="0.00"
-              className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-base font-semibold"
+              aria-label="Price in Ghana cedis" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-base font-semibold"
             />
           </Field>
 
@@ -247,7 +257,7 @@ export function ProductForm({
             <select
               value={category ?? ""}
               onChange={(e) => { setCategory(e.target.value); setSubcategoryId(""); }}
-              className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground"
+              aria-label="Category" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground"
             >
               <option value="">No category</option>
               {categories.map((c) => (
@@ -261,7 +271,7 @@ export function ProductForm({
             </select>
           </Field>
           {category&&<Field label="Subcategory (optional)" error={errors.subcategory}>
-            <select value={subcategoryId} onChange={e=>setSubcategoryId(e.target.value)} disabled={!parent||subcategories.isPending||subcategories.isError} className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-60">
+            <select aria-label="Subcategory" value={subcategoryId} onChange={e=>setSubcategoryId(e.target.value)} disabled={!parent||subcategories.isPending||subcategories.isError} className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-60">
               <option value="">No subcategory</option>
               {subcategoryId&&!subcategories.data?.some(s=>s.id===subcategoryId)&&<option value={subcategoryId}>Current assignment</option>}
               {subcategoryGroups.map(g=><optgroup key={g.name} label={g.name}>{g.items.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
@@ -275,10 +285,10 @@ export function ProductForm({
       <section className="rounded-2xl border border-border bg-card shadow-soft">
         <button
           type="button"
-          onClick={() => setShowMore((v) => !v)}
+          aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}
           className="flex w-full items-center justify-between p-4"
         >
-          <span className="text-sm font-bold">More details (optional)</span>
+          <span className="text-left"><span className="block text-sm font-bold">3. Stock, pricing &amp; description</span><span className="text-xs text-muted-foreground">Review stock quantity before saving.</span></span>
           <ChevronDown size={18} className={`transition ${showMore ? "rotate-180" : ""}`} />
         </button>
         {showMore && (
@@ -292,20 +302,21 @@ export function ProductForm({
                   min="0"
                   step="0.01"
                   placeholder="Was…"
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
+                  aria-label="Old price in Ghana cedis" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
                 />
               </Field>
-              <Field label="Stock" error={errors.stock}>
+              <Field label="Stock quantity" error={errors.stock}>
                 <input
                   value={stock}
                   onChange={(e) => setStock(e.target.value)}
                   type="number"
                   min="0"
                   step="1"
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
+                  aria-label="Stock quantity" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
                 />
               </Field>
             </div>
+            <p className="text-xs text-muted-foreground">Set stock to 0 when unavailable. Leave old price blank if there is no discount.</p>
             {discount != null && (
               <p className="rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary">
                 Shoppers will see a −{discount}% discount badge.
@@ -318,16 +329,17 @@ export function ProductForm({
                 rows={4}
                 maxLength={2000}
                 placeholder="Colour, size, condition, what's included…"
-                className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
+                aria-label="Description" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
               />
             </Field>
           </div>
         )}
       </section>
 
-      </div>
-      <aside className="sticky bottom-20 z-10 mt-5 md:bottom-4 lg:top-20 lg:mt-0 lg:space-y-3">
-        <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-soft lg:block">
+      </fieldset>
+      <aside className="min-w-0 space-y-3 lg:sticky lg:top-20">
+        <button type="button" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(v=>!v)} className="min-h-11 w-full rounded-xl border border-border bg-card text-sm font-semibold lg:hidden">{previewOpen?"Hide buyer preview":"Show buyer preview"}</button>
+        <div className={`${previewOpen?"block":"hidden"} overflow-hidden rounded-2xl border border-border bg-card lg:block`}>
           <p className="border-b border-border px-4 py-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Buyer preview</p>
           <div className="aspect-square bg-muted">
             {images[0] ? <img src={images[0]} alt="Cover preview" className="h-full w-full object-contain" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Your cover photo shows here</div>}
@@ -344,13 +356,13 @@ export function ProductForm({
         </div>
         <button
           disabled={busy || uploading}
-          className="w-full btn-hot py-3.5 font-bold  shadow-lg disabled:opacity-60"
+          className="min-h-12 w-full rounded-xl bg-primary px-4 py-3 font-bold text-primary-foreground disabled:opacity-60"
         >
           {busy
             ? "Saving…"
             : initial?.id
               ? "Save changes"
-              : `Publish product${Number(price) > 0 ? ` · ${formatGHC(Number(price))}` : ""}`}
+              : asAdmin ? "Publish product" : "Submit for review"}
         </button>
         {!initial?.id && !asAdmin && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
@@ -386,8 +398,8 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div>
-      <label className="text-xs font-semibold text-muted-foreground">{label}</label>
+    <div data-product-error={error?true:undefined}>
+      <p className="text-sm font-semibold text-foreground">{label}</p>
       <div className="mt-1">{children}</div>
       {error && <p className="mt-1 text-xs font-medium text-destructive">{error}</p>}
     </div>
