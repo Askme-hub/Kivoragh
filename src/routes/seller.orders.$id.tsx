@@ -1,3 +1,5 @@
+import {useAuth} from "@/hooks/use-auth";
+import {Button} from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -28,6 +30,8 @@ const STATUS_RANK: Record<string, number> = {
 function SellerOrderDetail() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
+  const {user}=useAuth();
+  const [statusBusy,setStatusBusy]=useState(false);const statusLock=useRef(false);
   const fetchOrder = useServerFn(getSellerOrder);
   const updateFn = useServerFn(updateItemFulfillment);
   const updateFoodFn = useServerFn(updateFoodOrderStatus);
@@ -37,15 +41,18 @@ function SellerOrderDetail() {
 
   const [rider, setRider] = useState({ name: "", phone: "", note: "" });
   const { data: order, isLoading, isError, refetch } = useQuery({
-    queryKey: ["seller-order", id],
+    queryKey: ["seller-order",user?.id,id],
+    enabled:!!user,
     queryFn: () => fetchOrder({ data: { orderId: id } }),
   });
 
-  if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  if (isLoading||!user) return <div className="space-y-3 p-4" aria-label="Loading order">{[1,2,3].map(n=><div key={n} className="h-32 animate-pulse rounded-xl bg-muted"/>)}</div>;
   if(isError)return <p className="p-6 text-sm">Unable to verify order details. <button onClick={()=>refetch()}>Retry</button></p>;
   if (!order) return <p className="p-6 text-sm">Order not found.</p>;
 
   const setStatus = async (status: "processing" | "shipped" | "delivered") => {
+    if(statusLock.current||!confirm("Confirm this fulfillment update? It cannot be reversed here."))return;
+    statusLock.current=true;setStatusBusy(true);
     try {
       await updateFn({
         data: {
@@ -57,28 +64,30 @@ function SellerOrderDetail() {
         },
       });
       toast.success(`Items marked as ${status}`);
-      qc.invalidateQueries({ queryKey: ["seller-order", id] });
+      qc.invalidateQueries({ queryKey: ["seller-order",user?.id,id] });
       qc.invalidateQueries({ queryKey: ["seller-orders"] });
     } catch (e: any) {
       toast.error(e.message ?? "Update failed");
-    }
+    }finally{statusLock.current=false;setStatusBusy(false);}
   };
 
   const currentStatus = order.items[0]?.fulfillment_status ?? "processing";
+  const canPrint=!order.pickup_verification_unavailable&&order.status!=="cancelled"&&(order.payment_method==="cod"||order.payment_status==="paid")&&(!order.partner_pickup||(order.payment_status==="paid"&&!!order.partner_pickup.barcode));
+  const paymentBlocked=order.payment_method!=="cod"&&order.payment_status!=="paid";
 
   return (
-    <div className="max-w-2xl mx-auto p-4 space-y-4 print:p-0">
-      <div className="flex items-center justify-between print:hidden">
+    <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 py-4 sm:px-5 lg:px-6 print:p-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Link to="/seller/orders" className="flex items-center gap-1 text-sm text-muted-foreground">
           <ArrowLeft size={18} /> Back to orders
         </Link>
-        <Link
+        {canPrint?<Link
           to="/seller/orders/$id/slip"
           params={{ id }}
-          className="flex items-center gap-1 rounded-lg bg-primary text-primary-foreground px-3 py-1.5 text-sm font-bold"
+          className="flex min-h-11 items-center gap-1 rounded-lg bg-primary text-primary-foreground px-3 py-1.5 text-sm font-bold"
         >
           <Printer size={16} /> Parcel slip
-        </Link>
+        </Link>:<span className="text-xs text-muted-foreground">Parcel slip unavailable</span>}
       </div>
 
       <div className="bg-card border border-border rounded-xl p-4">
@@ -99,6 +108,7 @@ function SellerOrderDetail() {
         </div>
       </div>
 
+      {paymentBlocked&&<div role="status" className="rounded-xl border border-border bg-card p-4 text-sm">Payment has not been verified. Do not dispatch this order yet.</div>}
       {order.food_order && (
         <div className="bg-card border border-primary/20 rounded-xl p-4">
           <h2 className="font-bold text-sm mb-3">Food order instructions</h2>
@@ -126,13 +136,13 @@ function SellerOrderDetail() {
               return next ? (
                 <button
                   type="button"
-                  disabled={foodBusy || order.status === "cancelled"}
+                  disabled={foodBusy || paymentBlocked || order.status === "cancelled"}
                   onClick={async () => {
                     setFoodBusy(true);
                     try {
                       await updateFoodFn({ data: { orderId: order.id, status: next as "accepted" | "preparing" | "ready_for_pickup" | "out_for_delivery" | "completed" } });
                       toast.success("Food order updated");
-                      qc.invalidateQueries({ queryKey: ["seller-order", id] });
+                      qc.invalidateQueries({ queryKey: ["seller-order",user?.id,id] });
                       qc.invalidateQueries({ queryKey: ["seller-orders"] });
                     } catch (e: any) {
                       toast.error(e.message ?? "Could not update food order");
@@ -266,7 +276,7 @@ function SellerOrderDetail() {
                   <button
                     key={key}
                     type="button"
-                    disabled={locked || order.status === "cancelled"}
+                    disabled={locked || !isNext || statusBusy || paymentBlocked || order.status === "cancelled"}
                     onClick={() => {
                       if (!isNext) return;
                       setStatus(key as "processing" | "shipped" | "delivered");
@@ -310,7 +320,7 @@ function Row({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="flex gap-2">
       <dt className="text-muted-foreground w-20 shrink-0">{label}</dt>
-      <dd className="font-medium">{value || "—"}</dd>
+      <dd className="min-w-0 break-words font-medium">{value || "—"}</dd>
     </div>
   );
 }

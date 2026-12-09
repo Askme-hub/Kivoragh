@@ -1,3 +1,4 @@
+import {useAuth} from "@/hooks/use-auth";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,19 +17,21 @@ export const Route = createFileRoute("/seller/orders/$id_/slip")({
 function ParcelSlip() {
   const { id } = Route.useParams();
   const fetchOrder = useServerFn(getSellerOrder);
-  const { data: o, isLoading, isError, refetch } = useQuery({ queryKey: ["seller-order", id], queryFn: () => fetchOrder({ data: { orderId: id } }) });
+  const {user}=useAuth();
+  const { data: o, isLoading, isError, refetch } = useQuery({ queryKey: ["seller-order",user?.id,id], enabled:!!user, queryFn: () => fetchOrder({ data: { orderId: id } }) });
   const [qr, setQr] = useState("");
 
   useEffect(() => {
     if (!o || o.partner_pickup) { setQr(""); return; }
-    QRCode.toDataURL(`https://kivoragh.shop/orders/${o.id}`, { margin: 0, width: 240 }).then(setQr);
+    let live=true;setQr("");QRCode.toDataURL(`https://kivoragh.shop/orders/${o.id}`, { margin: 2, width: 240 }).then(v=>{if(live)setQr(v);}).catch(()=>{if(live)setQr("");});return()=>{live=false;};
   }, [o]);
 
-  if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  if (!user||isLoading) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
   if (isError) return <p className="p-6 text-sm">Unable to verify order and parcel details. <button onClick={()=>refetch()}>Retry</button></p>;
   if (!o) return <p className="p-6 text-sm">Order not found.</p>;
 
   if(o.pickup_verification_unavailable)return <p className="p-6 text-sm">Pickup assignment could not be verified. Printing is blocked for privacy. <button onClick={()=>refetch()} className="font-semibold text-primary">Retry</button></p>;
+  if(o.status==="cancelled"||(o.payment_method!=="cod"&&o.payment_status!=="paid"))return <div className="p-6 text-sm">Printing blocked: cancelled or unconfirmed payment. <Link className="font-semibold text-primary" to="/seller/orders/$id" params={{id}}>Back to order</Link></div>;
   const partner=o.partner_pickup;
   if(partner&&(!partner.barcode||!/^KVP-[a-f0-9]{32}$/.test(partner.barcode)||o.payment_status!=="paid"||o.status==="cancelled"))return <p className="p-6 text-sm">Pickup slip unavailable until the eligible parcel is prepared and payment verified. <Link to="/seller/orders/$id" params={{id}}>Back to order</Link></p>;
   const cod = o.payment_method === "cod";
@@ -38,11 +41,12 @@ function ParcelSlip() {
   return (
     <div className="p-4 max-w-2xl mx-auto print:p-0 print:max-w-none">
       <style>{`@media print { @page { size: A5; margin: 8mm; } body * { visibility: hidden; } #slip, #slip * { visibility: visible; } #slip { position: absolute; left: 0; top: 0; width: 100%; } }`}</style>
-      <div className="flex items-center justify-between mb-4 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link to="/seller/orders/$id" params={{ id }} className="flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft size={18} /> Back</Link>
         <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-bold"><Printer size={16} /> Print slip</button>
       </div>
 
+      <p className="mb-3 text-xs text-muted-foreground print:hidden">A5 print layout · White paper in both themes. {partner?"Attach outside the sealed parcel. No product details or buyer contact information are printed.":"Check delivery and payment details before printing."}</p>
       {/* Slip is intentionally black-on-white for printing, regardless of theme */}
       <div id="slip" style={{ background: "#fff", color: "#000" }} className="border-2 border-dashed border-current rounded-lg p-4 font-sans text-[13px] leading-snug">
         <div className="flex items-start justify-between border-b-2 border-current pb-2">
@@ -61,7 +65,7 @@ function ParcelSlip() {
         <div className="mt-3 flex gap-3 items-center">
           <div className="flex-1 min-w-0">
             <div dangerouslySetInnerHTML={{ __html: code128Svg(partner?.barcode??o.order_number, 64) }} />
-            <p className="text-center font-mono font-bold tracking-[0.3em] mt-1">{partner?.barcode??o.order_number}</p>
+            <p className="mt-1 break-all text-center font-mono text-[11px] font-bold tracking-normal">{partner?.barcode??o.order_number}</p>
           </div>
           {!partner && qr && <img src={qr} alt="Order QR code" className="w-24 h-24 shrink-0" />}
         </div>

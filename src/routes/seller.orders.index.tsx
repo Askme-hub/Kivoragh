@@ -1,93 +1,42 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { Package, ChevronRight } from "lucide-react";
-import { getSellerOrders } from "@/lib/seller-orders.functions";
-import { formatGHC } from "@/lib/store";
-
-export const Route = createFileRoute("/seller/orders/")({ component: SellerOrders });
-
-const FOOD_STYLE: Record<string, string> = {
-  placed: "bg-warning-soft text-warning-ink",
-  accepted: "bg-info-soft text-info-ink",
-  preparing: "bg-info-soft text-info-ink",
-  ready_for_pickup: "bg-success-soft text-success-ink",
-  out_for_delivery: "bg-info-soft text-info-ink",
-  completed: "bg-success-soft text-success-ink",
-  cancelled: "bg-destructive/10 text-destructive",
-};
-
-const FSTYLE: Record<string, string> = {
-  processing: "bg-warning-soft text-warning-ink",
-  shipped: "bg-info-soft text-info-ink",
-  delivered: "bg-success-soft text-success-ink",
-  cancelled: "bg-destructive/10 text-destructive",
-};
-
-function SellerOrders() {
-  const fetchOrders = useServerFn(getSellerOrders);
-  const { data, isLoading } = useQuery({
-    queryKey: ["seller-orders"],
-    queryFn: () => fetchOrders(),
-  });
-
-  if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Loading orders…</p>;
-
-  if (!data || data.length === 0) {
-    return (
-      <div className="p-10 text-center text-muted-foreground">
-        <Package size={40} className="mx-auto mb-3 opacity-50" />
-        <p>No orders for your products yet.</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="p-3 space-y-3 max-w-3xl mx-auto">
-      <p className="text-sm text-muted-foreground">{data.length} order(s) include your products</p>
-      {data.map((o) => {
-        const statuses = o.status === "cancelled" ? ["cancelled"] : [...new Set(o.items.map((i) => i.fulfillment_status))];
-        return (
-          <Link
-            key={o.id}
-            to="/seller/orders/$id"
-            params={{ id: o.id }}
-            className="block bg-card border border-border rounded-xl p-4 hover:border-primary transition-colors"
-          >
-            <div className="flex justify-between items-start">
-              <div className="min-w-0">
-                <p className="font-bold text-sm">#{o.order_number}</p>
-                <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleString()}</p>
-                <p className="text-xs text-muted-foreground mt-1 truncate">
-                  {o.customer_name} · {o.delivery_phone}
-                </p>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="font-bold">{formatGHC(o.subtotal)}</p>
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${o.payment_status === "paid" ? "bg-success-soft text-success-ink" : "bg-secondary text-secondary-foreground"}`}>
-                  {String(o.payment_status).toUpperCase()}
-                </span>
-              </div>
-            </div>
-            {o.food_order?.requested_for && <p className="mt-2 text-xs font-semibold text-primary">Scheduled food order · {new Date(o.food_order.requested_for).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" })}</p>}
-            <p className="text-xs mt-2 text-foreground/80 line-clamp-1">
-              {o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
-            </p>
-            <div className="flex items-center justify-between mt-2">
-              <div className="flex gap-1 flex-wrap">
-                {o.food_order ? (
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${FOOD_STYLE[o.food_order.status] ?? ""}`}>
-                    Food · {o.food_order.status.replaceAll("_", " ")}
-                  </span>
-                ) : statuses.map((s) => (
-                  <span key={s} className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${FSTYLE[s] ?? ""}`}>{s}</span>
-                ))}
-              </div>
-              <ChevronRight size={16} className="text-muted-foreground" />
-            </div>
-          </Link>
-        );
-      })}
-    </div>
-  );
+import {createFileRoute,Link} from "@tanstack/react-router";
+import {useQuery} from "@tanstack/react-query";
+import {useServerFn} from "@tanstack/react-start";
+import {useState} from "react";
+import {Package,ChevronRight,Search,RefreshCw,Clock,Truck,CheckCircle2,ShoppingBag} from "lucide-react";
+import {getSellerOrders,type SellerOrder} from "@/lib/seller-orders.functions";
+import {formatGHC} from "@/lib/store";
+import {useAuth} from "@/hooks/use-auth";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+export const Route=createFileRoute("/seller/orders/")({component:SellerOrders,head:()=>({meta:[{title:"Order management — Kivora Seller Centre"}]})});
+type Stage="cancelled"|"payment"|"prepare"|"transit"|"complete"|"review";
+function stage(o:SellerOrder):Stage{
+ if(o.status==="cancelled"||o.food_order?.status==="cancelled")return "cancelled";
+ if(o.payment_method!=="cod"&&o.payment_status!=="paid")return "payment";
+ if(o.food_order){if(o.food_order.status==="completed")return "complete";if(["ready_for_pickup","out_for_delivery"].includes(o.food_order.status))return "transit";if(["placed","accepted","preparing"].includes(o.food_order.status))return "prepare";return "review";}
+ const active=o.items.filter(i=>i.fulfillment_status!=="cancelled");
+ if(!active.length)return "review";
+ if(active.every(i=>i.fulfillment_status==="delivered"))return "complete";
+ if(active.some(i=>["pending","processing"].includes(i.fulfillment_status)))return "prepare";
+ if(active.every(i=>["shipped","delivered"].includes(i.fulfillment_status)))return "transit";
+ return "review";
+}
+const labels:Record<Stage,string>={cancelled:"Cancelled",payment:"Payment not confirmed",prepare:"To prepare",transit:"Dispatched / ready",complete:"Fulfilled",review:"Review status"};
+const tones:Record<Stage,string>={cancelled:"bg-destructive/10 text-destructive",payment:"bg-warning-soft text-warning-ink",prepare:"bg-warning-soft text-warning-ink",transit:"bg-info-soft text-info-ink",complete:"bg-success-soft text-success-ink",review:"bg-muted text-muted-foreground"};
+const PAGE=20;
+function SellerOrders(){
+ const {user}=useAuth(),fetchOrders=useServerFn(getSellerOrders);
+ const [search,setSearch]=useState(""),[status,setStatus]=useState("all"),[delivery,setDelivery]=useState("all"),[payment,setPayment]=useState("all"),[page,setPage]=useState(0);
+ const q=useQuery({queryKey:["seller-orders",user?.id],enabled:!!user,queryFn:()=>fetchOrders(),retry:false});
+ const orders=q.data??[];
+ const filtered=orders.filter(o=>(status==="all"||stage(o)===status)&&(delivery==="all"||o.delivery_type===delivery)&&(payment==="all"||(payment==="paid"?o.payment_status==="paid":payment==="cod"?o.payment_method==="cod":o.payment_status!=="paid"))&&[o.order_number,o.customer_name,o.delivery_phone,...o.items.map(i=>i.name)].join(" ").toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+ const current=Math.min(page,Math.max(0,Math.ceil(filtered.length/PAGE)-1));
+ const clear=()=>{setSearch("");setStatus("all");setDelivery("all");setPayment("all");setPage(0);};
+ return <main className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 py-4 sm:px-5 lg:px-6">
+ <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold text-muted-foreground">Operations / Orders</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Order management</h1><p className="mt-1 text-sm text-muted-foreground">Track payment, prepare orders and manage delivery.</p></div><Button variant="outline" className="min-h-11" disabled={q.isFetching} onClick={()=>q.refetch()}><RefreshCw size={16} className={q.isFetching?"animate-spin":""}/>Refresh</Button></header>
+ <section aria-label="Order summary" className="grid grid-cols-2 gap-2 xl:grid-cols-5">{[{id:"all",name:"All orders",icon:ShoppingBag},{id:"prepare",name:"To prepare",icon:Package},{id:"payment",name:"Payment unconfirmed",icon:Clock},{id:"transit",name:"Dispatched / ready",icon:Truck},{id:"complete",name:"Fulfilled",icon:CheckCircle2}].map(t=><button key={t.id} type="button" aria-pressed={status===t.id} onClick={()=>{setStatus(t.id);setPage(0);}} className={"min-w-0 rounded-xl border p-3 text-left "+(status===t.id?"border-primary bg-primary-soft":"border-border bg-card")}><t.icon size={20} className="text-primary"/><p className="mt-2 text-xl font-bold tabular-nums">{q.isPending?"…":q.isError?"—":t.id==="all"?orders.length:orders.filter(o=>stage(o)===t.id).length}</p><p className="text-xs text-muted-foreground">{t.name}</p></button>)}</section>
+ <section className="space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4"><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(180px,2fr)_1fr_1fr_1fr]"><label className="relative min-w-0"><Search size={17} className="absolute left-3 top-3 text-muted-foreground"/><Input aria-label="Search orders" placeholder="Order number, customer or product" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} className="min-h-11 pl-10"/></label><select aria-label="Fulfillment status" value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}} className="min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm"><option value="all">All statuses</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><select aria-label="Delivery type" value={delivery} onChange={e=>{setDelivery(e.target.value);setPage(0);}} className="min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm"><option value="all">All delivery types</option><option value="door">Door delivery</option><option value="pickup">Pickup</option></select><select aria-label="Payment filter" value={payment} onChange={e=>{setPayment(e.target.value);setPage(0);}} className="min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm"><option value="all">All payments</option><option value="paid">Paid</option><option value="unpaid">Not paid</option><option value="cod">Pay on Delivery</option></select></div>
+ <div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{q.isSuccess?filtered.length+" matching orders in loaded results":"Checking orders…"}</p><button type="button" className="min-h-11 text-xs font-semibold text-primary" onClick={clear}>Clear filters</button></div>
+ {q.isPending?<div aria-label="Loading orders" className="grid gap-3 lg:grid-cols-2">{Array.from({length:6},(_,i)=><div key={i} className="h-36 animate-pulse rounded-xl bg-muted"/>)}</div>:q.isError?<div role="alert" className="space-y-3 p-6 text-center"><p>Unable to load orders.</p><Button variant="outline" onClick={()=>q.refetch()}>Retry</Button></div>:!filtered.length?<div className="p-8 text-center"><Package size={36} className="mx-auto text-muted-foreground"/><p className="mt-3 font-semibold">{orders.length?"No matching orders":"No orders yet"}</p></div>:<div className="grid gap-3 xl:grid-cols-2">{filtered.slice(current*PAGE,(current+1)*PAGE).map(o=><Link key={o.id} to="/seller/orders/$id" params={{id:o.id}} className="block min-w-0 space-y-3 rounded-xl border border-border bg-card p-3 hover:border-primary sm:p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-all font-bold">#{o.order_number}</p><p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleString("en-GH",{timeZone:"Africa/Accra",dateStyle:"medium",timeStyle:"short"})}</p></div><div className="min-w-0 text-right"><p className="break-words font-bold">{formatGHC(o.subtotal)}</p><p className="text-[10px] text-muted-foreground">Your items subtotal</p></div></div><div className="flex flex-wrap gap-1.5"><span className={"rounded-md px-2 py-1 text-xs font-semibold "+tones[stage(o)]}>{labels[stage(o)]}</span><span className={"rounded-md px-2 py-1 text-xs font-semibold "+(o.payment_status==="paid"?"bg-success-soft text-success-ink":"bg-muted text-muted-foreground")}>Payment: {String(o.payment_status).replaceAll("_"," ")}</span><span className="rounded-md bg-muted px-2 py-1 text-xs">{o.payment_method==="cod"?"Pay on Delivery":"Online"} · {o.delivery_type==="pickup"?"Pickup":o.delivery_type==="door"?"Door delivery":"Delivery unverified"}</span></div><p className="break-words text-xs text-muted-foreground">{o.customer_name??"Customer"} · {o.delivery_phone??"Phone unavailable"}</p><p className="line-clamp-2 break-words text-sm">{o.items.map(i=>i.qty+" × "+i.name).join(", ")}</p>{o.food_order&&<p className="text-xs text-primary">Food · {o.food_order.status.replaceAll("_"," ")}{o.food_order.requested_for?" · "+new Date(o.food_order.requested_for).toLocaleString("en-GH",{timeZone:"Africa/Accra"}):""}</p>}<div className="flex items-center justify-between border-t border-border pt-2 text-xs font-semibold text-primary"><span>View order details</span><ChevronRight size={16}/></div></Link>)}</div>}
+ {q.isSuccess&&filtered.length>0&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><p className="text-xs text-muted-foreground">{current*PAGE+1}–{Math.min((current+1)*PAGE,filtered.length)} of {filtered.length} loaded matches</p><div className="flex gap-2"><Button variant="outline" disabled={current===0} onClick={()=>setPage(current-1)}>Previous</Button><Button variant="outline" disabled={(current+1)*PAGE>=filtered.length} onClick={()=>setPage(current+1)}>Next</Button></div></div>}</section></main>;
 }
