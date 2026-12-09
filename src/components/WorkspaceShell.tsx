@@ -37,7 +37,7 @@ export function WorkspaceShell({
   const portal=usePortal();
   const [open, setOpen] = useState(false);
   const [navFilter, setNavFilter] = useState("");
-  const visibleItems = items.filter(item => tone !== "admin" || !navFilter.trim() || (item.label+" "+(item.group??"")).toLowerCase().includes(navFilter.trim().toLowerCase()));
+  const visibleItems = items.filter(item => !navFilter.trim() || (item.label+" "+(item.group??"")).toLowerCase().includes(navFilter.trim().toLowerCase()));
   const path = useRouterState({ select: (state) => state.location.pathname });
   const active = (item: WorkspaceItem) =>
     item.exact ? path === item.to || path === `${item.to}/` : path === item.to || path.startsWith(`${item.to}/`);
@@ -77,7 +77,7 @@ export function WorkspaceShell({
         </div>
       </div>
 
-      {tone === "admin" && <div className="px-3 pt-3"><div className="flex min-w-0 items-center gap-2 rounded-xl border border-sidebar-border bg-sidebar-accent px-3"><Search size={16} className="shrink-0"/><input aria-label="Find an admin section" value={navFilter} onChange={e=>setNavFilter(e.target.value)} placeholder="Find a section" className="min-h-11 w-full min-w-0 bg-transparent text-sm outline-none"/></div></div>}
+      {<div className="px-3 pt-3"><div className="flex min-w-0 items-center gap-2 rounded-xl border border-sidebar-border bg-sidebar-accent px-3"><Search size={16} className="shrink-0"/><input aria-label={`Find a ${tone} section`} value={navFilter} onChange={e=>setNavFilter(e.target.value)} placeholder="Find a section" className="min-h-11 w-full min-w-0 bg-transparent text-sm outline-none"/></div></div>}
       <nav
         className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3"
         aria-label={`${role} navigation`}
@@ -150,7 +150,7 @@ export function WorkspaceShell({
     <div
       className={cn(
         "workspace-shell flex min-h-dvh flex-col",
-        tone === "admin" ? "workspace-admin lg:grid lg:grid-cols-[240px_minmax(0,1fr)]" : "lg:grid lg:grid-cols-[232px_minmax(0,1fr)]",
+        tone === "admin" ? "workspace-admin lg:grid lg:grid-cols-[240px_minmax(0,1fr)]" : "workspace-seller lg:grid lg:grid-cols-[248px_minmax(0,1fr)]",
       )}
     >
       {/* Desktop sidebar – full height sticky */}
@@ -166,7 +166,7 @@ export function WorkspaceShell({
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           />
-          <aside className="relative flex h-full w-[86%] max-w-[300px] flex-col overflow-hidden bg-sidebar pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-sidebar-foreground shadow-2xl">
+          <aside role="dialog" aria-modal="true" aria-label={`${role} menu`} className="relative flex h-full w-[86%] max-w-[300px] flex-col overflow-hidden bg-sidebar pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-sidebar-foreground shadow-2xl">
             <Button
               variant="ghost"
               size="icon"
@@ -255,7 +255,7 @@ export function WorkspaceShell({
 
         {/* Page content */}
         <div className={cn("min-w-0 flex-1 overflow-x-hidden", tone === "seller" && quickItems.length > 0 && "pb-[calc(72px+env(safe-area-inset-bottom))] lg:pb-0")}>{children}</div>
-        {tone === "seller" && quickItems.length > 0 && <nav aria-label="Seller quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"><div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 py-1">{quickItems.map(item=>{const Icon=item.icon;const selected=activeItem?.to===item.to || (activeItem?.to==="/seller/products/new" && item.to==="/seller/products");return <Link key={item.to} to={item.to} aria-current={selected?"page":undefined} className={cn("flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold",selected?"bg-primary-soft text-primary":"text-muted-foreground hover:bg-muted")}><Icon size={21} strokeWidth={selected?2.5:1.8}/><span className="max-w-full truncate">{item.label}</span>{!!item.badge&&<span className="sr-only">{item.badge} updates</span>}</Link>})}</div></nav>}
+        {tone === "seller" && quickItems.length > 0 && <nav aria-label="Seller quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"><div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 py-1">{quickItems.map(item=>{const Icon=item.icon;const selected=activeItem?.to===item.to || (activeItem?.to==="/seller/products/new" && item.to==="/seller/products");return <Link key={item.to} to={item.to} aria-current={selected?"page":undefined} className={cn("flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold",selected?"bg-primary-soft text-primary":"text-muted-foreground hover:bg-muted")}><Icon size={21} strokeWidth={selected?2.5:1.8}/><span className="max-w-full truncate">{item.to==="/seller/pickup"?"Pickup":item.label}</span>{!!item.badge&&<span className="sr-only">{item.badge} updates</span>}</Link>})}</div></nav>}
       </div>
     </div>
   );

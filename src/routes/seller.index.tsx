@@ -1,6 +1,3 @@
-import { PickupParcelDesk } from "@/components/PickupParcelDesk";
-import { SellerPickupPartners } from "@/components/SellerPickupPartners";
-import { SellerPickupQuotations } from "@/components/SellerPickupQuotations";
 import { usePortal } from "@/components/PortalLanding";
 import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
 import { PushToggle } from "@/components/PushToggle";
@@ -154,7 +151,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
   return (
     <div className="dashboard-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 px-3 pb-8 pt-4 sm:px-5 lg:px-6">
       {/* Hero */}
-      <section className="relative isolate min-w-0 overflow-hidden rounded-3xl bg-[#26231f] p-4 text-white sm:p-6">
+      <section className="relative isolate min-w-0 overflow-hidden rounded-3xl bg-[linear-gradient(120deg,#23163d,#482878)] p-4 text-white sm:p-6">
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary-foreground/10" />
         <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-primary-foreground/10" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -168,16 +165,15 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
               </Button>
               {slug && (
                 <>
-                  <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                  <Button asChild size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white">
                     <a href={`https://wa.me/?text=${encodeURIComponent(`Shop ${shopName} on Kivora 🛍️ https://kivoragh.shop/shop/${slug}`)}`} target="_blank" rel="noreferrer"><Share2 /> Share</a>
                   </Button>
-                  <Button asChild size="sm" variant="outline" className="border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                  <Button asChild size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white">
                     <a href={`https://kivoragh.shop/shop/${encodeURIComponent(slug)}`} target="_blank" rel="noopener noreferrer"><ExternalLink /> View public shop</a>
                   </Button>
                 </>
               )}
-              <a href="#pickup-partners" className="inline-flex min-h-9 items-center rounded-lg border border-white/30 px-3 text-xs font-semibold text-white">Pickup partners</a>
-              <a href="#pickup-quotations" className="inline-flex min-h-9 items-center rounded-lg border border-white/30 px-3 text-xs font-semibold text-white">Pickup quotations</a>
+              <Button asChild variant="outline" size="sm" className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"><Link to="/seller/pickup"><Truck size={16}/> Pickup &amp; logistics</Link></Button>
               <PushToggle />
             </div>
           </div>
@@ -203,9 +199,7 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
         })}
       </div>
 
-      <SellerPickupPartners userId={userId} />
-      <SellerPickupQuotations userId={userId} />
-      <PickupParcelDesk key={userId} userId={userId} />
+      <Link to="/seller/pickup" className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:border-primary"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><Truck size={22}/></span><div className="min-w-0 flex-1"><h2 className="font-semibold">Pickup &amp; logistics</h2><p className="text-xs text-muted-foreground">Station partners, transport quotations and parcel tracking</p></div><ChevronRight size={20} className="shrink-0 text-muted-foreground"/></Link>
 
       {/* Sales performance */}
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">

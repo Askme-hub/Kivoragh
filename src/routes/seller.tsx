@@ -1,7 +1,6 @@
 import { createFileRoute, Navigate, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import {
   Package,
-  Store,
   Plus,
   User,
   ShoppingBag,
@@ -12,6 +11,7 @@ import {
   TicketPercent,
   Calculator,
   Users,
+  LayoutDashboard, MapPin, Sparkles,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SubscriptionAlert } from "@/components/SubscriptionAlert";
@@ -69,18 +69,20 @@ function SellerLayout() {
 
   const tabs: WorkspaceItem[] = [
     // Overview
-    { to: "/seller", label: "Dashboard", icon: Store, exact: true, group: "Overview", quick: true },
+    { to: "/seller", label: "Dashboard", icon: LayoutDashboard, exact: true, group: "Overview", quick: true },
 
     // Sell
-    { to: "/seller/products", label: "Products", icon: Package, group: "Sell", quick: true },
-    { to: "/seller/products/new", label: "Add product", icon: Plus, group: "Sell" },
-    { to: "/seller/orders", label: "Orders", icon: ShoppingBag, group: "Sell", quick: true },
-    { to: "/seller/pos", label: "POS", icon: Calculator, group: "Sell", quick: true },
+    { to: "/seller/products", label: "Products", icon: Package, group: "Operations", quick: true },
+    { to: "/seller/products/new", label: "Add product", icon: Plus, group: "Operations" },
+    { to: "/seller/orders", label: "Orders", icon: ShoppingBag, group: "Operations", quick: true },
+    { to: "/seller/pickup", label: "Pickup & logistics", icon: MapPin, group: "Operations", quick: true },
+    { to: "/seller/pos", label: "POS", icon: Calculator, group: "Operations" },
 
     // Money
-    { to: "/seller/wallet", label: "Wallet", icon: Wallet, group: "Money", quick: true },
-    { to: "/seller/subscription", label: "Plans", icon: Crown, group: "Money" },
-    { to: "/seller/coupons", label: "Coupons", icon: TicketPercent, group: "Money" },
+    { to: "/seller/wallet", label: "Wallet", icon: Wallet, group: "Finance", quick: true },
+    { to: "/seller/subscription", label: "Plans", icon: Crown, group: "Finance" },
+    { to: "/seller/coupons", label: "Coupons", icon: TicketPercent, group: "Marketing" },
+    { to: "/seller/captions", label: "AI captions", icon: Sparkles, group: "Marketing" },
 
     // Customers
     { to: "/seller/messages", label: "Messages", icon: MessageCircle, group: "Customers" },

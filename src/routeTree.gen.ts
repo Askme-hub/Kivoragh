@@ -73,6 +73,7 @@ import { Route as SellerReviewsRouteImport } from './routes/seller.reviews'
 import { Route as SellerStaffRouteImport } from './routes/seller.staff'
 import { Route as SellerSubscriptionRouteImport } from './routes/seller.subscription'
 import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
+import { Route as SellerPickupRouteImport } from './routes/seller.pickup'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
 import { Route as SubscriptionCallbackRouteImport } from './routes/subscription.callback'
 import { Route as ApiPublicMoolreWebhookRouteImport } from './routes/api/public/moolre-webhook'
@@ -408,6 +409,11 @@ const SellerWalletRoute = SellerWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => SellerRoute,
 } as any)
+const SellerPickupRoute = SellerPickupRouteImport.update({
+  id: '/pickup',
+  path: '/pickup',
+  getParentRoute: () => SellerRoute,
+} as any)
 const ShopSlugRoute = ShopSlugRouteImport.update({
   id: '/shop/$slug',
   path: '/shop/$slug',
@@ -541,6 +547,7 @@ export interface FileRoutesByFullPath {
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
+  '/seller/pickup': typeof SellerPickupRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -617,6 +624,7 @@ export interface FileRoutesByTo {
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
+  '/seller/pickup': typeof SellerPickupRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -698,6 +706,7 @@ export interface FileRoutesById {
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
+  '/seller/pickup': typeof SellerPickupRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -780,6 +789,7 @@ export interface FileRouteTypes {
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
+    | '/seller/pickup'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -856,6 +866,7 @@ export interface FileRouteTypes {
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
+    | '/seller/pickup'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -936,6 +947,7 @@ export interface FileRouteTypes {
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
+    | '/seller/pickup'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -1441,6 +1453,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerSubscriptionRouteImport
       parentRoute: typeof SellerRoute
     }
+    '/seller/pickup': {
+      id: '/seller/pickup'
+      path: '/pickup'
+      fullPath: '/seller/pickup'
+      preLoaderRoute: typeof SellerPickupRouteImport
+      parentRoute: typeof SellerRoute
+    }
     '/seller/wallet': {
       id: '/seller/wallet'
       path: '/wallet'
@@ -1631,6 +1650,7 @@ interface SellerRouteChildren {
   SellerReviewsRoute: typeof SellerReviewsRoute
   SellerStaffRoute: typeof SellerStaffRoute
   SellerSubscriptionRoute: typeof SellerSubscriptionRoute
+  SellerPickupRoute: typeof SellerPickupRoute
   SellerWalletRoute: typeof SellerWalletRoute
   SellerIndexRoute: typeof SellerIndexRoute
   SellerOrdersIdRoute: typeof SellerOrdersIdRoute
@@ -1650,6 +1670,7 @@ const SellerRouteChildren: SellerRouteChildren = {
   SellerReviewsRoute: SellerReviewsRoute,
   SellerStaffRoute: SellerStaffRoute,
   SellerSubscriptionRoute: SellerSubscriptionRoute,
+  SellerPickupRoute: SellerPickupRoute,
   SellerWalletRoute: SellerWalletRoute,
   SellerIndexRoute: SellerIndexRoute,
   SellerOrdersIdRoute: SellerOrdersIdRoute,
