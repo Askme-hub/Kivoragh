@@ -1,3 +1,5 @@
+import { PickupQuoteReview } from "@/components/PickupQuotePayment";
+import { Link } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, RefreshCw, Loader2 } from "lucide-react";
@@ -85,7 +87,8 @@ export function PartnerPickupQuotes({ items, accountId }: { items: Item[]; accou
     {workspace.isError && <p className="text-xs text-destructive">Unable to load quotations. Refresh to retry.</p>}
     {matching.map(q => <div key={q.id} className="space-y-1 rounded-lg border border-border p-3 text-xs">
       <p className="font-semibold">{q.station_name}</p><p className="capitalize">{q.status === "requested" ? "Awaiting seller quotation" : q.status}</p>
-      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}<p className="text-muted-foreground">Grouped checkout payment is not available yet.</p></>}
+      {q.status === "quoted" && <><p>Handling: {money(q.handling_fee)} · Transport: {money(q.transport_fee)}</p><p className="font-semibold">Delivery total: {money(q.delivery_total)}</p>{q.quote_expires_at && <p>Expires {new Date(q.quote_expires_at).toLocaleString()}</p>}<PickupQuoteReview quoteId={q.id} accountId={accountId} onPrepared={async()=>{await workspace.refetch();}}/></>}
+      {q.order_id&&<Link to="/orders/$id" params={{id:q.order_id}} className="block font-semibold text-primary">Open existing order</Link>}
       {["requested","quoted"].includes(q.status) && !q.order_id && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => cancel(q.id)}>Cancel quotation</Button>}
     </div>)}
     {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}

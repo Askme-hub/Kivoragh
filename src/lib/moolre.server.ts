@@ -114,3 +114,16 @@ export async function moolreMasterCollect(opts: { channel: MoolreChannel; payer:
   if (r.code === "TR099" || r.code === "TP18") return "prompt" as const;
   return "review" as const;
 }
+
+/** One reservation-authorized pickup payment request. No recursive continuation. */
+export async function moolrePickupCollect(opts:{channel:MoolreChannel;payer:string;amount:number;reference:string;otp?:string}){
+ if(process.env.KIVORA_PARTNER_PICKUP_PAYMENT_ENABLED!=="true")throw Error("Pickup payments disabled");
+ if(!/^KV-[a-f0-9]{12}-[0-9]+$/.test(opts.reference)||!/^0[0-9]{9}$/.test(opts.payer)||!["MTN","TELECEL","AT"].includes(opts.channel)||!Number.isFinite(opts.amount)||opts.amount<=0||opts.amount>1000000000||Math.abs(opts.amount*100-Math.round(opts.amount*100))>0.00001||(opts.otp!==undefined&&!/^\d{4,10}$/.test(opts.otp)))throw Error("Invalid pickup payment claim");
+ const {account}=creds();
+ const body:Record<string,unknown>={type:1,channel:opts.channel,currency:"GHS",payer:opts.payer,amount:opts.amount.toFixed(2),externalref:opts.reference,accountnumber:account,reference:"Kivora pickup order"};
+ if(opts.otp!==undefined)body.otpcode=opts.otp;
+ const r=await call("/open/transact/payment",body);
+ if(r.code==="TP14")return "otp_required" as const;
+ if(r.code==="TR099"||r.code==="TP18")return "prompt" as const;
+ return "review" as const;
+}

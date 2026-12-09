@@ -119,6 +119,8 @@ export const submitMoolreOtp = createServerFn({ method: "POST" })
     if (order.status === "cancelled" || order.payment_status === "failed" || order.payment_method !== "online") throw new Error("This payment request is closed. Check order status or contact support before paying again.");
     if (order.payment_status === "paid") return { next: "paid" as const };
     if (order.payment_status !== "pending") throw new Error("Payment request is no longer pending.");
+    const workspace=await(context.supabase as any).rpc("pickup_customer_payment_workspace",{_order_id:data.order_id});
+    if(workspace.error||workspace.data?.partner!==false||workspace.data?.grouped===true)throw Error("Use the dedicated order payment workflow.");
     const r = await moolreCollect({ channel: data.channel, payer: data.payer, amount: Number(order.total) - Number(order.store_credit_applied ?? 0), externalref: order.payment_reference!, otpcode: data.otp });
     if (r.next === "error") throw new Error(r.message);
     if (r.next === "otp") throw new Error("That code didn't work. Check the SMS and try again.");

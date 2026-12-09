@@ -1,3 +1,4 @@
+import { PickupPaymentRecovery } from "@/components/PickupQuotePayment";
 import { PickupCustomerCollection } from "@/components/PickupCustomerCollection";
 import { OrderTracking } from "@/components/OrderTracking";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -440,6 +441,7 @@ function OrderDetails() {
       </div>
 
       <OrderTracking orderId={data.id} userId={data.user_id} />
+      {data.delivery_type==="pickup"&&<PickupPaymentRecovery key={data.id} orderId={data.id} accountId={data.user_id}/>}
       {data.delivery_type==="pickup"&&<PickupCustomerCollection key={data.id} orderId={data.id} ownerId={data.user_id}/> }
 
       {/* Delivery / Shipping Card */}
