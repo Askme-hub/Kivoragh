@@ -28,6 +28,7 @@ function ParcelSlip() {
   if (isError) return <p className="p-6 text-sm">Unable to verify order and parcel details. <button onClick={()=>refetch()}>Retry</button></p>;
   if (!o) return <p className="p-6 text-sm">Order not found.</p>;
 
+  if(o.pickup_verification_unavailable)return <p className="p-6 text-sm">Pickup assignment could not be verified. Printing is blocked for privacy. <button onClick={()=>refetch()} className="font-semibold text-primary">Retry</button></p>;
   const partner=o.partner_pickup;
   if(partner&&(!partner.barcode||!/^KVP-[a-f0-9]{32}$/.test(partner.barcode)||o.payment_status!=="paid"||o.status==="cancelled"))return <p className="p-6 text-sm">Pickup slip unavailable until the eligible parcel is prepared and payment verified. <Link to="/seller/orders/$id" params={{id}}>Back to order</Link></p>;
   const cod = o.payment_method === "cod";

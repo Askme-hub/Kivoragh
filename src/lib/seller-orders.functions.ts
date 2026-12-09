@@ -35,6 +35,7 @@ export type SellerOrder = {
   payment_method: string;
   order_total: number;
   sole_seller: boolean;
+  pickup_verification_unavailable?: boolean;
   partner_pickup?: { station_name:string; station_code:string; station_address:string; station_town:string; station_region:string; parcel_id:string|null; barcode:string|null; status:string|null; parcel_size:string; enabled:boolean } | null;
   food_order: { fulfillment_method: string; requested_for: string | null; preparation_minutes: number; status: string; delivery_fee: number } | null;
   shop: {
@@ -150,16 +151,14 @@ export const getSellerOrder = createServerFn({ method: "GET" })
     const list = await buildSellerOrders(context.userId, context.supabase, data.orderId);
     const order=list[0];
     if(!order)return null;
-    // Restrict privileged reads to the already-authorized seller and exact order.
-    const {data:a,error}=await (supabaseAdmin as any).from("pickup_order_assignments").select("station_snapshot,parcel_size").eq("order_id",data.orderId).eq("seller_id",context.userId).maybeSingle();
-    if(error)throw new Error("Unable to verify pickup assignment. Retry before fulfilling.");
-    if(!a)return {...order,partner_pickup:null};
-    const [p,cfg]=await Promise.all([(supabaseAdmin as any).from("pickup_parcels").select("id,barcode,status").eq("order_id",data.orderId).eq("seller_id",context.userId).maybeSingle(),(supabaseAdmin as any).from("pickup_settings").select("parcel_operations_enabled").eq("id",true).single()]);
-    if(p.error||cfg.error)throw new Error("Unable to verify parcel information. Retry before fulfilling.");
-    let collected=false;
-    if(p.data){const r=await (supabaseAdmin as any).from("pickup_collection_proofs").select("parcel_id").eq("parcel_id",p.data.id).maybeSingle();if(r.error)throw new Error("Unable to verify collection status.");collected=!!r.data;}
-    const s=a.station_snapshot??{};
-    return {...order,partner_pickup:{station_name:String(s.name??""),station_code:String(s.station_code??""),station_address:String(s.address??""),station_town:String(s.town??""),station_region:String(s.region??""),parcel_size:String(a.parcel_size),parcel_id:p.data?.id??null,barcode:p.data?.barcode??null,status:collected?"collected":p.data?.status??null,enabled:cfg.data?.parcel_operations_enabled===true}};
+    // Door orders are independent of the pickup subsystem. Partner assignments
+    // are created with delivery_type=pickup. Unknown delivery types fail closed.
+    if(order.delivery_type==="door")return {...order,partner_pickup:null,pickup_verification_unavailable:false} as SellerOrder;
+    const {data:pickup,error}=await (context.supabase as any).rpc("pickup_seller_order_context",{_order_id:data.orderId});
+    if(error||typeof pickup?.partner!=="boolean"){
+      return {...order,partner_pickup:null,pickup_verification_unavailable:true} as SellerOrder;
+    }
+    return {...order,partner_pickup:pickup.partner?pickup.details:null,pickup_verification_unavailable:false} as SellerOrder;
   });
 
 
@@ -326,9 +325,16 @@ export const updateItemFulfillment = createServerFn({ method: "POST" })
     if (loadErr) throw new Error(loadErr.message);
     if (!existing?.length) throw new Error("No matching order items found");
 
-    const {data:partner,error:partnerError}=await (supabaseAdmin as any).from("pickup_order_assignments").select("order_id").eq("seller_id",userId).in("order_id",[...new Set(existing.map(row=>row.order_id))]).limit(1);
-    if(partnerError)throw new Error("Unable to verify pickup assignment.");
-    if(partner?.length)throw new Error("Use the pickup parcel workflow for this order.");
+    // Ordinary delivery updates must not depend on pickup table privileges.
+    const ids=[...new Set(existing.map(row=>row.order_id))];
+    const {data:deliveryOrders,error:deliveryError}=await supabase.from("orders").select("id,delivery_type").in("id",ids);
+    if(deliveryError||!deliveryOrders||deliveryOrders.length!==ids.length)throw new Error("Unable to verify delivery type.");
+    for(const order of deliveryOrders){
+      if(order.delivery_type==="door")continue;
+      const {data:pickup,error}=await (supabase as any).rpc("pickup_seller_order_context",{_order_id:order.id});
+      if(error||typeof pickup?.partner!=="boolean")throw new Error("Unable to verify pickup assignment.");
+      if(pickup.partner)throw new Error("Use the pickup parcel workflow for this order.");
+    }
     for (const row of existing) {
       const current = String(row.fulfillment_status ?? "processing").toLowerCase();
       const currentRank = rank[current] ?? 0;
