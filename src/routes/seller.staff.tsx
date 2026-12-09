@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState,useRef } from "react";
 import { Users, UserPlus, Copy, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,6 +24,8 @@ function StaffPage() {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
+  const lock=useRef(false);
+  const [tab,setTab]=useState("members"),[filter,setFilter]=useState("all"),[search,setSearch]=useState("");
   const query = useQuery({
     queryKey: ["store-staff", user?.id],
     enabled: !!user,
@@ -36,10 +38,11 @@ function StaffPage() {
     refetchInterval: 15000,
   });
   const rows = query.data ?? [];
+  const visible=rows.filter(r=>(filter==="all"||r.status===filter)&&[r.employee_name,r.account_name].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const link = invite && typeof window !== "undefined" ? (window.location.hostname==="seller.kivoragh.shop"?"https://pos.kivoragh.shop":window.location.origin) + "/staff-invite#invite=" + invite.invitation_token : "";
   const create = async () => {
-    if (busy || name.trim().length < 2 || name.trim().length > 100) return;
-    setBusy("create"); setFeedback(""); setInvite(null);
+    if (lock.current||busy || name.trim().length < 2 || name.trim().length > 100) return;
+    lock.current=true;setBusy("create"); setFeedback(""); setInvite(null);
     try {
       const { data, error } = await supabase.rpc("create_store_staff_invite", { _employee_name: name.trim() });
       if (error) throw error;
@@ -48,23 +51,23 @@ function StaffPage() {
       setInvite(value); setName(""); toast.success("Invitation created");
       await query.refetch();
     } catch (e: any) { setFeedback(e?.message ?? "Could not create invitation"); }
-    finally { setBusy(null); }
+    finally { lock.current=false;setBusy(null); }
   };
   const manage = async (member: Member, action: "approve" | "suspend" | "restore" | "revoke") => {
-    if (busy) return;
+    if (lock.current||busy) return;
     const prompt = action === "approve"
       ? "Confirm this is the intended employee. Verify their account identity with them before approving. They will receive cashier POS access."
       : action === "revoke" ? "Permanently revoke this membership? This cannot be restored from this page."
       : action === "suspend" ? "Suspend this employee's store access?" : "Restore this employee's store access?";
     if (!window.confirm(prompt)) return;
-    setBusy(member.id); setFeedback("");
+    lock.current=true;setBusy(member.id); setFeedback("");
     try {
       const { error } = await supabase.rpc("manage_store_staff_member", { _membership_id: member.id, _action: action });
       if (error) throw error;
       if (invite?.membership_id === member.id && action === "revoke") setInvite(null);
       toast.success("Membership updated"); await query.refetch();
     } catch(e: any) { setFeedback(e?.message ?? "Could not update membership"); }
-    finally { setBusy(null); }
+    finally { lock.current=false;setBusy(null); }
   };
   const copy = async () => {
     if (!link) return;
@@ -73,8 +76,8 @@ function StaffPage() {
   };
   return (
     <div className="dashboard-canvas mx-auto max-w-5xl min-w-0 space-y-5 p-3 sm:p-6">
-      <header className="rounded-3xl bg-[#26231f] p-5 text-white">
-        <Users size={30} className="text-[#ffb76c]" />
+      <header className="rounded-3xl bg-[linear-gradient(120deg,#23163d,#482878)] p-5 text-white">
+        <Users size={30} className="text-white/90" />
         <h1 className="mt-3 font-display text-2xl font-bold">Staff & Permissions</h1>
         <p className="mt-1 text-sm text-white/75">Invite your cashiers and manage their membership without sharing your seller password.</p>
         <p className="mt-3 text-xs text-white/75">Active employees can open their assigned store’s cashier POS.</p>
@@ -82,7 +85,8 @@ function StaffPage() {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[[ "Active", "active" ], ["Awaiting approval", "pending"], ["Invited", "invited"], ["Suspended", "suspended"]].map(([label,status]) => <div key={status} className="rounded-2xl border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{query.isSuccess ? rows.filter(r=>r.status===status).length : "—"}</p></div>)}
       </div>
-      <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
+      <div className="flex flex-wrap gap-2">{[{id:"members",label:"Employees"},{id:"performance",label:"Sales performance"},{id:"shifts",label:"Shifts & cash"}].map(t=><button key={t.id} type="button" disabled={!!busy} aria-pressed={tab===t.id} onClick={()=>{setTab(t.id);setInvite(null);}} className={"min-h-11 flex-1 rounded-lg border px-3 text-sm font-semibold "+(tab===t.id?"bg-primary text-primary-foreground border-primary":"bg-card border-border")}>{t.label}</button>)}</div>
+      {tab==="members"&&<><section className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <h2 className="flex items-center gap-2 font-bold"><UserPlus size={20} className="text-primary"/> Invite a cashier</h2>
         <form onSubmit={e=>{e.preventDefault();void create();}} className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="min-w-0 flex-1 text-xs font-semibold">Employee name<input value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={100} placeholder="Full name" className="mt-1 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base"/></label>
@@ -99,9 +103,10 @@ function StaffPage() {
       {feedback && <p role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive break-words">{feedback}</p>}
       <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <div className="flex items-center justify-between gap-2"><h2 className="font-bold">Store employees</h2><button className={control} onClick={()=>void query.refetch()} disabled={query.isFetching}><RefreshCw size={15} className="mr-1 inline"/>Refresh</button></div>
-        {query.isError ? <p role="alert" className="text-sm text-destructive">Unable to load memberships. Refresh to retry.</p> : query.isPending ? <p className="text-sm text-muted-foreground">Loading staff…</p> : !rows.length ? <p className="py-5 text-center text-sm text-muted-foreground">No employees yet. Create your first invitation above.</p> : <div className="divide-y divide-border">
-          {rows.map(m=><article key={m.id} className="py-4 space-y-2"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-bold break-words">{m.employee_name}</p><p className="text-xs text-muted-foreground capitalize">{m.role}</p></div><span className="rounded-full bg-muted px-2 py-1 text-xs font-semibold">{statusLabel[m.status]??m.status}</span></div>
-          {m.employee_user_id && <div className="rounded-lg bg-muted/50 p-2 text-xs break-all"><p>Account name: {m.account_name??"Not provided"}</p><p>Account ID: {m.employee_user_id}</p></div>}
+        <div className="flex flex-wrap gap-2"><input aria-label="Search employees" placeholder="Search employee name" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm"/><select aria-label="Employee status" value={filter} onChange={e=>setFilter(e.target.value)} className="min-h-11 rounded-lg border border-border bg-background px-2 text-sm"><option value="all">All statuses</option>{Object.entries(statusLabel).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+        {query.isError ? <p role="alert" className="text-sm text-destructive">Unable to load memberships. Refresh to retry.</p> : query.isPending ? <p className="text-sm text-muted-foreground">Loading staff…</p> : !visible.length ? <p className="py-5 text-center text-sm text-muted-foreground">{rows.length?"No matching employees.":"No employees yet. Create your first invitation above."}</p> : <div className="divide-y divide-border">
+          {visible.map(m=><article key={m.id} className="py-4 space-y-2"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-bold break-words">{m.employee_name}</p><p className="text-xs text-muted-foreground capitalize">{m.role}</p></div><span className="rounded-full bg-muted px-2 py-1 text-xs font-semibold">{statusLabel[m.status]??m.status}</span></div>
+          {m.employee_user_id && <div className="rounded-lg bg-muted/50 p-2 text-xs break-all"><p>Account name: {m.account_name??"Not provided"}</p><p>{m.status==="pending"?"Account ID: "+m.employee_user_id:"Account ID: •••• "+m.employee_user_id.slice(-8)}</p></div>}
           {m.status==="pending"&&<p className="text-xs text-muted-foreground">Confirm the employee's account ID in person before approving.</p>}
           {m.status==="invited"&&<p className="text-xs text-muted-foreground">Expires {new Date(m.invitation_expires_at).toLocaleString()}</p>}
           <div className="flex flex-wrap gap-2">
@@ -112,8 +117,9 @@ function StaffPage() {
           </div></article>)}
         </div>}
       </section>
-      {user && <StaffPerformance key={"performance:"+user.id} userId={user.id} members={rows}/>}
-      {user && <OwnerShiftPanel key={user.id} userId={user.id}/>}
+      </>}
+      {tab==="performance"&&user && <StaffPerformance key={"performance:"+user.id} userId={user.id} members={rows}/>}
+      {tab==="shifts"&&user && <OwnerShiftPanel key={user.id} userId={user.id}/>}
       <section className="rounded-2xl border border-border bg-card p-4"><h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={20} className="text-primary"/> Cashier access</h2><p className="mt-2 text-sm text-muted-foreground">The cashier workspace is limited to sales, barcode scanning, receipts and the employee's own transactions. No store wallet, withdrawals, subscriptions, product price changes or staff management privileges are granted by a membership.</p></section>
     </div>
   );

@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState, useEffect,useRef } from "react";
 import { LocationPicker,coordinates,type Coordinates } from "@/components/LocationPicker";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,7 +19,7 @@ const GH_REGIONS = [
 
 function SellerProfilePage() {
   const { user } = useAuth();
-  const { data: profile, refetch } = useSellerProfile(user);
+  const { data: profile, refetch,isLoading,isError } = useSellerProfile(user);
   const [shop, setShop] = useState("");
   const [bio, setBio] = useState("");
   const [phone, setPhone] = useState("");
@@ -38,6 +38,9 @@ function SellerProfilePage() {
   const [pickupFee, setPickupFee] = useState("10");
   const [pickupPoint,setPickupPoint]=useState<Coordinates|null>(null);
   const [busy, setBusy] = useState(false);
+  const lock=useRef(false),uploadLock=useRef(false);
+  const [foodReady,setFoodReady]=useState(false);
+  const [tab,setTab]=useState("business");
   const [foodSeller, setFoodSeller] = useState(false);
   const [foodAccepting, setFoodAccepting] = useState(false);
   const [foodOpensAt, setFoodOpensAt] = useState("08:00");
@@ -69,9 +72,12 @@ function SellerProfilePage() {
 
   useEffect(() => {
     if (!user) return;
+    setFoodReady(false);
     let active = true;
     void (supabase as any).from("food_seller_settings").select("*").eq("seller_id", user.id).maybeSingle().then(({ data, error }: any) => {
-      if (!active || error || !data) return;
+      if (!active || error) return;
+      setFoodReady(true);
+      if(!data)return;
       setFoodSeller(Boolean(data.is_food_seller));
       setFoodAccepting(Boolean(data.accepting_orders));
       setFoodOpensAt(String(data.opens_at ?? "08:00").slice(0, 5));
@@ -84,49 +90,63 @@ function SellerProfilePage() {
   }, [user?.id]);
 
   if (!user) return <p className="p-6 text-sm">Please log in.</p>;
+  if(isLoading)return <div className="space-y-3 p-4" aria-label="Loading shop settings">{[1,2,3].map(n=><div key={n} className="h-24 animate-pulse rounded-xl bg-muted"/>)}</div>;
+  if(isError)return <p role="alert" className="p-6 text-sm">Unable to load shop settings. <button type="button" className="text-primary" onClick={()=>refetch()}>Retry</button></p>;
   if (!profile) return <p className="p-6 text-sm">No shop yet — submit an application from the Dashboard.</p>;
 
-  const upload = async (file: File, kind: "logo" | "banner") => {
-    setUploading(kind);
-    const ext = file.name.split(".").pop() || "jpg";
-    const path = `${user.id}/store/${kind}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: true });
-    setUploading(null);
-    if (error) return toast.error(error.message);
-    const { data } = supabase.storage.from("product-images").getPublicUrl(path);
-    if (kind === "logo") setLogoUrl(data.publicUrl);
-    else setBannerUrl(data.publicUrl);
-    toast.success(`${kind === "logo" ? "Logo" : "Cover"} uploaded — remember to save`);
+  const uploadFile=async(file:File,kind:"logo"|"banner")=>{
+    if(!file.type.startsWith("image/")||file.size>5*1024*1024)throw Error("Choose an image up to 5 MB");
+    const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-zA-Z0-9]/g,"").slice(0,8)||"jpg";
+    const path=user.id+"/store/"+kind+"-"+crypto.randomUUID()+"."+ext;
+    const {error}=await supabase.storage.from("product-images").upload(path,file,{upsert:false,contentType:file.type});
+    if(error)throw error;
+    const {data}=supabase.storage.from("product-images").getPublicUrl(path);
+    if(kind==="logo")setLogoUrl(data.publicUrl);else setBannerUrl(data.publicUrl);
+    toast.success("Image uploaded — save changes to publish it");
   };
-
-
-  const autoDesign = async (kind: "logo" | "banner") => {
-    if (!shop.trim()) return toast.error("Enter your shop name first");
-    const details = { shop_name: shop.trim(), slug: "", location, business_category: bizCat };
-    const canvas = kind === "logo" ? await renderShopLogo(details) : await renderShopCover(details);
-    const blob = await canvasToBlob(canvas);
-    await upload(new File([blob], `${kind}.png`, { type: "image/png" }), kind);
+  const runUpload=async(kind:"logo"|"banner",make:()=>Promise<File>)=>{
+    if(uploadLock.current||lock.current)return;
+    uploadLock.current=true;setUploading(kind);
+    try{await uploadFile(await make(),kind);}catch(e:any){toast.error(e?.message??"Image upload failed");}finally{uploadLock.current=false;setUploading(null);}
+  };
+  const upload=(file:File,kind:"logo"|"banner")=>runUpload(kind,async()=>file);
+  const autoDesign=(kind:"logo"|"banner")=>{
+    if(!shop.trim())return toast.error("Enter your shop name first");
+    return runUpload(kind,async()=>{
+      const details={shop_name:shop.trim(),slug:"",location,business_category:bizCat};
+      const canvas=kind==="logo"?await renderShopLogo(details):await renderShopCover(details);
+      return new File([await canvasToBlob(canvas)],kind+".png",{type:"image/png"});
+    });
   };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pickupEnabled && !pickupStation.trim()) {
+    if(lock.current||uploadLock.current)return;
+    if(!shop.trim()){setTab("business");return toast.error("Enter your shop name");}
+    if(tab==="food"&&!foodReady)return toast.error("Food settings unavailable");
+    if(tab==="delivery"&&(!Number.isFinite(Number(doorFee))||Number(doorFee)<0||!Number.isFinite(Number(pickupFee))||Number(pickupFee)<0))return toast.error("Enter valid delivery fees");
+    if (tab==="delivery" && pickupEnabled && !pickupStation.trim()) {
       return toast.error("Enter a pickup station name or turn pickup off");
     }
-    setBusy(true);
-    const { error } = await supabase
+    lock.current=true;setBusy(true);
+    try{
+    if(tab==="food"){
+      const prep=Number(foodPrepMinutes);if(!Number.isInteger(prep)||prep<0||prep>1440)throw Error("Enter a preparation time from 0 to 1440 minutes");
+      const {error}=await (supabase as any).from("food_seller_settings").upsert({seller_id:user.id,is_food_seller:foodSeller,accepting_orders:foodSeller&&foodAccepting,opens_at:foodOpensAt,closes_at:foodClosesAt,days_open:foodDays,default_preparation_minutes:prep,scheduled_orders_enabled:foodScheduled},{onConflict:"seller_id"});
+      if(error)throw error;toast.success("Food settings saved");return;
+    }
+    const { data,error } = await supabase
       .from("seller_profiles")
-      .update({
-        shop_name: shop,
+      .update((tab==="business"?{
+        shop_name: shop.trim(),
         bio: bio || null,
         phone: phone || null,
         whatsapp_number: whatsapp || null,
         location: location || null,
         store_region: storeRegion,
-        deliver_all_regions: allRegions,
         business_category: bizCat || null,
-        logo_url: logoUrl || null,
-        banner_url: bannerUrl || null,
+      }:tab==="branding"?{logo_url:logoUrl||null,banner_url:bannerUrl||null}:{
+        deliver_all_regions:allRegions,
         door_delivery_fee: Math.max(0, Number(doorFee) || 0),
 
         pickup_enabled: pickupEnabled,
@@ -135,44 +155,34 @@ function SellerProfilePage() {
         pickup_fee: Math.max(0, Number(pickupFee) || 0),
         pickup_latitude:pickupEnabled?pickupPoint?.lat??null:null,
         pickup_longitude:pickupEnabled?pickupPoint?.lng??null:null,
-      } as any)
-      .eq("user_id", user.id);
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    const { error: foodError } = await (supabase as any).from("food_seller_settings").upsert({
-      seller_id: user.id,
-      is_food_seller: foodSeller,
-      accepting_orders: foodSeller && foodAccepting,
-      opens_at: foodOpensAt,
-      closes_at: foodClosesAt,
-      days_open: foodDays,
-      default_preparation_minutes: Math.max(0, Math.min(1440, Number(foodPrepMinutes) || 0)),
-      scheduled_orders_enabled: foodScheduled,
-    }, { onConflict: "seller_id" });
-    if (foodError) return toast.error(`Shop saved, but food settings could not be saved: ${foodError.message}`);
-    toast.success("Shop updated");
-    refetch();
+      }) as any)
+      .eq("user_id", user.id).select("user_id");
+    if(error||data?.length!==1)throw Error(error?.message??"Save not confirmed");
+    toast.success("Settings saved");await refetch();
+    }catch(e:any){toast.error(e?.message??"Unable to save settings");}finally{lock.current=false;setBusy(false);}
+
   };
 
-  const inputCls = "w-full border-2 border-border rounded-md px-4 py-3 bg-background text-foreground outline-none focus:border-primary";
+  const inputCls = "min-h-11 w-full min-w-0 border border-border rounded-xl px-3 py-3 bg-background text-foreground outline-none focus:border-primary";
 
   return (
-    <form onSubmit={save} className="p-4 max-w-2xl mx-auto space-y-3 md:p-6">
-      <h2 className="text-xl font-bold text-foreground">Shop Details</h2>
+    <form onSubmit={save} className="dashboard-canvas mx-auto w-full min-w-0 max-w-5xl space-y-4 px-3 py-4 sm:px-5 lg:px-6">
+      <p className="text-xs text-muted-foreground">Shop / Settings</p><h1 className="text-2xl font-bold">Shop settings</h1>
       <p className="text-xs text-muted-foreground">Status: <span className="font-bold uppercase">{profile.status}</span></p>
 
-      <SellerVerification
+      <div className="flex flex-wrap gap-2">{[{id:"business",label:"Business information"},{id:"branding",label:"Branding"},{id:"delivery",label:"Delivery"},{id:"food",label:"Food & groceries"},{id:"verification",label:"Verification"}].map(t=><button key={t.id} type="button" disabled={busy||!!uploading} aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={"min-h-11 rounded-lg border px-3 text-sm font-semibold "+(tab===t.id?"bg-primary text-primary-foreground border-primary":"bg-card border-border")}>{t.label}</button>)}</div>
+      {tab==="verification"&&<SellerVerification
         userId={user.id}
         status={profile.status}
         verificationStatus={(profile as any).verification_status ?? "not_verified"}
         onChanged={() => refetch()}
-      />
+      />}
 
-      {(profile as any).slug && (
+      {tab==="branding"&&(profile as any).slug && (
         <div className="rounded-xl bg-primary-soft px-4 py-3">
           <p className="text-xs font-semibold text-muted-foreground">Your public store link</p>
           <a
-            href={`/shop/${(profile as any).slug}`}
+            href={`https://kivoragh.shop/shop/${encodeURIComponent((profile as any).slug)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="break-all text-sm font-bold text-primary"
@@ -187,7 +197,7 @@ function SellerProfilePage() {
         </div>
       )}
 
-      {(profile as any).slug && (
+      {tab==="branding"&&(profile as any).slug && (
         <details className="rounded-xl border border-border bg-card p-4">
           <summary className="cursor-pointer text-sm font-bold text-foreground">Shop card & flyer (with QR code)</summary>
           <p className="mb-3 mt-1 text-xs text-muted-foreground">Download a free card to print or share on WhatsApp. Customers scan the QR code to open your shop.</p>
@@ -206,32 +216,26 @@ function SellerProfilePage() {
         </details>
       )}
 
-      <input value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Shop name" className={inputCls} />
-      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (private)" className={inputCls} />
-      <input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp number (shown on your store)" className={inputCls} />
+      {tab==="business"&&<section className="space-y-3 rounded-xl border border-border bg-card p-4"><h2 className="font-bold">Business information</h2>
+      <label className="block text-sm font-semibold">Shop name<input aria-label="Shop name" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Shop name" className={inputCls} /></label>
+      <label className="block text-sm font-semibold">Private phone<input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (private)" className={inputCls} /></label>
+      <label className="block text-sm font-semibold">Public WhatsApp<input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp number (shown on your store)" className={inputCls} /></label>
       <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location e.g. Adum, Kumasi" className={inputCls} />
       <div>
         <label className="mb-1 block text-xs font-semibold text-muted-foreground">Store region (Pay on Delivery is only offered to buyers in this region)</label>
         <select value={storeRegion} onChange={(e) => setStoreRegion(e.target.value)} className={inputCls}>
           {GH_REGIONS.map((r) => <option key={r}>{r}</option>)}
         </select>
-        <label className="mt-2 flex items-start gap-2 rounded-md border-2 border-border p-3 text-sm text-foreground">
-          <input type="checkbox" checked={allRegions} onChange={(e) => setAllRegions(e.target.checked)} className="mt-1 accent-primary" />
-          <span>
-            <span className="font-semibold">Deliver to all regions</span>
-            <span className="block text-xs text-muted-foreground">Let buyers anywhere in Ghana order your products with Pay on Delivery. Leave off to accept Pay on Delivery only in your store region.</span>
-          </span>
-        </label>
       </div>
       <input value={bizCat} onChange={(e) => setBizCat(e.target.value)} placeholder="Business category e.g. Electronics" className={inputCls} />
-      <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={4} placeholder="About your shop" className={inputCls} />
+      <textarea aria-label="About your shop" value={bio} onChange={(e) => setBio(e.target.value)} rows={4} placeholder="About your shop" className={inputCls} /></section>}
 
-      <div className="grid grid-cols-2 gap-3">
+      {tab==="branding"&&<section className="space-y-3 rounded-xl border border-border bg-card p-4"><h2 className="font-bold">Shop branding</h2><div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-semibold text-muted-foreground">Shop logo</label>
           {logoUrl && <img src={logoUrl} alt="Shop logo" className="mb-2 h-16 w-16 rounded-xl object-cover" />}
           <input
-            type="file" accept="image/*"
+            type="file" accept="image/*" disabled={busy||!!uploading}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f, "logo"); }}
             className="w-full text-xs text-muted-foreground"
           />
@@ -243,7 +247,7 @@ function SellerProfilePage() {
           <label className="mb-1 block text-xs font-semibold text-muted-foreground">Cover image</label>
           {bannerUrl && <img src={bannerUrl} alt="Store cover" className="mb-2 h-16 w-full rounded-xl object-cover" />}
           <input
-            type="file" accept="image/*"
+            type="file" accept="image/*" disabled={busy||!!uploading}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f, "banner"); }}
             className="w-full text-xs text-muted-foreground"
           />
@@ -252,10 +256,11 @@ function SellerProfilePage() {
           </button>
         </div>
       </div>
-      {uploading && <p className="text-xs text-muted-foreground">Uploading {uploading}…</p>}
+      {uploading && <p role="status" className="text-xs text-muted-foreground">Uploading {uploading}…</p>}</section>}
 
 
-      <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+      {tab==="food"&&<div className="space-y-3 rounded-xl border border-border bg-card p-4">
+        {!foodReady&&<p role="status" className="text-sm text-muted-foreground">Food settings are loading or unavailable. Saving is disabled until loaded.</p>}
         <div>
           <h3 className="font-bold text-foreground">Food &amp; Groceries</h3>
           <p className="mt-1 text-xs text-muted-foreground">Enable this if your business sells prepared meals, groceries, baked goods, snacks or drinks. Food ordering is separate from your ordinary product listings.</p>
@@ -280,11 +285,18 @@ function SellerProfilePage() {
           <label className="flex items-start gap-2 text-sm text-foreground"><input type="checkbox" checked={foodScheduled} onChange={(e) => setFoodScheduled(e.target.checked)} className="mt-1" /><span><span className="font-semibold">Allow scheduled food orders</span><span className="block text-xs text-muted-foreground">Let customers choose a later collection or delivery time. Scheduling controls will be added in a later phase.</span></span></label>
           <p className="text-[11px] text-muted-foreground">Timezone: Ghana (Africa/Accra). Delivery charges continue to use your existing seller delivery settings; pickup uses your existing pickup settings.</p>
         </div>}
-      </div>
+      </div>}
 
-      <div className="pt-2 border-t border-border space-y-3">
+      {tab==="delivery"&&<div className="space-y-3 rounded-xl border border-border bg-card p-4">
 
-        <h3 className="font-bold text-foreground">Delivery Settings</h3>
+        <h3 className="font-bold text-foreground">Delivery Settings</h3>        <label className="mt-2 flex items-start gap-2 rounded-md border-2 border-border p-3 text-sm text-foreground">
+          <input type="checkbox" checked={allRegions} onChange={(e) => setAllRegions(e.target.checked)} className="mt-1 accent-primary" />
+          <span>
+            <span className="font-semibold">Deliver to all regions</span>
+            <span className="block text-xs text-muted-foreground">Offer delivery across Ghana where available. Pay on Delivery remains subject to Kivora's separate eligibility rules.</span>
+          </span>
+        </label>
+<p className="text-xs text-muted-foreground">Manage partnered Kivora pickup stations in <Link to="/seller/pickup" className="font-semibold text-primary">Pickup & logistics</Link>.</p>
 
         <div>
           <label className="block text-xs font-semibold text-muted-foreground mb-1">Door delivery fee (GH₵)</label>
@@ -298,7 +310,7 @@ function SellerProfilePage() {
 
         <label className="flex items-center gap-2 text-sm font-medium text-foreground">
           <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} />
-          Offer a pickup station
+          Offer seller-managed pickup
         </label>
 
         {pickupEnabled && (
@@ -324,11 +336,11 @@ function SellerProfilePage() {
             <LocationPicker key={JSON.stringify([pickupStation,pickupRegion])} value={pickupPoint} onChange={setPickupPoint} publicPoint disabled={busy}/>
           </div>
         )}
-      </div>
+      </div>}
 
-      <button disabled={busy} className="w-full bg-primary text-primary-foreground font-bold py-3 rounded-md disabled:opacity-60">
+      {tab!=="verification"&&<button disabled={busy||!!uploading||(tab==="food"&&!foodReady)} className="w-full bg-primary text-primary-foreground font-bold py-3 rounded-md disabled:opacity-60">
         {busy ? "Saving…" : "Save changes"}
-      </button>
+      </button>}
     </form>
   );
 }
