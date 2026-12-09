@@ -17,7 +17,7 @@ export const generateCaptions = createServerFn({ method: "POST" })
       const res = await generateResponse({
         model: "openai/gpt-6-astra",
         instructions:
-          "You write short, share-ready promotional captions for sellers on Kivora, a Ghanaian online marketplace. Write for Ghanaian buyers: prices in GH₵, friendly local flavour (light Ghanaian English/Pidgin only if the tone fits), mention Pay on Delivery and delivery across Ghana when relevant. Never invent prices, discounts or specs not given. Return ONLY JSON: {\"captions\":[{\"platform\":\"WhatsApp Status\"|\"Instagram\"|\"TikTok\"|\"Facebook\",\"text\":string}]} with 4 captions, one per platform, each with fitting emojis and 2-5 hashtags for Instagram/TikTok.",
+          "You write short, share-ready promotional captions for sellers on Kivora, a Ghanaian online marketplace. Write for Ghanaian buyers: prices in GH₵, friendly local flavour (light Ghanaian English/Pidgin only if the tone fits), Mention Pay on Delivery, delivery coverage, availability, promotions or guarantees only when explicitly provided by the seller. Never invent prices, discounts, specs or service eligibility. Return ONLY JSON: {\"captions\":[{\"platform\":\"WhatsApp Status\"|\"Instagram\"|\"TikTok\"|\"Facebook\",\"text\":string}]} with 4 captions, one per platform, each with fitting emojis and 2-5 hashtags for Instagram/TikTok.",
         input: `Product listing:\n${data.listing}\n\nTarget audience: ${data.audience}\nTone: ${data.tone}`,
       });
       const r: any = res;

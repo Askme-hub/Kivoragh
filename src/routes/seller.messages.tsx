@@ -17,5 +17,5 @@ function SellerMessages() {
   const { user, loading } = useAuth();
   const { c } = Route.useSearch();
   if (loading || !user) return null;
-  return <MessagesPage userId={user.id} initialConversationId={c} />;
+  return <MessagesPage key={user.id} sellerWorkspace userId={user.id} initialConversationId={c} />;
 }

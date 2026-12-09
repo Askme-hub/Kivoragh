@@ -144,11 +144,12 @@ export function useSellerReply() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { review_id: string; reply: string }) => {
-      const { error } = await supabase
+      const {data:auth}=await supabase.auth.getUser();if(!auth.user)throw Error("Sign in required");
+      const { data,error } = await supabase
         .from("reviews")
         .update({ seller_reply: input.reply.trim() || null, seller_replied_at: new Date().toISOString() })
-        .eq("id", input.review_id);
-      if (error) throw error;
+        .eq("id", input.review_id).eq("seller_id",auth.user.id).select("id");
+      if (error||data?.length!==1) throw Error(error?.message??"Reply not confirmed");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["reviews"] });

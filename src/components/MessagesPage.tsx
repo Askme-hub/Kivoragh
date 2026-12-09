@@ -8,13 +8,16 @@ import { cn } from "@/lib/utils";
 export function MessagesPage({
   userId,
   initialConversationId,
+  sellerWorkspace=false,
 }: {
   userId: string;
   initialConversationId?: string;
+  sellerWorkspace?:boolean;
 }) {
-  const { data: conversations, isLoading } = useConversations(userId);
+  const { data: conversations, isLoading,isError,refetch } = useConversations(userId);
   const [activeId, setActiveId] = useState<string | null>(initialConversationId ?? null);
   const [q, setQ] = useState("");
+  const [unreadOnly,setUnreadOnly]=useState(false);
 
   useEffect(() => {
     if (initialConversationId) setActiveId(initialConversationId);
@@ -27,20 +30,21 @@ export function MessagesPage({
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    if (!term) return conversations ?? [];
-    return (conversations ?? []).filter(
+    const rows=(conversations??[]).filter(c=>!unreadOnly||(c.unread??0)>0);
+    if (!term) return rows;
+    return rows.filter(
       (c) =>
         (c.other_name ?? "").toLowerCase().includes(term) ||
         (c.other_shop ?? "").toLowerCase().includes(term) ||
         (c.last_body ?? "").toLowerCase().includes(term),
     );
-  }, [conversations, q]);
+  }, [conversations, q,unreadOnly]);
 
-  const isSellerView = (conversations ?? []).some((c) => c.seller_id === userId);
+  const isSellerView = sellerWorkspace || (conversations ?? []).some((c) => c.seller_id === userId);
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-background">
-      <div className="mx-auto max-w-5xl md:px-4 md:py-4">
+    <div className={cn("w-full max-w-full overflow-x-hidden bg-background",sellerWorkspace?"min-h-0":"min-h-screen")}>
+      <div className={cn("mx-auto md:px-4 md:py-4",sellerWorkspace?"max-w-7xl":"max-w-5xl")}>
         <div className="grid grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] md:gap-3 md:h-[calc(100dvh-6rem)]">
           {/* Conversation list */}
           <div
@@ -50,7 +54,7 @@ export function MessagesPage({
             )}
           >
             <div className="sticky top-0 z-10 border-b border-border bg-card/95 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur md:rounded-t-2xl md:pt-4">
-              <h1 className="text-xl font-extrabold text-foreground">Messages</h1>
+              <h1 className="text-xl font-extrabold text-foreground">{sellerWorkspace?"Customer messages":"Messages"}</h1>
               <p className="text-xs text-muted-foreground">
                 Chats with your {isSellerView ? "customers and sellers" : "sellers"}
               </p>
@@ -60,12 +64,13 @@ export function MessagesPage({
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
                 <input
-                  value={q}
+                  aria-label="Search conversations" value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Search chats"
                   className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary"
                 />
               </div>
+              {sellerWorkspace&&<div className="mt-3 flex gap-2">{[false,true].map(v=><button key={String(v)} type="button" aria-pressed={unreadOnly===v} onClick={()=>setUnreadOnly(v)} className={cn("min-h-11 flex-1 rounded-lg px-2 text-xs font-semibold",unreadOnly===v?"bg-primary text-primary-foreground":"bg-muted text-muted-foreground")}>{v?"Unread ("+(conversations??[]).filter(c=>(c.unread??0)>0).length+")":"All chats"}</button>)}</div>}
             </div>
 
             <div className="flex-1 overflow-y-auto">
@@ -81,14 +86,14 @@ export function MessagesPage({
                     </div>
                   ))}
                 </div>
-              ) : filtered.length === 0 ? (
+              ) : isError ? <div role="alert" className="p-4 text-sm">Unable to load chats. <button type="button" onClick={()=>refetch()} className="min-h-11 font-semibold text-primary">Retry</button></div> : filtered.length === 0 ? (
                 <EmptyState
                   icon={MessageCircle}
-                  title={q ? "No matching chats" : "No conversations yet"}
+                  title={q||unreadOnly ? "No matching chats" : "No conversations yet"}
                   description={
                     q
                       ? "Try a different name or message."
-                      : "Message a seller from their store or a product page and the chat will appear here."
+                      : unreadOnly?"No unread conversations.":sellerWorkspace?"Customer conversations will appear here.":"Message a seller from their store or a product page and the chat will appear here."
                   }
                 />
               ) : (
@@ -172,7 +177,7 @@ function ConversationRow({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={onClick} aria-pressed={active}
       className={cn(
         "flex w-full items-center gap-3 px-4 py-3 text-left transition",
         active ? "bg-primary/8" : "hover:bg-muted/50 active:bg-muted",
