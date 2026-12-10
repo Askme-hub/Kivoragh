@@ -9,6 +9,7 @@ const money=(n:number)=>"GH₵ "+n.toFixed(2);
 type Props={shops:Shop[];accountId:string;location:{addressId:string;region:string;town:string}};
 export function GroupedPickupReview(props:Props){
  if(props.shops.some(s=>s.quote_id.startsWith("instant:")))return <GroupedInstantPickupReview {...props}/>;
+ if(props.shops.length<2)return null;
  return <ManualGroupedPickupReview {...props}/>;
 }
 function ManualGroupedPickupReview({shops,accountId,location}:Props){

@@ -4,7 +4,7 @@ import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
 const Id=z.string().uuid();
 const Money=z.number().finite().positive().max(1000000000).refine(n=>Math.abs(n*100-Math.round(n*100))<0.00001);
 const Shop=z.object({seller_id:Id,quote_id:Id,items:z.array(z.object({product_id:Id,qty:z.number().int().min(1).max(99)})).min(1).max(30)});
-const Input=z.object({request_key:Id,address_id:Id,shops:z.array(Shop).min(2).max(10),delivery_name:z.string().trim().min(2).max(100),delivery_phone:z.string().trim().min(9).max(20).regex(/^[0-9+\-\s()]+$/),expected_total:Money});
+const Input=z.object({request_key:Id,address_id:Id,shops:z.array(Shop).min(1).max(10),delivery_name:z.string().trim().min(2).max(100),delivery_phone:z.string().trim().min(9).max(20).regex(/^[0-9+\-\s()]+$/),expected_total:Money});
 const Prepared=z.object({group_id:Id,total:Money,already_created:z.boolean()});
 function enabled(){return process.env.KIVORA_INSTANT_PICKUP_PAYMENT_ENABLED==="true"&&process.env.KIVORA_GROUPED_CHECKOUT_ENABLED==="true"&&process.env.KIVORA_GROUPED_PAYMENT_ENABLED==="true"&&process.env.KIVORA_GROUPED_RECONCILIATION_ENABLED==="true";}
 export const prepareInstantPickupGroup=createServerFn({method:"POST"})

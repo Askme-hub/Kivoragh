@@ -858,7 +858,7 @@ function Checkout() {
                     </div>;
                   })}
                 </div>
-                {cartSellerIds.length>1&&pickupAccount&&<GroupedPickupReview location={partnerLocation} accountId={pickupAccount} shops={cartSellerIds.map(sellerId=>{const items=cart.filter(c=>c.product.sellerId===sellerId).map(c=>({product_id:c.product.id,qty:c.qty}));return {seller_id:sellerId,name:sellerDelivery.find(s=>s.user_id===sellerId)?.shop_name||"Shop",items,quote_id:masterQuoteSelections[partnerLocationKey+":"+sellerId+":"+JSON.stringify(items.map(i=>[i.product_id,i.qty]).sort())]||""};})}/>}
+                {cartSellerIds.length>=1&&pickupAccount&&<GroupedPickupReview location={partnerLocation} accountId={pickupAccount} shops={cartSellerIds.map(sellerId=>{const items=cart.filter(c=>c.product.sellerId===sellerId).map(c=>({product_id:c.product.id,qty:c.qty}));return {seller_id:sellerId,name:sellerDelivery.find(s=>s.user_id===sellerId)?.shop_name||"Shop",items,quote_id:masterQuoteSelections[partnerLocationKey+":"+sellerId+":"+JSON.stringify(items.map(i=>[i.product_id,i.qty]).sort())]||""};})}/>}
               </section>
             )}
 
