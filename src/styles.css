@@ -629,3 +629,7 @@ html.dark[data-portal="seller"] {
  --background:#14131a;--card:#201e29;--foreground:#f2effa;--muted:#2c2937;--muted-foreground:#bcb6ca;--border:#3b3749;--input:#3b3749;--sidebar:#1b1923;--sidebar-foreground:#f2effa;--sidebar-border:#3b3749;--primary-soft:#34264c;--primary:#bda3ff;--primary-foreground:#1b1230;--secondary:#302a40;--secondary-foreground:#f2effa;--sidebar-accent:var(--primary-soft);--sidebar-accent-foreground:var(--primary);
 }
 html[data-portal="seller"] .workspace-shell {border-radius:0;}
+
+/* Pickup station workspace: independent green light/dark surfaces. */
+html[data-portal="pickup"]:not(.dark){--background:#f4f7f5;--foreground:#17251c;--card:#fff;--card-foreground:var(--foreground);--muted:#e9f0eb;--muted-foreground:#526458;--border:#dbe5dd;--input:var(--border);--sidebar:#fff;--sidebar-foreground:var(--foreground);--sidebar-border:var(--border);}
+html.dark[data-portal="pickup"]{--background:#101b15;--foreground:#eaf4ed;--card:#192920;--card-foreground:var(--foreground);--muted:#25392e;--muted-foreground:#b1c5b7;--border:#354c3d;--input:var(--border);--sidebar:#15231b;--sidebar-foreground:var(--foreground);--sidebar-border:var(--border);--primary:#86efac;--primary-foreground:#102719;--primary-soft:#23432d;--accent:var(--primary-soft);--accent-foreground:var(--primary);--sidebar-accent:var(--primary-soft);--sidebar-accent-foreground:var(--primary);}

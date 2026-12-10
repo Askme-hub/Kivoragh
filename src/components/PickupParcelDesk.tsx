@@ -11,9 +11,9 @@ type Parcel={id:string;barcode:string;status:string;parcel_size:string;created_a
 type Workspace={enabled:boolean;collection_enabled:boolean;parcels:Parcel[]};
 const validBarcode=(s:string)=>/^KVP-[a-f0-9]{32}$/.test(s);
 async function rpc(name:string,args:Record<string,unknown>){const {data,error}=await(supabase as any).rpc(name,args);if(error)throw error;return data;}
-export function PickupParcelDesk({userId,stationId}:{userId:string;stationId?:string}){
+export function PickupParcelDesk({userId,stationId,initiallyOpen=false}:{userId:string;stationId?:string;initiallyOpen?:boolean}){
  const seller=!stationId;
- const [open,setOpen]=useState(false),[status,setStatus]=useState(""),[search,setSearch]=useState(""),[submitted,setSubmitted]=useState(""),[page,setPage]=useState(0);
+ const [open,setOpen]=useState(initiallyOpen),[status,setStatus]=useState(""),[search,setSearch]=useState(""),[submitted,setSubmitted]=useState(""),[page,setPage]=useState(0);
  const [code,setCode]=useState(""),[scanner,setScanner]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[blocked,setBlocked]=useState(false);
  const lock=useRef(false);
  const q=useQuery({queryKey:["pickup-parcel-desk",userId,stationId??"seller",status,submitted,page],enabled:open,retry:false,refetchInterval:30000,queryFn:async()=>{
