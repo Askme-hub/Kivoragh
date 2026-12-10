@@ -1,11 +1,17 @@
 import {useState} from "react";
+import {GroupedInstantPickupReview} from "@/components/GroupedInstantPickupReview";
 import {useServerFn} from "@tanstack/react-start";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {reviewGroupedPickupQuotes} from "@/lib/grouped-checkout.functions";
 type Shop={seller_id:string;name:string;items:{product_id:string;qty:number}[];quote_id:string};
 const money=(n:number)=>"GH₵ "+n.toFixed(2);
-export function GroupedPickupReview({shops,accountId,location}:{shops:Shop[];accountId:string;location:{addressId:string;region:string;town:string}}){
+type Props={shops:Shop[];accountId:string;location:{addressId:string;region:string;town:string}};
+export function GroupedPickupReview(props:Props){
+ if(props.shops.some(s=>s.quote_id.startsWith("instant:")))return <GroupedInstantPickupReview {...props}/>;
+ return <ManualGroupedPickupReview {...props}/>;
+}
+function ManualGroupedPickupReview({shops,accountId,location}:Props){
  const review=useServerFn(reviewGroupedPickupQuotes);
  const [opened,setOpened]=useState(false);
  const ready=shops.length>=2&&shops.length<=30&&shops.every(s=>s.quote_id&&s.items.length>0);
