@@ -196,7 +196,8 @@ BEGIN
   IF v_result->>'should_submit' IS DISTINCT FROM 'true' OR v_result->>'stage' IS DISTINCT FROM 'initial_in_flight' OR (v_result->>'amount')::numeric IS DISTINCT FROM v_total THEN RAISE EXCEPTION 'Single seller master reservation mismatch'; END IF;
   IF (SELECT count(*) FROM public.checkout_group_payment_allocations WHERE group_id=v_group)<>v_target OR (SELECT sum(allocated_amount) FROM public.checkout_group_payment_allocations WHERE group_id=v_group) IS DISTINCT FROM v_total THEN RAISE EXCEPTION 'Single seller allocation mismatch'; END IF;
   v_reference:=v_result->>'reference';v_token:=(v_result->>'attempt_token')::uuid;
-  IF v_reference !~ '^KVG-PAY-[a-f0-9]{32}
+  IF v_reference IS NULL OR length(v_reference)<>40 OR v_reference !~ '^KVG-PAY-[a-f0-9]{32}$' OR v_token IS NULL THEN RAISE EXCEPTION 'Invalid reservation identifiers'; END IF;
+  v_replay:=public.begin_checkout_group_provider_payment(v_user,v_group,'MTN','0240000000');
   IF v_replay->>'should_submit' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Duplicate provider submission allowed'; END IF;
   IF EXISTS(SELECT 1 FROM public.checkout_group_payment_receipts WHERE group_id=v_group) THEN RAISE EXCEPTION 'Unexpected verified receipt'; END IF;
   v_report:=v_report||jsonb_build_object('master_reservation','PASS','payment_allocation','PASS','provider_resubmission_blocked','PASS','no_verified_payment_receipt','PASS');
@@ -278,26 +279,6 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.pickup_instant_policy WHERE id=true AND NOT enabled AND NOT order_bridge_enabled AND NOT payment_connection_enabled) THEN RAISE EXCEPTION 'Instant flags not restored'; END IF;
  v_report:=v_report||jsonb_build_object('production_flags_restored','PASS','real_payment_test','NOT RUN');
  PERFORM set_config('kivora.phase_f7_report_'||v_target::text,v_report::text,true);
-END;
-$test$;
- OR v_token IS NULL THEN RAISE EXCEPTION 'Invalid reservation identifiers'; END IF;
-  v_replay:=public.begin_checkout_group_provider_payment(v_user,v_group,'MTN','0240000000');
-  IF v_replay->>'should_submit' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Duplicate provider submission allowed'; END IF;
-  IF EXISTS(SELECT 1 FROM public.checkout_group_payment_receipts WHERE group_id=v_group) THEN RAISE EXCEPTION 'Unexpected verified receipt'; END IF;
-  v_report:=v_report||jsonb_build_object('master_reservation','PASS','payment_allocation','PASS','provider_resubmission_blocked','PASS','no_verified_payment_receipt','PASS');
-  RAISE SQLSTATE 'PZ401' USING MESSAGE='Rollback all test orders and flags';
- EXCEPTION WHEN SQLSTATE 'PZ401' THEN NULL;
- END;
- -- PL/pgSQL variables survive the deliberate rollback, records do not.
- IF v_group IS NOT NULL THEN
-  IF EXISTS(SELECT 1 FROM public.checkout_groups WHERE id=v_group) OR EXISTS(SELECT 1 FROM public.pickup_instant_group_requests WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.pickup_instant_group_quote_links WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.checkout_group_payment_requests WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.checkout_group_provider_sessions WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.checkout_group_payment_allocations WHERE group_id=v_group) THEN RAISE EXCEPTION 'Test group survived rollback'; END IF;
-  SELECT jsonb_object_agg(id::text,stock) INTO v_after FROM public.products WHERE id=ANY(v_products);
-  IF v_before IS DISTINCT FROM v_after THEN RAISE EXCEPTION 'Stock not restored by rollback'; END IF;
-  v_report:=v_report||jsonb_build_object('order_and_stock_rollback','PASS');
- END IF;
- IF NOT EXISTS(SELECT 1 FROM public.pickup_instant_policy WHERE id=true AND NOT enabled AND NOT order_bridge_enabled AND NOT payment_connection_enabled) THEN RAISE EXCEPTION 'Instant flags not restored'; END IF;
- v_report:=v_report||jsonb_build_object('production_flags_restored','PASS','real_payment_test','NOT RUN');
- PERFORM set_config('kivora.phase_f6b_report',v_report::text,false);
 END;
 $test$;
 
@@ -489,7 +470,8 @@ BEGIN
   IF v_result->>'should_submit' IS DISTINCT FROM 'true' OR v_result->>'stage' IS DISTINCT FROM 'initial_in_flight' OR (v_result->>'amount')::numeric IS DISTINCT FROM v_total THEN RAISE EXCEPTION 'Single seller master reservation mismatch'; END IF;
   IF (SELECT count(*) FROM public.checkout_group_payment_allocations WHERE group_id=v_group)<>v_target OR (SELECT sum(allocated_amount) FROM public.checkout_group_payment_allocations WHERE group_id=v_group) IS DISTINCT FROM v_total THEN RAISE EXCEPTION 'Single seller allocation mismatch'; END IF;
   v_reference:=v_result->>'reference';v_token:=(v_result->>'attempt_token')::uuid;
-  IF v_reference !~ '^KVG-PAY-[a-f0-9]{32}
+  IF v_reference IS NULL OR length(v_reference)<>40 OR v_reference !~ '^KVG-PAY-[a-f0-9]{32}$' OR v_token IS NULL THEN RAISE EXCEPTION 'Invalid reservation identifiers'; END IF;
+  v_replay:=public.begin_checkout_group_provider_payment(v_user,v_group,'MTN','0240000000');
   IF v_replay->>'should_submit' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Duplicate provider submission allowed'; END IF;
   IF EXISTS(SELECT 1 FROM public.checkout_group_payment_receipts WHERE group_id=v_group) THEN RAISE EXCEPTION 'Unexpected verified receipt'; END IF;
   v_report:=v_report||jsonb_build_object('master_reservation','PASS','payment_allocation','PASS','provider_resubmission_blocked','PASS','no_verified_payment_receipt','PASS');
@@ -571,26 +553,6 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.pickup_instant_policy WHERE id=true AND NOT enabled AND NOT order_bridge_enabled AND NOT payment_connection_enabled) THEN RAISE EXCEPTION 'Instant flags not restored'; END IF;
  v_report:=v_report||jsonb_build_object('production_flags_restored','PASS','real_payment_test','NOT RUN');
  PERFORM set_config('kivora.phase_f7_report_'||v_target::text,v_report::text,true);
-END;
-$test$;
- OR v_token IS NULL THEN RAISE EXCEPTION 'Invalid reservation identifiers'; END IF;
-  v_replay:=public.begin_checkout_group_provider_payment(v_user,v_group,'MTN','0240000000');
-  IF v_replay->>'should_submit' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Duplicate provider submission allowed'; END IF;
-  IF EXISTS(SELECT 1 FROM public.checkout_group_payment_receipts WHERE group_id=v_group) THEN RAISE EXCEPTION 'Unexpected verified receipt'; END IF;
-  v_report:=v_report||jsonb_build_object('master_reservation','PASS','payment_allocation','PASS','provider_resubmission_blocked','PASS','no_verified_payment_receipt','PASS');
-  RAISE SQLSTATE 'PZ401' USING MESSAGE='Rollback all test orders and flags';
- EXCEPTION WHEN SQLSTATE 'PZ401' THEN NULL;
- END;
- -- PL/pgSQL variables survive the deliberate rollback, records do not.
- IF v_group IS NOT NULL THEN
-  IF EXISTS(SELECT 1 FROM public.checkout_groups WHERE id=v_group) OR EXISTS(SELECT 1 FROM public.pickup_instant_group_requests WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.pickup_instant_group_quote_links WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.checkout_group_payment_requests WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.checkout_group_provider_sessions WHERE group_id=v_group) OR EXISTS(SELECT 1 FROM public.checkout_group_payment_allocations WHERE group_id=v_group) THEN RAISE EXCEPTION 'Test group survived rollback'; END IF;
-  SELECT jsonb_object_agg(id::text,stock) INTO v_after FROM public.products WHERE id=ANY(v_products);
-  IF v_before IS DISTINCT FROM v_after THEN RAISE EXCEPTION 'Stock not restored by rollback'; END IF;
-  v_report:=v_report||jsonb_build_object('order_and_stock_rollback','PASS');
- END IF;
- IF NOT EXISTS(SELECT 1 FROM public.pickup_instant_policy WHERE id=true AND NOT enabled AND NOT order_bridge_enabled AND NOT payment_connection_enabled) THEN RAISE EXCEPTION 'Instant flags not restored'; END IF;
- v_report:=v_report||jsonb_build_object('production_flags_restored','PASS','real_payment_test','NOT RUN');
- PERFORM set_config('kivora.phase_f6b_report',v_report::text,false);
 END;
 $test$;
 
