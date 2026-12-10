@@ -1,3 +1,4 @@
+import {InstantMasterPayment} from "@/components/InstantPickupPayment";
 import { PickupPaymentRecovery } from "@/components/PickupQuotePayment";
 import { PickupCustomerCollection } from "@/components/PickupCustomerCollection";
 import { OrderTracking } from "@/components/OrderTracking";
@@ -441,6 +442,7 @@ function OrderDetails() {
       </div>
 
       <OrderTracking orderId={data.id} userId={data.user_id} />
+      {groupQuery.isSuccess&&groupQuery.data?.grouped&&groupQuery.data.group_id&&<InstantMasterPayment key={data.user_id+":"+groupQuery.data.group_id} accountId={data.user_id} groupId={groupQuery.data.group_id} onChanged={()=>{void groupQuery.refetch();}}/>}
       {data.delivery_type==="pickup"&&<PickupPaymentRecovery key={data.id} orderId={data.id} accountId={data.user_id}/>}
       {data.delivery_type==="pickup"&&<PickupCustomerCollection key={data.id} orderId={data.id} ownerId={data.user_id}/> }
 

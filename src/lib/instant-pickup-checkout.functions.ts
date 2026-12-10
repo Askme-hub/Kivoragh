@@ -30,3 +30,15 @@ export const recoverInstantPickupGroup=createServerFn({method:"POST"})
  if(r.error)throw Error("Checkout recovery unavailable. Do not create a replacement checkout.");
  return Recovered.parse(r.data);
  });
+
+const Ui=z.object({enabled:z.boolean(),found:z.boolean(),group_id:Id.optional(),first_order_id:Id.optional(),total:Money.optional(),payment_status:z.string().optional(),reserved:z.boolean().optional(),stage:z.string().optional(),start_allowed:z.boolean().optional(),otp_allowed:z.boolean().optional(),otp_attempts_remaining:z.number().int().nonnegative().optional()});
+export const getInstantPaymentUi=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator(input=>z.object({group_id:Id.nullable()}).parse(input))
+ .handler(async({data,context})=>{
+ const r=await(context.supabase as any).rpc("pickup_instant_payment_ui",{_group_id:data.group_id});
+ if(r.error)throw Error("Checkout status unavailable");
+ const v=Ui.parse(r.data);
+ if(v.found&&(!v.group_id||!v.first_order_id||v.total===undefined||data.group_id&&data.group_id!==v.group_id))throw Error("Invalid checkout status");
+ return {...v,enabled:v.enabled&&enabled(),start_allowed:v.start_allowed===true&&enabled(),otp_allowed:v.otp_allowed===true&&enabled()};
+ });

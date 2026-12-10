@@ -1,3 +1,4 @@
+import {InstantGroupPreparation} from "@/components/InstantPickupPayment";
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
@@ -24,7 +25,7 @@ export function GroupedInstantPickupReview({shops,accountId,location}:{shops:Sho
  const r=q.isSuccess?q.data:null;
  const expired=!!r&&Date.parse(r.expires_at)<=Date.now();
  return <section className="mt-3 space-y-3 rounded-xl border border-primary/30 bg-card p-4">
- <h2 className="font-bold">Combined instant pickup review</h2><p className="text-xs text-muted-foreground">Choose a confirmed instant quotation for every shop. Each shop retains its own station and parcel. No payment or order is created.</p>
+ <h2 className="font-bold">Combined instant pickup review</h2><p className="text-xs text-muted-foreground">Choose a confirmed instant quotation for every shop. Each shop retains its own station and parcel. Review first, then prepare the master checkout when payment is available.</p>
  <p className="text-sm font-semibold">{shops.filter(s=>s.quote_id.startsWith("instant:")).length} of {shops.length} instant quotations selected</p>
  {mixed&&<p role="status" className="text-sm text-muted-foreground">Mixed manual and instant quotations are not supported in this review yet. Select all instant quotations, or use all manual quotations.</p>}
  {shops.length>10&&<p className="text-sm">Combined instant review supports up to 10 shops.</p>}
@@ -32,7 +33,7 @@ export function GroupedInstantPickupReview({shops,accountId,location}:{shops:Sho
  {opened&&q.isError&&<p role="alert" className="text-sm text-destructive">Unable to verify the selected quotations. Check station eligibility, expiry and current prices, then reconfirm and retry.</p>}
  {opened&&ready&&r&&!expired&&<><div className="space-y-2">{r.shops.map(v=><article key={v.quote_id} className="space-y-1 rounded-lg border border-border p-3 text-sm"><p className="font-bold">{shops.find(s=>s.seller_id===v.seller_id)?.name??"Shop"}</p><p>{v.station_name} · {v.station_code}</p><p className="break-words text-xs text-muted-foreground">{v.station_address} · {v.station_town}, {v.station_region}</p><p className="capitalize text-xs">{v.price.parcel_size} sealed parcel</p><p className="text-xs">Handling {money(v.price.handling_fee)} · Transport {money(v.price.transport_fee)}</p><p className="font-semibold">Shop total: {money(v.price.total)}</p></article>)}</div>
  {([["Products",r.product_subtotal],["Station handling",r.handling_fee],["Transport",r.transport_fee],["Combined total",r.total]] as const).map(([label,value])=><div key={label} className="flex justify-between gap-2 text-sm font-semibold"><span>{label}</span><span>{money(value)}</span></div>)}
- <p className="text-xs text-muted-foreground">Earliest expiry: {new Date(r.expires_at).toLocaleString("en-GH",{timeZone:"Africa/Accra"})}. Price review only. Payment is not enabled.</p></>}
+ <p className="text-xs text-muted-foreground">Earliest expiry: {new Date(r.expires_at).toLocaleString("en-GH",{timeZone:"Africa/Accra"})}. Price validity is checked again before order creation.</p><InstantGroupPreparation key={accountId+":"+location.addressId+":"+signature} accountId={accountId} addressId={location.addressId} shops={shops} total={r.total} expiresAt={r.expires_at} disabled={q.isFetching}/></>}
  {expired&&<p role="alert" className="text-sm">A quotation has expired. Confirm fresh prices before reviewing again.</p>}
  </section>;
 }

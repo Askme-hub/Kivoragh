@@ -1,0 +1,72 @@
+import {useEffect,useRef,useState} from "react";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {useServerFn} from "@tanstack/react-start";
+import {Link} from "@tanstack/react-router";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {getInstantPaymentUi,prepareInstantPickupGroup,recoverInstantPickupGroup} from "@/lib/instant-pickup-checkout.functions";
+import {startGroupedMoolrePayment,submitGroupedMoolreOtp,checkGroupedMoolrePayment} from "@/lib/grouped-payment.functions";
+import {supabase} from "@/integrations/supabase/client";
+type Shop={seller_id:string;quote_id:string;items:{product_id:string;qty:number}[]};
+const money=(n:number)=>"GH₵ "+n.toFixed(2);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const keyFor=(id:string)=>"kivora-instant-pending:"+id;
+async function authHeaders(id:string){const r=await supabase.auth.getSession();const s=r.data.session;if(r.error||!s||s.user.id!==id)throw Error("Sign in again");return {Authorization:"Bearer "+s.access_token};}
+export function InstantGroupPreparation({accountId,addressId,shops,total,expiresAt,disabled}:{accountId:string;addressId:string;shops:Shop[];total:number;expiresAt:string;disabled:boolean}){
+ const prepare=useServerFn(prepareInstantPickupGroup),recover=useServerFn(recoverInstantPickupGroup),workspace=useServerFn(getInstantPaymentUi),qc=useQueryClient();
+ const [name,setName]=useState(""),[phone,setPhone]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[saved,setSaved]=useState(""),[storageReady,setStorageReady]=useState(false),[group,setGroup]=useState("");
+ const lock=useRef(false);
+ useEffect(()=>{try{const k=localStorage.getItem(keyFor(accountId));if(k&&!uuid.test(k))throw Error();setSaved(k??"");setStorageReady(true);}catch{setStorageReady(false);}},[accountId]);
+ const q=useQuery({queryKey:["instant-payment-ui",accountId,null],retry:false,refetchInterval:15000,queryFn:async()=>workspace({data:{group_id:null},headers:await authHeaders(accountId)})});
+ async function act(recoveryOnly:boolean){
+ if(lock.current||!storageReady)return;
+ if(!recoveryOnly&&(disabled||!q.isSuccess||q.isFetching||!q.data.enabled||q.data.found||Date.parse(expiresAt)<=Date.now()||name.trim().length<2||phone.trim().length<9))return;
+ if(!recoveryOnly&&!confirm("Create this checkout for "+money(total)+"? This reserves products; payment is a separate step."))return;
+ lock.current=true;setBusy(true);setMessage("");
+ try{
+ let k=localStorage.getItem(keyFor(accountId));
+ if(k&&!uuid.test(k))throw Error("Recovery key invalid");
+ if(k){const r=await recover({data:{request_key:k},headers:await authHeaders(accountId)});if(r.found){setGroup(r.group_id);setMessage("Original checkout recovered.");return;}if(recoveryOnly){setMessage("No committed checkout found. You can retry with the same request key and original details when available.");return;}}
+ if(recoveryOnly)return;
+ if(!k){k=crypto.randomUUID();localStorage.setItem(keyFor(accountId),k);setSaved(k);}
+ const r=await prepare({data:{request_key:k,address_id:addressId,shops:shops.map(s=>({...s,quote_id:s.quote_id.replace(/^instant:/,"")})),delivery_name:name,delivery_phone:phone,expected_total:total},headers:await authHeaders(accountId)});
+ setGroup(r.group_id);setMessage("Checkout prepared. Continue to payment.");
+ }catch{setMessage("Preparation not confirmed. Recover the original request before trying again. Do not create a replacement order.");}
+ finally{lock.current=false;setBusy(false);void qc.invalidateQueries({queryKey:["instant-payment-ui",accountId]});}
+ }
+ const existing=group||(q.isSuccess&&q.data.found?q.data.group_id:"");
+ if(existing)return <InstantMasterPayment key={accountId+":"+existing} accountId={accountId} groupId={existing}/>;
+ return <div className="space-y-3 rounded-xl border border-border p-3"><h3 className="font-bold">Secure instant checkout</h3>{saved&&<Button type="button" variant="outline" className="w-full" disabled={busy} onClick={()=>act(true)}>Recover original checkout</Button>}{q.isSuccess&&q.data.enabled&&storageReady?<><label className="block text-sm">Collection name<Input value={name} onChange={e=>setName(e.target.value)} maxLength={100} disabled={busy}/></label><label className="block text-sm">Contact phone<Input value={phone} onChange={e=>setPhone(e.target.value)} inputMode="tel" maxLength={20} disabled={busy}/></label><Button type="button" className="w-full min-h-11" disabled={busy||disabled||q.isFetching||name.trim().length<2||phone.trim().length<9||Date.parse(expiresAt)<=Date.now()} onClick={()=>act(false)}>{busy?"Preparing…":"Prepare checkout · "+money(total)}</Button></>:<p className="text-sm text-muted-foreground">{q.isError?"Payment availability could not be verified.":q.isPending?"Checking payment availability…":"Instant payment is not open yet."}</p>}{message&&<p role="status" className="text-xs">{message}</p>}</div>;
+}
+export function InstantMasterPayment({accountId,groupId,onChanged}:{accountId:string;groupId:string;onChanged?:()=>void}){
+ const workspace=useServerFn(getInstantPaymentUi),start=useServerFn(startGroupedMoolrePayment),submit=useServerFn(submitGroupedMoolreOtp),check=useServerFn(checkGroupedMoolrePayment);
+ const [network,setNetwork]=useState<"MTN"|"TELECEL"|"AT">("MTN"),[payer,setPayer]=useState(""),[otp,setOtp]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const lock=useRef(false);
+ const q=useQuery({queryKey:["instant-payment-ui",accountId,groupId],retry:false,refetchInterval:10000,queryFn:async()=>workspace({data:{group_id:groupId},headers:await authHeaders(accountId)})});
+ const r=q.isSuccess&&q.data.found?q.data:null;
+ async function act(action:"start"|"otp"|"check"){
+ if(lock.current||!r||q.isFetching)return;
+ if(action==="start"&&(!r.start_allowed||!/^0[0-9]{9}$/.test(payer)))return;
+ if(action==="otp"&&(!r.otp_allowed||!/^\d{4,10}$/.test(otp)))return;
+ if(action==="check"&&!r.reserved)return;
+ if(action==="start"&&!confirm("Request one Mobile Money payment of "+money(r.total!)+"? Approve only the matching prompt."))return;
+ lock.current=true;setBusy(true);setMessage("");
+ try{const headers=await authHeaders(accountId);
+ if(action==="check"){const v=await check({data:{group_id:groupId},headers});setMessage(v.status==="finalized"?"Payment verified. Refresh your order status.":v.status==="pending"?"Payment is not confirmed yet. Do not pay again.":"Payment requires review or reconciliation is unavailable. Do not pay again.");}
+ else{const v=action==="start"?await start({data:{group_id:groupId,network,payer},headers}):await submit({data:{group_id:groupId,otp},headers});setOtp("");setMessage(v.stage==="otp_required"?"Enter the SMS verification code from Moolre.":v.stage==="prompt"?"Approve the Mobile Money prompt on your phone, then check payment.":"Check payment status. Do not submit another payment.");}
+ }catch{setOtp("");setMessage("Payment status uncertain. Check the original payment or contact support. Do not pay again.");}
+ finally{await q.refetch();onChanged?.();lock.current=false;setBusy(false);}
+ }
+ if(q.isSuccess&&!q.data.found)return null;
+ return <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h3 className="font-bold">Master Mobile Money payment</h3>{q.isPending?<p>Checking checkout status…</p>:q.isError?<><p role="alert">Unable to verify the checkout. Do not pay again.</p><Button type="button" variant="outline" onClick={()=>q.refetch()}>Refresh status</Button></>:r&&<><p className="text-2xl font-bold">{money(r.total!)}</p><p className="text-sm capitalize">{r.payment_status?.replace(/_/g," ")}</p>{r.first_order_id&&<Link to="/orders/$id" params={{id:r.first_order_id}} className="block text-sm font-semibold text-primary">Open seller order and master checkout</Link>}{r.payment_status==="paid"?<p className="text-sm font-semibold text-primary">Payment confirmed by Kivora.</p>:<>{r.start_allowed&&<><div className="grid grid-cols-3 gap-2">{(["MTN","TELECEL","AT"] as const).map(n=><Button key={n} type="button" aria-pressed={network===n} variant={network===n?"default":"outline"} disabled={busy} onClick={()=>setNetwork(n)}>{n==="TELECEL"?"Telecel":n}</Button>)}</div><label className="block text-sm">Mobile Money number<Input value={payer} inputMode="tel" maxLength={10} disabled={busy} onChange={e=>setPayer(e.target.value.replace(/\D/g,""))} placeholder="0240000000"/></label><Button type="button" className="w-full min-h-11" disabled={busy||q.isFetching||!/^0[0-9]{9}$/.test(payer)} onClick={()=>act("start")}>Pay {money(r.total!)}</Button></>}{r.otp_allowed&&<><label className="block text-sm">Moolre SMS verification code<Input type="password" autoComplete="one-time-code" inputMode="numeric" maxLength={10} value={otp} disabled={busy} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))}/></label><Button type="button" disabled={busy||q.isFetching||!/^\d{4,10}$/.test(otp)} onClick={()=>act("otp")}>Submit verification code</Button></>}{r.reserved&&<Button type="button" variant="outline" className="w-full" disabled={busy||q.isFetching} onClick={()=>act("check")}>Check original payment</Button>}{!r.start_allowed&&!r.otp_allowed&&!r.reserved&&<p className="text-xs text-muted-foreground">New payments are not available for this checkout.</p>}<p className="text-xs text-muted-foreground">Never enter your Mobile Money PIN here. Approve the matching payment on your phone only. Do not pay individual seller orders.</p></>}</>}{message&&<p role="status" className="text-sm">{message}</p>}</section>;
+}
+export function InstantCheckoutRecovery({accountId}:{accountId:string}){
+ const workspace=useServerFn(getInstantPaymentUi),recover=useServerFn(recoverInstantPickupGroup);
+ const [key,setKey]=useState(""),[group,setGroup]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
+ useEffect(()=>{try{const k=localStorage.getItem(keyFor(accountId));if(k&&uuid.test(k))setKey(k);}catch{}},[accountId]);
+ const q=useQuery({queryKey:["instant-payment-ui",accountId,null],retry:false,queryFn:async()=>workspace({data:{group_id:null},headers:await authHeaders(accountId)})});
+ const id=group||(q.isSuccess&&q.data.found?q.data.group_id:"");
+ if(id)return <InstantMasterPayment accountId={accountId} groupId={id}/>;
+ if(!key)return null;
+ return <div className="space-y-2 rounded-lg border p-3"><p className="text-sm font-semibold">Recover previous instant checkout</p><Button type="button" variant="outline" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await recover({data:{request_key:key},headers:await authHeaders(accountId)});if(r.found)setGroup(r.group_id);else setMessage("No committed checkout found for the original request.");}catch{setMessage("Recovery unavailable. Contact support before starting a replacement checkout.");}finally{setBusy(false);}}}>Recover checkout</Button>{message&&<p role="status" className="text-xs">{message}</p>}</div>;
+}
