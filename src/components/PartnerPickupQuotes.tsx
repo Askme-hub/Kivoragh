@@ -13,10 +13,26 @@ const money = (n: number | null | undefined) => n==null||!Number.isFinite(Number
 const signature = (items: Item[]) => JSON.stringify(items.map(i => [i.product_id, i.qty]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))));
 async function rpc(name: string, args: Record<string, unknown>) {
   const { data, error } = await (supabase as any).rpc(name, args);
-  if (error) throw new Error(error.message || "Pickup service unavailable");
+  if (error) { console.warn("Pickup RPC failed", name, error.code, error.message); throw new Error(error.message || "Pickup service unavailable"); }
   return data;
 }
 
+function eligibilityMessage(error:unknown){
+ const message=error instanceof Error?error.message:"";
+ const known:Record<string,string>={
+ "Independent customer account required":"Use a customer account that is independent of this seller and pickup station.",
+ "Quote product is unavailable":"One or more cart products are unavailable or have insufficient stock. Update your cart.",
+ "Invalid quote item":"A cart item has invalid product or quantity information. Remove it and add it again.",
+ "Invalid or duplicate quote item":"Check for duplicate products or quantities outside 1–99.",
+ "Invalid quote cart":"The quotation cart is invalid. Update your cart and retry.",
+ "Quote cart must contain 1 to 30 products":"Select between 1 and 30 products per shop.",
+ "Partner pickup requires one seller per quote":"The quotation contains products from different sellers.",
+ "Seller unavailable":"This seller is not currently eligible for pickup quotations.",
+ "Food orders are not supported by partner pickup quotes":"Food orders cannot use partner pickup quotations.",
+ "Sign in required":"Sign in again to request quotations."
+ };
+ return known[message]??"Unable to confirm quotation eligibility. Contact support if retrying fails.";
+}
 export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalonePayment, selectedQuoteId, onSelectQuote, location, onDoorDelivery }: { items: Item[]; accountId: string|null; sellerId:string; allowStandalonePayment:boolean; selectedQuoteId?:string; onSelectQuote?:(id:string)=>void; location:{addressId:string;region:string;town:string};onDoorDelivery:()=>void }) {
   const [stationId, setStationId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,7 +92,7 @@ export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalon
   if(directory.isPending)return <p className="mt-2 text-xs">Checking partnered stations…</p>;
   if(directory.isError)return <div className="mt-2 text-xs">Unable to load partnered stations. <Button type="button" size="sm" variant="outline" onClick={()=>directory.refetch()}>Retry</Button></div>;
   if(!localDirectory.length)return <div className="mt-3 space-y-2 rounded-lg border border-border p-3"><p className="text-sm font-semibold">No eligible pickup station in {location.region} for this shop.</p><p className="text-xs text-muted-foreground">Choose Door Delivery or select a delivery address in another region.</p><Button type="button" variant="outline" onClick={onDoorDelivery}>Choose Door Delivery</Button></div>;
-  if(!enabled)return <div className="mt-3 space-y-2"><p className="text-xs font-semibold">Partner pickup locations</p>{localDirectory.map(s=><div key={s.station_id} className="rounded-lg border border-border p-3 text-xs"><p className="font-bold">{s.station_name} · {s.station_code}</p><p>{s.town}, {s.region}</p><p>{s.address}</p>{s.distance_km!=null&&<p className="text-primary">Approx. {s.distance_km} km away</p>}</div>)}<p className="text-xs text-muted-foreground">{!accountId?"Sign in to request a quotation.":!directory.data.quote_requests_enabled?"Quotation requests are not enabled yet.":options.isError?"Unable to confirm customer eligibility for these stations.":options.isPending?"Checking quotation eligibility…":"Quotation requests are unavailable."}</p>{options.isError&&<Button type="button" variant="outline" size="sm" onClick={()=>options.refetch()}>Retry eligibility</Button>}</div>;
+  if(!enabled)return <div className="mt-3 space-y-2"><p className="text-xs font-semibold">Partner pickup locations</p>{localDirectory.map(s=><div key={s.station_id} className="rounded-lg border border-border p-3 text-xs"><p className="font-bold">{s.station_name} · {s.station_code}</p><p>{s.town}, {s.region}</p><p>{s.address}</p>{s.distance_km!=null&&<p className="text-primary">Approx. {s.distance_km} km away</p>}</div>)}<p className="text-xs text-muted-foreground">{!accountId?"Sign in to request a quotation.":!directory.data.quote_requests_enabled?"Quotation requests are not enabled yet.":options.isError?eligibilityMessage(options.error):options.isPending?"Checking quotation eligibility…":"Quotation requests are unavailable."}</p>{options.isError&&<Button type="button" variant="outline" size="sm" onClick={()=>options.refetch()}>Retry eligibility</Button>}</div>;
   return <div className="mt-3 space-y-3 border-t border-border pt-3">
     <p className="flex items-center gap-2 text-sm font-semibold"><MapPin size={16} className="text-primary"/> Partner pickup quotations</p>
     <p className="text-xs text-muted-foreground">Choose any eligible seller partner station within your delivery region and request an exact delivery quotation. This is separate from the ordinary checkout: do not place or pay for the ordinary order expecting it to use this partner station.</p>
