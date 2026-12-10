@@ -21,6 +21,10 @@ async function rpc(name: string, args: Record<string, unknown>) {
   if (error || !data || typeof data !== "object" || Array.isArray(data)) throw new Error("Payment requires support review. Do not pay again until its status is confirmed.");
   return data;
 }
+async function requireGroupRelease(customerId:string,groupId:string){
+ const r=await rpc("pickup_group_payment_release",{_customer_id:customerId,_group_id:groupId});
+ if(typeof r.instant!=="boolean"||r.enabled!==true||(r.instant&&process.env.KIVORA_INSTANT_PICKUP_PAYMENT_ENABLED!=="true"))throw Error("Payment initiation is not available for this checkout.");
+}
 async function submitClaim(raw: unknown, groupId: string, otp?: string) {
   const claim = Claim.parse(raw);
   if (claim.group_id !== groupId || claim.stage !== (otp === undefined ? "initial_in_flight" : "otp_in_flight")) throw new Error("Invalid payment authorization");
@@ -43,6 +47,7 @@ export const startGroupedMoolrePayment = createServerFn({ method: "POST" })
   .inputValidator(input => z.object({ group_id: Id, network: z.enum(["MTN", "TELECEL", "AT"]), payer: z.string().trim().min(9).max(20).regex(/^[0-9+\-\s()]+$/) }).parse(input))
   .handler(async ({ data, context }) => {
     requireEnabled();
+    await requireGroupRelease(context.userId,data.group_id);
     const claim = await rpc("begin_checkout_group_provider_payment", {
       _customer_id: context.userId, _group_id: data.group_id, _network: data.network, _payer: data.payer,
     });
@@ -55,6 +60,7 @@ export const submitGroupedMoolreOtp = createServerFn({ method: "POST" })
   .inputValidator(input => z.object({ group_id: Id, otp: z.string().trim().regex(/^\d{4,10}$/) }).parse(input))
   .handler(async ({ data, context }) => {
     requireEnabled();
+    await requireGroupRelease(context.userId,data.group_id);
     const claim = await rpc("claim_checkout_group_otp_attempt", { _customer_id: context.userId, _group_id: data.group_id });
     return submitClaim(claim, data.group_id, data.otp);
   });
@@ -67,3 +73,16 @@ export const recoverGroupedMoolrePayment = createServerFn({ method: "POST" })
     if (error || !session) throw new Error("Checkout unavailable");
     return session as Record<string, string | number | boolean | null>;
   });
+
+/** Only status reconciliation: never submits a new provider charge. */
+export const checkGroupedMoolrePayment=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator(input=>z.object({group_id:Id}).parse(input))
+ .handler(async({data,context})=>{
+ const r=await rpc("pickup_group_reconciliation_reference",{_customer_id:context.userId,_group_id:data.group_id});
+ if(r.reserved===false)return {status:"not_reserved" as const};
+ if(r.reserved!==true||typeof r.reference!=="string"||!/^KVG-PAY-[a-f0-9]{32}$/.test(r.reference))throw Error("Payment requires review.");
+ const {reconcileMasterPayment}=await import("./grouped-payment.server");
+ const status=await reconcileMasterPayment(r.reference);
+ return {status};
+ });

@@ -1,0 +1,32 @@
+import {createServerFn} from "@tanstack/react-start";
+import {z} from "zod";
+import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
+const Id=z.string().uuid();
+const Money=z.number().finite().positive().max(1000000000).refine(n=>Math.abs(n*100-Math.round(n*100))<0.00001);
+const Shop=z.object({seller_id:Id,quote_id:Id,items:z.array(z.object({product_id:Id,qty:z.number().int().min(1).max(99)})).min(1).max(30)});
+const Input=z.object({request_key:Id,address_id:Id,shops:z.array(Shop).min(2).max(10),delivery_name:z.string().trim().min(2).max(100),delivery_phone:z.string().trim().min(9).max(20).regex(/^[0-9+\-\s()]+$/),expected_total:Money});
+const Prepared=z.object({group_id:Id,total:Money,already_created:z.boolean()});
+function enabled(){return process.env.KIVORA_INSTANT_PICKUP_PAYMENT_ENABLED==="true"&&process.env.KIVORA_GROUPED_CHECKOUT_ENABLED==="true"&&process.env.KIVORA_GROUPED_PAYMENT_ENABLED==="true"&&process.env.KIVORA_GROUPED_RECONCILIATION_ENABLED==="true";}
+export const prepareInstantPickupGroup=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator(input=>Input.parse(input))
+ .handler(async({data,context})=>{
+ if(!enabled())throw Error("Instant payment connection is not available yet.");
+ const ids=data.shops.flatMap(s=>s.items.map(i=>i.product_id));
+ if(new Set(data.shops.map(s=>s.seller_id)).size!==data.shops.length||new Set(data.shops.map(s=>s.quote_id)).size!==data.shops.length||new Set(ids).size!==ids.length)throw Error("Duplicate seller, quotation or product.");
+ const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+ const {data:r,error}=await(supabaseAdmin as any).rpc("pickup_server_prepare_instant_group",{_customer_id:context.userId,_request_key:data.request_key,_address_id:data.address_id,_shops:data.shops,_delivery_name:data.delivery_name,_delivery_phone:data.delivery_phone,_expected_total:data.expected_total});
+ if(error)throw Error("Checkout preparation not confirmed. Recover the original request before retrying.");
+ const v=Prepared.parse(r);
+ if(Math.round(v.total*100)!==Math.round(data.expected_total*100))throw Error("Checkout total requires review.");
+ return v;
+ });
+const Recovered=z.discriminatedUnion("found",[z.object({found:z.literal(false)}),z.object({found:z.literal(true),group_id:Id,total:Money})]);
+export const recoverInstantPickupGroup=createServerFn({method:"POST"})
+ .middleware([requireSupabaseAuth])
+ .inputValidator(input=>z.object({request_key:Id}).parse(input))
+ .handler(async({data,context})=>{
+ const r=await(context.supabase as any).rpc("pickup_recover_instant_group",{_request_key:data.request_key});
+ if(r.error)throw Error("Checkout recovery unavailable. Do not create a replacement checkout.");
+ return Recovered.parse(r.data);
+ });
