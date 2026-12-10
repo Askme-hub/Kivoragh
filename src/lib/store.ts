@@ -1,3 +1,4 @@
+import {matchingPurchasedIds,type PurchasedLine} from "./instant-cart-reconcile";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -25,6 +26,8 @@ type Store = {
   updateQty: (id: string, qty: number) => boolean;
   syncStock: (stocks: Record<string, number>) => void;
   clearCart: () => void;
+  reconciledInstantGroups: Record<string,true>;
+  reconcileInstantCart: (accountId:string,groupId:string,lines:PurchasedLine[])=>number;
   toggleWishlist: (p: Product) => void;
   isWishlisted: (id: string) => boolean;
   cartCount: () => number;
@@ -36,6 +39,15 @@ export const useShop = create<Store>()(
     (set, get) => ({
       cart: [],
       wishlist: [],
+      reconciledInstantGroups: {},
+      reconcileInstantCart: (accountId,groupId,lines)=>{
+        const key=accountId+':'+groupId;
+        const s=get();
+        if(s.reconciledInstantGroups?.[key])return 0;
+        const ids=new Set(matchingPurchasedIds(s.cart,lines));
+        set({cart:s.cart.filter(c=>!ids.has(c.product.id)),reconciledInstantGroups:{...s.reconciledInstantGroups,[key]:true}});
+        return ids.size;
+      },
       addToCart: (p, qty = 1) => {
         if (!p.id || !Number.isSafeInteger(qty) || qty <= 0 || !Number.isFinite(p.price) || p.price < 0) return false;
         const s = get();

@@ -862,7 +862,7 @@ function Checkout() {
               </section>
             )}
 
-            {pickupAccount&&(!partnerMode||!Object.values(masterQuoteSelections).some(id=>id.startsWith("instant:")))&&<InstantCheckoutRecovery key={pickupAccount} accountId={pickupAccount}/>}
+            {pickupAccount&&<InstantCheckoutRecovery key={pickupAccount} accountId={pickupAccount}/>}
             {isFoodOrder && foodSeller && (
               <section className="overflow-hidden rounded-lg border border-primary/20 bg-card">
                 <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
