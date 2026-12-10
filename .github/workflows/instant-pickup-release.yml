@@ -1,0 +1,28 @@
+name: Instant pickup release checks
+on:
+  push:
+    branches: [instant-pickup-phase-f2-review]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          KIVORA_INSTANT_PICKUP_PAYMENT_ENABLED: "false"
+          KIVORA_GROUPED_CHECKOUT_ENABLED: "false"
+          KIVORA_GROUPED_PAYMENT_ENABLED: "false"
+          KIVORA_GROUPED_RECONCILIATION_ENABLED: "false"
