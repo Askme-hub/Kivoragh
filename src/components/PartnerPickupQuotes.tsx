@@ -68,6 +68,17 @@ export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalon
   const station = stations.find(x => x.station_id === stationId);
   const matching = (workspace.data ?? []).filter(q => signature(q.items) === key && localCodes.has(q.station_code) && stations.some(s=>s.station_code===q.station_code));
   const active = matching.find(q => q.station_code === station?.station_code && ["requested","quoted"].includes(q.status));
+  const instant = useQuery({
+    queryKey:["pickup-instant-preview",accountId,sellerId,location.addressId,stationId,key],
+    enabled:enabled&&!!station&&!active&&items.length===1&&items[0]?.qty===1,
+    retry:false,refetchInterval:30000,
+    queryFn:async()=>{
+      const d=await rpc("pickup_preview_instant_price",{_station_id:stationId,_address_id:location.addressId,_items:items});
+      if(d?.available!==true)return null;
+      if(!["small","medium","large"].includes(d.parcel_size)||!["product_subtotal","handling_fee","transport_fee","delivery_total","total"].every(k=>typeof d[k]==="number"&&Number.isFinite(d[k])&&d[k]>=0))throw Error("Invalid instant price");
+      return d as {parcel_size:string;product_subtotal:number;handling_fee:number;transport_fee:number;delivery_total:number;total:number};
+    }
+  });
   async function request() {
     if (lock.current || !station || !enabled || active || !workspace.isSuccess) return;
     lock.current = true; setBusy(true); setMessage("");
@@ -104,6 +115,7 @@ export function PartnerPickupQuotes({ items, accountId, sellerId, allowStandalon
         </select>
       </label>
       {station && <div className="rounded-lg bg-muted/50 p-3 text-xs"><p>{station.address}</p>{station.distance_km!=null&&<p>Approx. {station.distance_km} km straight-line distance</p>}<p className="mt-1">Handling: small {money(station.small_fee)}, medium {money(station.medium_fee)}, large {money(station.large_fee)}. Transport is quoted separately.</p></div>}
+      {station&&!active&&items.length===1&&items[0]?.qty===1&&<>{instant.isFetching?<p className="text-xs text-muted-foreground">Checking instant pricing…</p>:instant.isSuccess&&instant.data?<div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm"><p className="font-bold text-primary">Instant delivery price preview</p><p className="text-xs capitalize text-muted-foreground">Packed size: {instant.data.parcel_size}</p><div className="flex justify-between gap-2"><span>Products</span><span>{money(instant.data.product_subtotal)}</span></div><div className="flex justify-between gap-2"><span>Transport</span><span>{money(instant.data.transport_fee)}</span></div><div className="flex justify-between gap-2"><span>Station handling</span><span>{money(instant.data.handling_fee)}</span></div><div className="flex justify-between gap-2 border-t border-border pt-2 font-bold"><span>Estimated total</span><span>{money(instant.data.total)}</span></div><p className="text-xs text-muted-foreground">Price preview only. Instant orders and payments are not enabled yet. Use manual quotation below for now.</p></div>:<p className="text-xs text-muted-foreground">Instant pricing is not available for this selection. Manual quotation remains available.</p>}</>}
       <Button type="button" variant="outline" className="w-full" disabled={!station || busy || !!active || !workspace.isSuccess} onClick={request}>{busy ? <Loader2 className="animate-spin" size={16}/> : null}{active ? "Active quote exists" : "Request transport quote"}</Button>
     </>}
     <div className="flex items-center justify-between"><span className="text-xs font-semibold">Your quotations</span><Button type="button" variant="ghost" size="sm" disabled={workspace.isFetching || busy} onClick={() => workspace.refetch()}><RefreshCw size={14}/> Refresh</Button></div>
