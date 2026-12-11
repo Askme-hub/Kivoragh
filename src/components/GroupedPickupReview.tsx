@@ -6,7 +6,7 @@ import {Button} from "@/components/ui/button";
 import {reviewGroupedPickupQuotes} from "@/lib/grouped-checkout.functions";
 type Shop={seller_id:string;name:string;items:{product_id:string;qty:number}[];quote_id:string};
 const money=(n:number)=>"GH₵ "+n.toFixed(2);
-type Props={shops:Shop[];accountId:string;location:{addressId:string;region:string;town:string}};
+type Props={shops:Shop[];accountId:string;location:{addressId:string;region:string;town:string};contact?:{name:string;phone:string}};
 export function GroupedPickupReview(props:Props){
  if(props.shops.some(s=>s.quote_id.startsWith("instant:")))return <GroupedInstantPickupReview {...props}/>;
  if(props.shops.length<2)return null;

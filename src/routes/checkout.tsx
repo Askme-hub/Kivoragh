@@ -1,4 +1,4 @@
-import {InstantCheckoutRecovery} from "@/components/InstantPickupPayment";
+import {InstantCheckoutRecovery,InstantMasterPayment,useInstantCheckoutStatus} from "@/components/InstantPickupPayment";
 import { GroupedPickupReview } from "@/components/GroupedPickupReview";
 import { ClientOnly, createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -127,6 +127,10 @@ function Checkout() {
     },
     staleTime: 0,
   });
+  const instantStatus=useInstantCheckoutStatus(pickupAccount);
+  const [focusedInstant,setFocusedInstant]=useState<{account:string;group:string}|null>(null);
+  useEffect(()=>{if(pickupAccount&&instantStatus.data?.found&&instantStatus.data.group_id)setFocusedInstant({account:pickupAccount,group:instantStatus.data.group_id});},[pickupAccount,instantStatus.data?.found,instantStatus.data?.group_id]);
+  const activeInstantGroup=pickupAccount?(instantStatus.data?.found?instantStatus.data.group_id:focusedInstant?.account===pickupAccount?focusedInstant.group:null):null;
   const cart = useShop((s) => s.cart);
   const clearCart = useShop((s) => s.clearCart);
   const itemsTotal = useShop((s) => s.cartTotal());
@@ -369,10 +373,10 @@ function Checkout() {
   useEffect(() => {
     // Wait for zustand persist hydration before redirecting on empty cart
     const id = setTimeout(() => {
-      if (useShop.getState().cart.length === 0 && !paying) router.navigate({ to: "/cart" });
+      if (useShop.getState().cart.length === 0 && !paying && pickupAccount && instantStatus.isSuccess && !activeInstantGroup) router.navigate({ to: "/cart" });
     }, 300);
     return () => clearTimeout(id);
-  }, [cart.length, paying, router]);
+  }, [cart.length, paying, router,pickupAccount,instantStatus.isSuccess,activeInstantGroup]);
 
   const set = (k: keyof typeof form, v: string) => {
     if(k==="region"||k==="city"||k==="address")setAddressPoint(null);
@@ -449,7 +453,7 @@ function Checkout() {
           : null);
 
   const pay = async () => {
-    if(partnerMode||payLock.current||momoOrder||momoStage)return;
+    if(partnerMode||activeInstantGroup||payLock.current||momoOrder||momoStage)return;
     if(blocker){toast.info(blocker);return;}
     if (foodBlocker) {
       toast.error(foodBlocker);
@@ -729,8 +733,9 @@ function Checkout() {
     </div>
   );
 
+  if(pickupAccount&&activeInstantGroup&&!momoOrder&&!momoStage&&!paying)return <main className="mx-auto max-w-lg min-w-0 space-y-4 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"><div className="flex items-center gap-3"><Link to="/orders" className="grid h-11 w-11 place-items-center rounded-lg border border-border" aria-label="My orders"><ArrowLeft size={20}/></Link><div><h1 className="text-2xl font-bold">Payment</h1><p className="text-sm text-muted-foreground">Secure checkout</p></div><ShieldCheck className="ml-auto text-primary" size={24}/></div><InstantMasterPayment key={pickupAccount+":"+activeInstantGroup} accountId={pickupAccount} groupId={activeInstantGroup}/></main>;
   return (
-    <div className="min-w-0 pb-[calc(220px+env(safe-area-inset-bottom))] md:pb-8">
+    <div className={cn("min-w-0 md:pb-8",partnerMode?"pb-8":"pb-[calc(220px+env(safe-area-inset-bottom))]")}>
       {codNotice && <div role="alertdialog" aria-modal="true" aria-labelledby="cod-notice-title" className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-background p-4 sm:bg-black/60">
         <section className="my-auto w-full max-w-md space-y-5 rounded-2xl bg-card p-5 sm:border sm:border-border sm:p-7 sm:shadow-xl">
           <div className="flex justify-end"><button type="button" aria-label="Close notice" onClick={()=>setCodNotice(null)} className="grid h-11 w-11 place-items-center rounded-full border border-border"><X size={20}/></button></div>
@@ -806,7 +811,7 @@ function Checkout() {
 
       <div className="mx-auto min-w-0 max-w-5xl px-3 py-3 sm:px-6 md:py-4">
         {(cartIssue||deliveryIssue||addressError)&&<div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"><span>{cartIssue??deliveryIssue??"Could not load delivery addresses"}</span>{cartIssue?<Link to="/cart" className="min-h-11 inline-flex items-center text-primary font-semibold">Review cart</Link>:addressError?<button type="button" onClick={()=>void retryAddresses()} className="min-h-11 font-semibold text-primary">Retry addresses</button>:<button type="button" onClick={()=>window.location.reload()} className="min-h-11 font-semibold text-primary">Refresh</button>}</div>}
-        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(240px,300px)] md:items-start lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className={cn("grid min-w-0 grid-cols-1 gap-4 md:items-start",!partnerMode&&"md:grid-cols-[minmax(0,1fr)_minmax(240px,300px)] lg:grid-cols-[minmax(0,1fr)_360px]")}>
           {/* ============ LEFT COLUMN – Form ============ */}
           <div className="min-w-0 space-y-2">
             {/* Delivery methods remain available before an address is saved. */}
@@ -858,7 +863,7 @@ function Checkout() {
                     </div>;
                   })}
                 </div>
-                {cartSellerIds.length>=1&&pickupAccount&&<GroupedPickupReview location={partnerLocation} accountId={pickupAccount} shops={cartSellerIds.map(sellerId=>{const items=cart.filter(c=>c.product.sellerId===sellerId).map(c=>({product_id:c.product.id,qty:c.qty}));return {seller_id:sellerId,name:sellerDelivery.find(s=>s.user_id===sellerId)?.shop_name||"Shop",items,quote_id:masterQuoteSelections[partnerLocationKey+":"+sellerId+":"+JSON.stringify(items.map(i=>[i.product_id,i.qty]).sort())]||""};})}/>}
+                {cartSellerIds.length>=1&&pickupAccount&&<GroupedPickupReview location={partnerLocation} accountId={pickupAccount} contact={selected?{name:selected.full_name,phone:selected.phone}:undefined} shops={cartSellerIds.map(sellerId=>{const items=cart.filter(c=>c.product.sellerId===sellerId).map(c=>({product_id:c.product.id,qty:c.qty}));return {seller_id:sellerId,name:sellerDelivery.find(s=>s.user_id===sellerId)?.shop_name||"Shop",items,quote_id:masterQuoteSelections[partnerLocationKey+":"+sellerId+":"+JSON.stringify(items.map(i=>[i.product_id,i.qty]).sort())]||""};})}/>}
               </section>
             )}
 
@@ -1253,15 +1258,15 @@ function Checkout() {
             </section>
 
             {/* Mobile-only order summary (appears above sticky bar) */}
-            <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card md:hidden">
+            {!partnerMode&&<section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card md:hidden">
               <div className="p-4">
                 {renderOrderSummary()}
               </div>
-            </section>
+            </section>}
           </div>
 
           {/* ============ RIGHT COLUMN – Sticky summary (desktop) ============ */}
-          <aside className="hidden min-w-0 md:block">
+          <aside className={cn("hidden min-w-0",!partnerMode&&"md:block")}>
             <div className="sticky top-4 space-y-4">
               <div className="overflow-hidden rounded-lg border border-border bg-card p-5">
                 {renderOrderSummary()}
@@ -1295,15 +1300,15 @@ function Checkout() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+      {!partnerMode&&<div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto max-w-md px-4 py-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{mobileStep === "delivery" ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{partnerMode?"Awaiting quotation":formatGHC(amountDue)}</span></div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{mobileStep === "delivery" ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
           {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment<ChevronRight size={16} /></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
             <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}
         </div>
-      </div>
+      </div>}
 
       {/* OTP modal (kept from original) */}
       {otpPhone && (
