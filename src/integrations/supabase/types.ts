@@ -1900,6 +1900,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          estimated_delivery_date: string | null
           amount_paid: number | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -1935,6 +1936,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          estimated_delivery_date?: string | null
           amount_paid?: number | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -1969,6 +1971,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          estimated_delivery_date?: string | null
           amount_paid?: number | null
           cancelled_at?: string | null
           cancelled_by?: string | null
