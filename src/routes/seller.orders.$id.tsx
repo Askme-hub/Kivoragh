@@ -110,7 +110,7 @@ function SellerOrderDetail() {
         </div>
       </div>
 
-      {paymentBlocked&&<div role="status" className="rounded-xl border border-border bg-card p-4 text-sm">Payment has not been verified. Do not dispatch this order yet.</div>}
+      {paymentBlocked&&!foodCollection&&<div role="status" className="rounded-xl border border-border bg-card p-4 text-sm">Payment has not been verified. Do not dispatch this order yet.</div>}
       {order.food_order && (
         <div className="bg-card border border-primary/20 rounded-xl p-4">
           <h2 className="font-bold text-sm mb-3">Food order instructions</h2>
@@ -135,7 +135,7 @@ function SellerOrderDetail() {
                 out_for_delivery: "Mark out for delivery",
                 completed: "Mark completed",
               };
-              return next ? (
+              return foodCollection&&status==="ready_for_pickup" ? <p className="rounded-lg bg-muted p-3 text-sm">Ready for collection. Verify payment and use the customer’s code below.</p> : next ? (
                 <button
                   type="button"
                   disabled={foodBusy || (paymentBlocked&&!foodCollection) || (foodCollection&&next==="completed") || order.status === "cancelled"}
@@ -226,7 +226,7 @@ function SellerOrderDetail() {
       <>
       {order.payment_method==="pay_on_collection"&&order.payment_status==="pending"&&["placed","processing"].includes(order.status)&&order.sole_seller&&(!order.food_order||order.food_order.status==="ready_for_pickup")&&<SellerShopCollection key={order.id} orderId={order.id} total={order.order_total} onComplete={()=>{void refetch();void qc.invalidateQueries({queryKey:["seller-orders"]});}}/>}
       {/* Ordinary marketplace fulfillment — food orders use the food-specific workflow above */}
-      <div className="bg-card border border-border rounded-xl p-4 print:hidden">
+      {!order.food_order&&order.payment_method!=="pay_on_collection"&&<div className="bg-card border border-border rounded-xl p-4 print:hidden">
         <h2 className="font-bold text-sm mb-1">Fulfillment status</h2>
         <p className="mb-3 text-[11px] text-muted-foreground">
           Status only moves forward. Once marked shipped or delivered, it cannot be undone —
@@ -312,7 +312,7 @@ function SellerOrderDetail() {
             )}
           </>
         )}
-      </div>
+      </div>}
       </>
       )}
     </div>
