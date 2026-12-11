@@ -519,7 +519,9 @@ function Checkout() {
         let collectionStorageKey:string|undefined;
         if(collectionMode){
           // Retain an identical request across refreshes and ambiguous network failures.
-          const identity=JSON.stringify([user?.id,itemsPayload.map(i=>[i.product_id,i.qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),deliveryPayload,grand]);
+          const {data:auth,error:authError}=await supabase.auth.getUser();
+          if(authError||!auth.user)throw Error("Sign in again before placing your collection order.");
+          const identity=JSON.stringify([auth.user.id,itemsPayload.map(i=>[i.product_id,i.qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),deliveryPayload,grand]);
           const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
           collectionStorageKey="kivora:collection:"+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
           collectionRequestKey=localStorage.getItem(collectionStorageKey)??crypto.randomUUID();
