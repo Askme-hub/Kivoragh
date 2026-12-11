@@ -15,3 +15,12 @@ export function formatDeliveryDate(days:number,now:Date=new Date()){
 export function regionalRate(rows:RegionalDelivery[],sellerId:string,region:string){
   return rows.find(r=>r.seller_id===sellerId&&r.region===region);
 }
+
+/** Existing shops retain legacy pricing until they save their regional configuration. */
+export function resolveRegionalDelivery(rows:RegionalDelivery[],sellerId:string,region:string){
+  const own=rows.filter(r=>r.seller_id===sellerId);
+  if(!own.length)return {mode:"legacy" as const};
+  const rate=regionalRate(own,sellerId,region);
+  if(!rate||!validRegionalRate(rate)||!rate.delivery_enabled)return {mode:"unavailable" as const};
+  return {mode:"configured" as const,rate};
+}
