@@ -38,9 +38,9 @@ export function ProductReviews({ productId }: { productId: string }) {
   return (
     <section className="bg-card p-4 lg:rounded-lg lg:border lg:border-border">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold text-foreground">Customer Reviews</h2>
+        <h2 className="text-lg font-semibold text-foreground">Product ratings &amp; reviews</h2>
         {avg !== null && (
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          <span className="inline-flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
             <StarRating value={avg} />
             {avg.toFixed(1)} · {count} review{count === 1 ? "" : "s"}
           </span>
@@ -110,22 +110,16 @@ export function ProductReviews({ productId }: { productId: string }) {
           </p>
         ) : (
           list.map((r) => (
-            <article key={r.id} className="border-t border-border pt-3 first:border-0 first:pt-0">
+            <article key={r.id} className="border-t border-border py-4 first:border-0 first:pt-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <StarRating value={r.rating} size={13} />
-                  {r.verified_purchase && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success">
-                      <BadgeCheck size={11} /> Verified purchase
-                    </span>
-                  )}
+                  <StarRating value={r.rating} size={16} />
+
                 </div>
-                <span className="text-[11px] text-muted-foreground">{formatDate(r.created_at)}</span>
+                <span className="text-xs text-muted-foreground">{formatDate(r.created_at)}</span>
               </div>
-              <p className="mt-1 text-xs font-semibold text-foreground">
-                {r.reviewer_name ?? "Kivora customer"}
-              </p>
-              {r.body && <p className="mt-1 text-sm leading-5 text-foreground/80">{r.body}</p>}
+              {r.body && <p className="mt-3 text-base leading-relaxed text-foreground">{r.body}</p>}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><span>by {r.reviewer_name ?? "Kivora customer"}</span>{r.verified_purchase&&<span className="inline-flex items-center gap-1 text-success"><BadgeCheck size={16}/> Verified purchase</span>}</div>
               {r.seller_reply && (
                 <div className="mt-2 rounded-xl bg-muted/60 p-3">
                   <p className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
