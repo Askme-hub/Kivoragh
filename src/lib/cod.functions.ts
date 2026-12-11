@@ -56,10 +56,10 @@ export const placeCODOrder = createServerFn({ method: "POST" })
 
     const collection=data.delivery.delivery_type==="pickup";
     if(collection){
-      if(data.use_store_credit||data.coupon_code||data.food_order)throw Error("Pay on Collection currently supports ordinary orders without discounts or Store Credit.");
+      if(data.use_store_credit||data.coupon_code)throw Error("Pay on Collection currently supports orders without coupons or Store Credit.");
       if(!data.collection_request_key||data.expected_order_total===undefined)throw Error("Collection request missing. Return to checkout.");
       const items=data.items.map(i=>({product_id:i.product_id,qty:i.qty})).sort((a,b)=>String(a.product_id).localeCompare(String(b.product_id)));
-      const {data:result,error}=await (supabaseAdmin as any).rpc("create_shop_collection_order",{_customer_id:userId,_request_key:data.collection_request_key,_items:items,_delivery:data.delivery,_expected_total:data.expected_order_total});
+      const {data:result,error}=await (supabaseAdmin as any).rpc("create_shop_collection_order",{_customer_id:userId,_request_key:data.collection_request_key,_items:items,_delivery:{...data.delivery,...(data.food_order?.scheduled_for?{scheduled_for:data.food_order.scheduled_for}:{})},_expected_total:data.expected_order_total});
       if(error||!result?.success||!result.order_id||!result.order_number)throw Error(error?.message??"Collection order not confirmed. Check My Orders before retrying.");
       // Notifications are best-effort and must never invalidate a committed order.
       // An idempotent replay must not send duplicate messages.
