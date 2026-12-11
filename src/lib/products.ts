@@ -41,7 +41,7 @@ export const PRICED_PRODUCT_FIELDS="id,name,description,price,old_price,image_ur
 export const PRODUCT_FIELDS = "id,name,description,price,old_price,image_url,stock,discount,category,seller_id" as const;
 
 // Public vendor classification is authoritative; never infer food from product names.
-async function foodSellerIds():Promise<string[]>{
+export async function foodSellerIds():Promise<string[]>{
   const {data,error}=await (supabase as any).rpc("public_food_sellers");
   if(error)throw error;
   return [...new Set<string>((data??[]).map((s:{user_id:string})=>s.user_id).filter((id:string)=>/^[0-9a-f-]{36}$/i.test(id)))];
