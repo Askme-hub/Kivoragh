@@ -242,7 +242,7 @@ export const updateFoodOrderStatus = createServerFn({ method: "POST" })
     // Notify the buyer in Kivora's notification bell and inbox for every food-status change.
     const { data: buyerOrder, error: buyerOrderError } = await supabaseAdmin
       .from("orders")
-      .select("user_id, order_number")
+      .select("user_id, order_number, delivery_phone")
       .eq("id", data.orderId)
       .single();
     if (buyerOrderError) throw new Error(buyerOrderError.message);
@@ -286,6 +286,14 @@ export const updateFoodOrderStatus = createServerFn({ method: "POST" })
       await flushPushNotifications([buyerOrder.user_id]);
     } catch (pushError) {
       console.warn("Food order push notification failed:", pushError);
+    }
+
+    if(changed.status==="ready_for_pickup"&&buyerOrder.delivery_phone){
+      try{
+        const {trySendSMS,normalizeGhanaPhone}=await import("./sms.server");
+        const phone=normalizeGhanaPhone(buyerOrder.delivery_phone);
+        if(phone)await trySendSMS(phone,`KIVORA GH: Food order #${buyerOrder.order_number} is ready for pickup at ${shopName}. Visit the vendor's shop. Open My Orders for collection details.`);
+      }catch(error){console.warn("Food ready SMS failed",data.orderId);}
     }
 
     return { ok: true, status: changed.status };
