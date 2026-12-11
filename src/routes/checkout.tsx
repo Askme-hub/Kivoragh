@@ -542,7 +542,7 @@ function Checkout() {
         clearCart();
         if(collectionStorageKey){try{localStorage.removeItem(collectionStorageKey);}catch{/* order already confirmed */}}
         toast.success(res.paid_with_store_credit ? "Order paid with Kivora Store Credit!" : collectionMode?"Order placed! Pay at the seller shop.":"Order placed! Pay on delivery.");
-        router.navigate({ to: "/orders/$id", params: { id: res.order_id } });
+        router.navigate({ to: "/orders/$id", params: { id: res.order_id }, search: { placed: collectionMode ? true : undefined } });
         return;
       }
       const res = await startMomo({
