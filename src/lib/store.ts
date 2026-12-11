@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type Product = {
+  productType?: "marketplace" | "food";
   id: string;
   name: string;
   price: number;

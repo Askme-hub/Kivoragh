@@ -264,10 +264,22 @@ function Checkout() {
   const configuredDays=regionalQuotes.flatMap(r=>r.quote.mode==="configured"?[r.quote.rate.delivery_days]:[]);
   const deliveryDateLabel=!!selected&&!regionalUnavailable&&configuredDays.length===sellerDelivery.length&&configuredDays.length>0?formatDeliveryDate(Math.max(...configuredDays)):"Delivery date to be confirmed";
   const deliveryIssue=zonesError||sellerError||foodError?"Could not verify delivery options. Refresh and try again.":zonesPending||foodPending||(cartSellerIds.length>0&&sellerPending)?"Checking delivery options…":sellerDelivery.length!==cartSellerIds.length?"Some seller delivery settings are unavailable.":regionalUnavailable?"This seller does not deliver to your selected region. Choose another address or shop pickup.":null;
-  const foodSellerIdsInCart = cartSellerIds.filter((id) => publicFoodSellers.some((seller) => seller.user_id === id));
+  const classification=useQuery({
+    queryKey:["checkout-product-types",cart.map(c=>c.product.id).sort()],
+    enabled:cart.length>0,
+    queryFn:async()=>{
+      const ids=[...new Set(cart.map(c=>c.product.id))];
+      const {data,error}=await supabase.from("storefront_product_prices").select("id,product_type,seller_id").in("id",ids);
+      if(error||data?.length!==ids.length||data.some(p=>!["food","marketplace"].includes(p.product_type??"")))throw Error("Cannot verify product types.");
+      return data;
+    },
+    refetchInterval:15000,
+  });
+  const foodLines=(classification.data??[]).filter(p=>p.product_type==="food");
+  const foodSellerIdsInCart=foodLines.map(p=>p.seller_id);
   const foodSeller = publicFoodSellers.find((seller) => foodSellerIdsInCart.includes(seller.user_id));
-  const isFoodOrder = foodSellerIdsInCart.length > 0;
-  const foodCartMixedSeller = isFoodOrder && (cartSellerIds.length !== 1 || cartSellerIds[0] !== foodSeller?.user_id);
+  const isFoodOrder = foodLines.length > 0;
+  const foodCartMixedSeller = isFoodOrder && (foodLines.length !== classification.data?.length || cartSellerIds.length !== 1 || cartSellerIds[0] !== foodSeller?.user_id);
 
   // Pickup stations offered by the sellers in this cart
   const stations = useMemo(
@@ -442,7 +454,7 @@ function Checkout() {
   const foodRegionMismatch=isFoodOrder&&deliveryType==="door"&&!!selected&&sellerDelivery.some(s=>!s.store_region?.trim()||s.store_region.trim().toLowerCase()!==selectedRegion.trim().toLowerCase());
   const foodBlocker = !isFoodOrder ? null
     : foodRegionMismatch ? "Food delivery is available only within the vendor’s region. Choose shop pickup or a local delivery address."
-    : foodCartMixedSeller ? "Food orders must contain items from one food seller only. Remove products from other shops and place a separate order."
+    : foodCartMixedSeller ? "Food and marketplace products require separate orders. Choose one food vendor."
     : !foodSeller?.accepting_orders ? "This food seller is not accepting orders right now."
     : foodTiming === "now" && !foodSeller?.is_open_now ? "This food seller is outside opening hours. Choose a scheduled time if available."
     : foodTiming === "scheduled" && !foodSeller?.scheduled_orders_enabled ? "This food seller does not accept scheduled orders."
@@ -450,7 +462,7 @@ function Checkout() {
     : null;
 
   const pickupValid=deliveryType!=="pickup"||stations.some(s=>s.label===pickupStation);
-  const deliveryBlocker=(!instantStatus.isSuccess?"Could not verify previous payment status. Refresh before placing an order.":null)??(legacyBlocksCheckout?"Manage your unfinished order above before placing another order.":null)??(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??(cartSellerIds.length!==1||cart.some(c=>!c.product.sellerId)?"Check out with one seller at a time. Review your cart.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available seller shop":null);
+  const deliveryBlocker=(classification.isError?"Could not verify product types. Refresh checkout.":!classification.isSuccess?"Checking product types…":null)??(!instantStatus.isSuccess?"Could not verify previous payment status. Refresh before placing an order.":null)??(legacyBlocksCheckout?"Manage your unfinished order above before placing another order.":null)??(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??(cartSellerIds.length!==1||cart.some(c=>!c.product.sellerId)?"Check out with one seller at a time. Review your cart.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available seller shop":null);
   const blocker = deliveryBlocker ?? (!feesConfirmed ? "Confirm delivery charges before paying" : null) ?? (!selected
     ? "Add a delivery address to continue"
     : !pickupValid

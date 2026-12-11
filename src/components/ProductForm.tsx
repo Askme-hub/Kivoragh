@@ -18,6 +18,7 @@ type ProductRow = {
   stock?: number;
   discount?: number | null;
   category?: string | null;
+  product_type?: string | null;
   subcategory_id?: string | null;
   approval_status?: string;
 };
@@ -45,6 +46,7 @@ export function ProductForm({
   const [price, setPrice] = useState(initial?.price != null ? String(initial.price) : "");
   const [oldPrice, setOldPrice] = useState(initial?.old_price != null ? String(initial.old_price) : "");
   const [stock, setStock] = useState(initial?.stock != null ? String(initial.stock) : "1");
+  const [productType,setProductType]=useState<"marketplace"|"food">(initial?.product_type==="food"?"food":"marketplace");
   const [category, setCategory] = useState(initial?.category ?? "");
   const [subcategoryId,setSubcategoryId]=useState(initial?.subcategory_id??"");
   const parent=categories.find(c=>c.name===category);
@@ -145,6 +147,7 @@ export function ProductForm({
       stock: Number(stock || 0),
       discount,
       category: category || null,
+      product_type: productType,
       subcategory_id: subcategoryId || null,
     };
     if (!initial?.id) {

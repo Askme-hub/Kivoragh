@@ -224,6 +224,7 @@ function FoodDiscoveryPage() {
                   <Link
                     to="/shop/$slug"
                     params={{ slug: seller.slug }}
+                    search={{menu:true}}
                     className="mt-auto flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground transition hover:opacity-90"
                   >
                     Browse menu <ArrowRight size={16} />

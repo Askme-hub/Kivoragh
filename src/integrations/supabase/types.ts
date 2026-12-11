@@ -3779,6 +3779,7 @@ export type Database = {
           image_url: string | null
           image_urls: string[]
           name: string
+          product_type: string
           old_price: number | null
           price: number
           seller_id: string | null
@@ -3797,6 +3798,7 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[]
           name: string
+          product_type?: string
           old_price?: number | null
           price: number
           seller_id?: string | null
@@ -3814,6 +3816,7 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[]
           name?: string
+          product_type?: string
           old_price?: number | null
           price?: number
           seller_id?: string | null
@@ -4744,6 +4747,7 @@ export type Database = {
           image_url: string | null
           image_urls: string[] | null
           name: string | null
+          product_type: string | null
           old_price: number | null
           price: number | null
           price_status: string | null

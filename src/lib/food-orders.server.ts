@@ -52,13 +52,17 @@ export async function validateFoodCheckout(
   const productIds = items.map((item) => item.product_id!) ;
   const { data: products, error: productsError } = await supabaseAdmin
     .from("products")
-    .select("id, seller_id")
+    .select("id, seller_id, product_type")
     .in("id", productIds);
   if (productsError) throw new Error(productsError.message);
 
   if (!products || products.length !== items.length) throw new Error("One or more products are no longer available.");
   const sellerIds = [...new Set((products ?? []).map((product: any) => product.seller_id).filter(Boolean))] as string[];
-  if (sellerIds.length === 0) return null;
+  const foodCount=products.filter(p=>p.product_type==="food").length;
+  if(products.some(p=>!["food","marketplace"].includes(p.product_type)))throw Error("Product classification unavailable.");
+  if(!foodCount){if(options?.scheduled_for)throw Error("Scheduling is only available for food orders.");return null;}
+  if(foodCount!==products.length)throw Error("Check out food and marketplace products separately.");
+  if(sellerIds.length!==1||products.some(p=>!p.seller_id))throw Error("Choose one food vendor.");
 
   const { data: foodSettings, error: settingsError } = await supabaseAdmin
     .from("food_seller_settings")
@@ -66,7 +70,7 @@ export async function validateFoodCheckout(
     .in("seller_id", sellerIds)
     .eq("is_food_seller", true);
   if (settingsError) throw new Error(settingsError.message);
-  if (!foodSettings?.length) return null;
+  if (!foodSettings?.length) throw Error("This vendor is not registered to sell food.");
 
   if (sellerIds.length !== 1 || foodSettings.length !== 1 || sellerIds[0] !== foodSettings[0].seller_id || products.some((product: any) => product.seller_id !== foodSettings[0].seller_id)) {
     throw new Error("Food orders must contain products from one food seller only. Please remove items from other shops and place a separate order.");
