@@ -94,5 +94,5 @@ export const checkGroupedMoolrePayment=createServerFn({method:"POST"})
  if(r.reserved!==true||typeof r.reference!=="string"||!/^KVG-PAY-[a-f0-9]{32}$/.test(r.reference))throw Error("Payment requires review.");
  const {reconcileMasterPayment}=await import("./grouped-payment.server");
  const status=await reconcileMasterPayment(r.reference);
- return {status};
+ return {status,reference:r.reference};
  });
