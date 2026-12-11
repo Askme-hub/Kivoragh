@@ -197,7 +197,9 @@ export const updateFoodOrderStatus = createServerFn({ method: "POST" })
     if (orderError) throw new Error(orderError.message);
     if (!order || order.status === "cancelled") throw new Error("This order is cancelled and cannot be updated.");
 
-    if (order.payment_method !== "cod" && order.payment_status !== "paid") {
+    const foodCollection=order.payment_method==="pay_on_collection"&&foodOrder.fulfillment_method==="pickup";
+    if(foodCollection&&data.status==="completed")throw Error("Complete food pickup using the customer collection code.");
+    if (order.payment_method !== "cod" && order.payment_status !== "paid" && !foodCollection) {
       throw new Error("This online order has not been confirmed as paid yet.");
     }
 
