@@ -168,7 +168,7 @@ function SellerOrderDetail() {
       )}
 
       <div className="bg-card border border-border rounded-xl p-4">
-        <h2 className="font-bold text-sm mb-2">Customer & Delivery</h2>
+        <h2 className="font-bold text-sm mb-2">Customer & Delivery</h2>{order.estimated_delivery_date&&<p className="mb-3 text-base font-semibold">Original estimated delivery: {new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Accra"}).format(new Date(order.estimated_delivery_date+"T00:00:00Z"))}</p>}
         <dl className="text-sm space-y-1">
           <Row label="Name" value={order.customer_name} />
           <Row label="Phone" value={order.delivery_phone} />
