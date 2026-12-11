@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useSellerProfile } from "@/hooks/use-seller";
+import { RegionalDeliverySettings } from "@/components/RegionalDeliverySettings";
 import { SellerVerification } from "@/components/SellerVerification";
 import { ShopCardStudio } from "@/components/ShopCardStudio";
 import { canvasToBlob, renderShopCover, renderShopLogo } from "@/lib/shop-card";
@@ -287,6 +288,7 @@ function SellerProfilePage() {
         </div>}
       </div>}
 
+      {tab==="delivery"&&<RegionalDeliverySettings key={user.id} sellerId={user.id}/>}
       {tab==="delivery"&&<div className="space-y-3 rounded-xl border border-border bg-card p-4">
 
         <h3 className="font-bold text-foreground">Delivery Settings</h3>        <label className="mt-2 flex items-start gap-2 rounded-md border-2 border-border p-3 text-sm text-foreground">
