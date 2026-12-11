@@ -53,21 +53,25 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1) Phone must be SMS-verified
+    const collection=data.delivery.delivery_type==="pickup";
+    if(collection&&(data.use_store_credit||data.coupon_code||data.food_order))throw Error("Pay on Collection currently supports ordinary orders without discounts or Store Credit.");
+    // 1) Phone must be SMS-verified for door COD only
     const { normalizeGhanaPhone: norm } = await import("./sms.server");
     const { isPhoneVerified } = await import("./phone-otp.functions");
     const normPhone = norm(data.delivery.phone);
     if (!normPhone) throw new Error("Enter a valid Ghana phone number");
-    if (!(await isPhoneVerified(supabaseAdmin, userId, normPhone)))
+    if (!collection && !(await isPhoneVerified(supabaseAdmin, userId, normPhone)))
       throw new Error("Please verify your phone number with the SMS code first.");
 
     // 2) Limit open COD orders per buyer
+    if(!collection){
     const { count: openCount } = await supabaseAdmin
       .from("orders").select("id", { count: "exact", head: true })
       .eq("user_id", userId).eq("payment_method", "cod")
       .in("status", ["placed", "processing", "shipped"]);
     if ((openCount ?? 0) >= 3)
       throw new Error("COD_LIMIT_ACTIVE");
+    }
 
     // 3) Re-price every item from the database (never trust client prices)
     if (data.items.some((i) => !i.product_id) || new Set(data.items.map(i=>i.product_id)).size !== data.items.length) throw new Error("Invalid or duplicate cart item");
@@ -87,7 +91,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     });
 
     // 3b) COD only when every shop is in the buyer's delivery region
-    {
+    if(!collection){
       const { data: sp, error: spError } = await supabaseAdmin.from("products").select("seller_id").in("id", data.items.map((i) => i.product_id!));
       if(spError||sp?.length!==data.items.length)throw new Error("Could not verify seller eligibility");
       const sids = [...new Set((sp ?? []).map((p: any) => p.seller_id).filter(Boolean))] as string[];
@@ -104,6 +108,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     const { validateFoodCheckout, saveFoodOrderDetails } = await import("./food-orders.server");
     const foodOrderDetails = await validateFoodCheckout(supabaseAdmin, data.items, data.delivery, data.food_order);
 
+    if(collection&&foodOrderDetails)throw Error("Food orders require online payment for shop pickup.");
     // Server-side totals (never trust the client)
     const itemsTotal = data.items.reduce((a, i) => a + i.price * i.qty, 0);
     const itemCount = data.items.reduce((a, i) => a + i.qty, 0);
@@ -129,13 +134,13 @@ export const placeCODOrder = createServerFn({ method: "POST" })
       if (sellerIds.length > 0) {
         const { data: sellers, error: deliveryError } = await supabaseAdmin
           .from("seller_profiles")
-          .select("user_id, door_delivery_fee, pickup_enabled, pickup_fee, pickup_station, pickup_latitude, pickup_longitude")
+          .select("user_id, status, door_delivery_fee, pickup_enabled, pickup_fee, pickup_station, pickup_latitude, pickup_longitude")
           .in("user_id", sellerIds);
         if(deliveryError||sellers?.length!==sellerIds.length)throw new Error("Could not verify seller delivery settings");
         if (sellers && sellers.length > 0) {
           if (data.delivery.delivery_type === "pickup") {
             const seller=sellers[0];
-            if(!seller.pickup_enabled||!seller.pickup_station||seller.pickup_station!==data.delivery.pickup_station)throw new Error("Pickup station is no longer available. Choose a valid station.");
+            if(seller.status!=="approved"||seller.user_id===userId||!seller.pickup_enabled||!seller.pickup_station||seller.pickup_station!==data.delivery.pickup_station)throw new Error("Pickup station is no longer available. Choose a valid station.");
             shipping=Number(seller.pickup_fee??10);
             destination=validPoint(seller.pickup_latitude,seller.pickup_longitude);
           } else {
@@ -165,10 +170,12 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     }
     const total = Math.max(0, itemsTotal + shipping - discount);
     if(!Number.isFinite(shipping)||shipping<0||!Number.isFinite(total))throw new Error("Invalid delivery total");
+    if(!collection){
     const policy=await(context.supabase as any).rpc("cod_public_minimum_order");
     const minimum=Number(policy.data);
     if(policy.error||policy.data==null||!Number.isFinite(minimum)||minimum<10||minimum>200)throw Error("COD_LIMIT_RESTRICTED");
     if(Math.round(total*100)<Math.round(minimum*100))throw Error("COD_LIMIT_MINIMUM:"+minimum.toFixed(2));
+    }
     if(data.expected_order_total!==undefined&&Math.round(total*100)!==Math.round(data.expected_order_total*100))throw new Error("Order total changed. Review your cart and delivery fees before confirming.");
 if (total <= 0) throw new Error("Invalid cart total");
 
@@ -180,7 +187,7 @@ if (total <= 0) throw new Error("Invalid cart total");
         item_count: itemCount,
         status: "placed",
         payment_status: "pending",
-        payment_method: "cod",
+        payment_method: collection?"pay_on_collection":"cod",
         delivery_name: data.delivery.name,
         delivery_phone: data.delivery.phone,
         delivery_region: data.delivery.region,
@@ -242,6 +249,10 @@ if (total <= 0) throw new Error("Invalid cart total");
     }
 
     const orderRef = order.order_number ?? order.id.slice(0, 8);
+    if(collection){
+      await supabaseAdmin.from("inbox_messages").insert({user_id:order.user_id,title:`Order #${orderRef} placed`,body:`Pay ${Number(order.total).toFixed(2)} GHS at the seller shop when collecting. Open My Orders for your collection code after payment.`});
+      return {order_id:order.id,order_number:orderRef,store_credit_applied:0,amount_due:Number(order.total),paid_with_store_credit:false};
+    }
 
     // Record the coupon use (best-effort)
     if (data.coupon_code && discount > 0) {
