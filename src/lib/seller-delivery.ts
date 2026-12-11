@@ -1,8 +1,10 @@
+import type { RegionalDelivery } from "./regional-delivery";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export type SellerDelivery = {
   user_id: string;
+  regional_rates: RegionalDelivery[];
   shop_name: string;
   door_delivery_fee: number;
   pickup_enabled: boolean;
@@ -27,8 +29,12 @@ export function useSellerDelivery(sellerIds: string[]) {
         .select("user_id, shop_name, door_delivery_fee, pickup_enabled, pickup_station, pickup_region, pickup_fee, pickup_latitude, pickup_longitude, store_region, deliver_all_regions")
         .in("user_id", ids);
       if (error) throw error;
+      const rates = await (supabase as any).from("seller_regional_delivery").select("seller_id,region,delivery_enabled,delivery_fee,delivery_days,cod_enabled").in("seller_id",ids);
+      if(rates.error)throw rates.error;
+      const rows=(rates.data??[]) as RegionalDelivery[];
       return (data ?? []).map((d: any) => ({
         user_id: d.user_id,
+        regional_rates: rows.filter(r=>r.seller_id===d.user_id).map(r=>({...r,delivery_fee:Number(r.delivery_fee)})),
         shop_name: d.shop_name,
         door_delivery_fee: Number(d.door_delivery_fee ?? 0),
         pickup_enabled: Boolean(d.pickup_enabled),
