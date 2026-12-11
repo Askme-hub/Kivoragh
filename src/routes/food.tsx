@@ -95,15 +95,16 @@ function FoodDiscoveryPage() {
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 -z-10 h-44 w-44 rounded-full bg-[#ff7a00]/20 sm:h-64 sm:w-64"/>
         <UtensilsCrossed aria-hidden="true" strokeWidth={1} className="pointer-events-none absolute -bottom-2 -right-5 -z-10 h-28 w-28 rotate-[-15deg] text-[#ff9a42]/30 sm:right-6 sm:h-48 sm:w-48"/>
         <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#ffb76c]"><ChefHat size={17}/> Kivora Food & Groceries</div>
-        <h1 className="mt-2 max-w-lg font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">Good food,<br className="sm:hidden"/> closer to home.</h1>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-white/85">Explore local restaurants, food vendors, groceries and more.</p>
+        <h1 className="mt-2 max-w-lg font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">Your favourite meals,<br className="sm:hidden"/> closer to home.</h1>
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-white/85">Order from local restaurants, food vendors and grocery shops. Choose local delivery or collect at the vendor’s shop.</p>
       </section>
 
       <div className="mt-4 min-w-0 space-y-4 sm:mt-6">
+        <div className="grid grid-cols-2 gap-2"><div className="rounded-xl border border-border bg-card p-3"><MapPin size={20} className="text-primary"/><p className="mt-1 text-sm font-bold">Local delivery</p><p className="text-xs text-muted-foreground">Within the vendor’s region</p></div><div className="rounded-xl border border-border bg-card p-3"><Store size={20} className="text-primary"/><p className="mt-1 text-sm font-bold">Shop pickup</p><p className="text-xs text-muted-foreground">Collect at the food vendor</p></div></div>
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
           <div role="search" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border border-border bg-card px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
             <Search size={20} className="shrink-0 text-primary"/>
-            <input type="search" aria-label="Search food sellers" enterKeyHint="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search food, shops or towns" className="min-w-0 w-full flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-sm placeholder:text-muted-foreground"/>
+            <input type="search" aria-label="Search food sellers" enterKeyHint="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search restaurants, vendors or towns" className="min-w-0 w-full flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-sm placeholder:text-muted-foreground"/>
             {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X size={18}/></button>}
           </div>
           <div role="group" aria-label="Seller availability" className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1 sm:min-w-60">
@@ -119,7 +120,7 @@ function FoodDiscoveryPage() {
 
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-2 pt-1">
           <div className="min-w-0">
-            <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Explore food sellers</h2>
+            <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Restaurants & food vendors</h2>
             <p aria-live="polite" className="mt-1 text-xs text-muted-foreground">{isLoading ? "Finding food sellers…" : isError ? "Unable to load sellers" : `${visibleSellers.length} seller${visibleSellers.length === 1 ? "" : "s"}`}</p>
           </div>
           {(search || category || filter !== "all") && <button type="button" onClick={reset} className="min-h-11 shrink-0 text-xs font-bold text-primary">Reset filters</button>}
