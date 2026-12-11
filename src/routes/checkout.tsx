@@ -431,7 +431,7 @@ function Checkout() {
   const codPolicy=useQuery({queryKey:["cod-public-minimum"],retry:false,staleTime:15000,refetchInterval:30000,queryFn:async()=>{const r=await(supabase as any).rpc("cod_public_minimum_order");const n=Number(r.data);if(r.error||r.data==null||!Number.isFinite(n)||n<10||n>200)throw Error("COD policy unavailable");return n;}});
   const doorCodReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:regionalQuotes.some(r=>r.quote.mode==="configured"&&!r.quote.rate.cod_enabled)?"The seller does not accept Pay on Delivery in your selected region.":farShops.length>0?"Pay on Delivery is currently restricted to sellers in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
   const collectionMode=deliveryType==="pickup";
-  const collectionReason=isFoodOrder?"Food collection requires online payment.":useStoreCredit||appliedCoupon?"Remove Store Credit and coupons to pay at the shop.":!stations.some(s=>s.label===pickupStation)?"Choose a seller shop first.":null;
+  const collectionReason=useStoreCredit||appliedCoupon?"Remove Store Credit and coupons to pay at the shop.":!stations.some(s=>s.label===pickupStation)?"Choose a seller shop first.":null;
   const codReason=collectionMode?collectionReason:doorCodReason;
   const codAllowed=!!selected&&!deliveryIssue&&!codReason&&!partnerMode;
   const cashLabel=collectionMode?"Pay on Collection":"Pay on Delivery";
@@ -523,7 +523,7 @@ function Checkout() {
           // Retain an identical request across refreshes and ambiguous network failures.
           const {data:auth,error:authError}=await supabase.auth.getUser();
           if(authError||!auth.user)throw Error("Sign in again before placing your collection order.");
-          const identity=JSON.stringify([auth.user.id,itemsPayload.map(i=>[i.product_id,i.qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),deliveryPayload,grand]);
+          const identity=JSON.stringify([auth.user.id,itemsPayload.map(i=>[i.product_id,i.qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),deliveryPayload,foodOrderPayload??null,grand]);
           const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
           collectionStorageKey="kivora:collection:"+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
           collectionRequestKey=localStorage.getItem(collectionStorageKey)??crypto.randomUUID();
