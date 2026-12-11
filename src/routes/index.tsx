@@ -2,7 +2,7 @@ import { PortalLanding, usePortal } from "@/components/PortalLanding";
 import { useSiteContent, telHref } from "@/lib/site-content";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, ArrowRight, Phone } from "lucide-react";
+import { ChevronRight, ArrowRight, Phone, UtensilsCrossed } from "lucide-react";
 import { HomeProductCard } from "@/components/HomeProductCard";
 import { BannerSlider } from "@/components/BannerSlider";
 import { useProductPreview, useProductsByIds } from "@/lib/products";
@@ -64,7 +64,7 @@ function FlashSection(){
   useEffect(()=>{if(sale&&remaining===0)void refetch();},[sale?.id,remaining,refetch]);
   const prices=useMemo(()=>flashPriceMap(sale),[sale]);
   const ids=Array.from(prices.keys()).slice(0,limit);
-  const {data:products=[],isPending,isError,refetch:retry}=useProductsByIds(remaining===0?[]:ids,true);
+  const {data:products=[],isPending,isError,refetch:retry}=useProductsByIds(remaining===0?[]:ids,true,true);
   if(!sale||remaining===0||!ids.length)return null;
   const items=products.filter(p=>p.priceStatus==="promotion"&&prices.get(p.id)===p.price);
   if(!isPending&&!isError&&!items.length&&limit>=prices.size)return null;
@@ -94,6 +94,10 @@ function MarketplaceHome(){
   return <div className="marketplace-products mx-auto w-full max-w-[1440px] space-y-3 px-3 pb-5 pt-3 sm:space-y-5 sm:px-6">
     {site.phone_primary&&<a href={telHref(site.phone_primary)} className="flex min-h-10 items-center gap-2 px-1 text-sm font-bold"><Phone size={16} className="text-primary"/>Call to order: {site.phone_primary}</a>}
     {bannersLoading?<div className="aspect-[2/1] rounded-xl bg-muted" aria-label="Loading promotions"/>:banners.length>0&&<BannerSlider banners={banners}/>}
+    <Link to="/food" className="group relative isolate flex min-h-40 items-center overflow-hidden rounded-2xl bg-[#fff0dc] text-[#392416] sm:min-h-48">
+      <div className="z-10 w-[64%] space-y-2 p-4 sm:p-7"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#b94b00]"><UtensilsCrossed size={16}/> Kivora Food</div><h2 className="text-2xl font-extrabold leading-tight sm:text-4xl">Hungry? Order local food.</h2><p className="text-xs leading-relaxed sm:text-sm">Restaurants and food vendors · Local delivery or shop pickup</p><span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#c64f00] px-4 text-sm font-bold text-white">Explore food <ArrowRight size={17}/></span></div>
+      <div className="absolute inset-y-0 right-0 w-[38%] overflow-hidden rounded-l-[40%] bg-[#ffc277]"><Photo src={groceries} alt="" className="h-full w-full object-cover"/></div>
+    </Link>
     <section aria-label="Shop by category" className="rounded-xl bg-card">
       <Heading title="Shop by category"/>
       {categoriesLoading?<div className="grid grid-cols-4 gap-2 px-3 pb-3">{[0,1,2,3].map(i=><div key={i} className="aspect-square rounded-lg bg-muted"/>)}</div>:categoriesError&&categories.length===0?<button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" onClick={()=>void retryCategories()}>Retry categories</button>:<div className="grid grid-cols-4 gap-x-2 gap-y-3 px-3 pb-3 sm:grid-cols-6 lg:grid-cols-8">
@@ -113,7 +117,7 @@ function MarketplaceHome(){
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Link to="/food" className="overflow-hidden rounded-lg bg-card">
           <div className="aspect-[2/1] bg-product-backdrop"><Photo key={groceries} src={groceries} className="h-full w-full object-cover"/></div>
-          <div className="flex min-h-12 items-center justify-between gap-1 p-2 text-sm font-bold">Food & groceries <ChevronRight size={16} className="shrink-0 text-primary"/></div>
+          <div className="flex min-h-12 items-center justify-between gap-1 p-2 text-sm font-bold">Explore food & groceries <ChevronRight size={16} className="shrink-0 text-primary"/></div>
         </Link>
         <Link to="/shipping" className="flex flex-col justify-center rounded-lg bg-card p-3">
           <p className="text-base font-bold">Delivery options</p><p className="mt-1 text-xs text-muted-foreground">Find out how to receive your orders.</p><span className="mt-2 text-xs font-bold text-primary">Learn more →</span>
