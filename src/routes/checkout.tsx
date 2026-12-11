@@ -429,7 +429,7 @@ function Checkout() {
     (s) => (s.store_region ?? "").trim().toLowerCase() !== selectedRegion.trim().toLowerCase(),
   );
   const codPolicy=useQuery({queryKey:["cod-public-minimum"],retry:false,staleTime:15000,refetchInterval:30000,queryFn:async()=>{const r=await(supabase as any).rpc("cod_public_minimum_order");const n=Number(r.data);if(r.error||r.data==null||!Number.isFinite(n)||n<10||n>200)throw Error("COD policy unavailable");return n;}});
-  const codReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:farShops.length>0?"Pay on Delivery is only available when all shops are in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
+  const codReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:regionalQuotes.some(r=>r.quote.mode==="configured"&&!r.quote.rate.cod_enabled)?"The seller does not accept Pay on Delivery in your selected region.":farShops.length>0?"Pay on Delivery is currently restricted to sellers in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
   const codAllowed = deliveryType==="door" && !!selected && !deliveryIssue && !codReason && !partnerMode;
   useEffect(() => {
     if (selected && !deliveryIssue && !codAllowed && paymentMethod === "cod") setPaymentMethod("online");
