@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/orders/$id")({
+  validateSearch: (search: Record<string, unknown>) => ({ placed: search.placed === true || search.placed === "true" ? true : undefined }),
   component: OrderDetails,
   head: () => ({ meta: [{ title: "Order Details – Kivora Ghana" }, { name: "description", content: "Review your Kivora order, payment summary, delivery address and progress." }, { property: "og:title", content: "Order Details – Kivora Ghana" }, { property: "og:description", content: "Your Kivora order items, payment and delivery progress." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
 });
@@ -126,7 +127,7 @@ function CancelBlock({ order, foodStatus }: { order: any; foodStatus?: string | 
   const [busy, setBusy] = useState(false);
   const storeCreditApplied = Number(order.store_credit_applied ?? 0);
   const externalRefund = Math.max(0, Number(order.amount_paid ?? order.total) - storeCreditApplied);
-  const prepaid = order.payment_method !== "cod" && order.payment_status === "paid" && externalRefund > 0;
+  const prepaid = order.payment_method !== "cod" && order.payment_method !== "pay_on_collection" && order.payment_status === "paid" && externalRefund > 0;
   if (order.status === "cancelled") {
     if (order.refund_status === "pending")
       return (
@@ -190,6 +191,7 @@ function CancelBlock({ order, foodStatus }: { order: any; foodStatus?: string | 
 }
 
 function OrderDetails() {
+  const { placed } = Route.useSearch();
   const { id } = Route.useParams();
   const addToCart = useShop((s) => s.addToCart);
 
@@ -270,6 +272,7 @@ function OrderDetails() {
     );
 
   const cancelled = data.status === "cancelled";
+  if(placed && data.payment_method==="pay_on_collection" && data.payment_status==="pending" && !cancelled) return <main className="mx-auto max-w-lg space-y-5 px-4 py-8"><section className="space-y-4 rounded-2xl border border-border bg-card p-6 text-center"><CheckCircle2 className="mx-auto h-16 w-16 text-success"/><h1 className="text-2xl font-bold">Order placed successfully!</h1><p className="text-sm text-muted-foreground">Your order has been received. No online payment was taken.</p><div className="space-y-3 rounded-xl bg-muted p-4 text-left text-sm"><div className="flex justify-between gap-3"><span>Order number</span><strong>{data.order_number}</strong></div><div className="flex justify-between gap-3"><span>Pay now</span><strong>{formatGHC(0)}</strong></div><div className="flex justify-between gap-3"><span>Pay at shop</span><strong>{formatGHC(Number(data.total))}</strong></div><div className="flex justify-between gap-3"><span>Collection location</span><strong>{data.pickup_station}</strong></div></div><p className="text-sm">Arrange collection with the seller. Only generate your collection code after receiving the products and paying.</p><Button asChild className="w-full"><Link to="/orders/$id" params={{id:data.id}} search={{placed:undefined}} replace>View order details</Link></Button><Button asChild variant="outline" className="w-full"><Link to="/">Continue shopping</Link></Button></section></main>;
   const displayStatus = ["cancelled", "pending_payment"].includes(data.status) ? data.status : (foodOrderDetails?.status ?? data.status);
   const activeStatusFlow = foodOrderDetails && !["cancelled", "pending_payment"].includes(data.status)
     ? foodOrderDetails.fulfillment_method === "pickup"
@@ -446,8 +449,8 @@ function OrderDetails() {
 
       <OrderTracking orderId={data.id} userId={data.user_id} />
       {groupQuery.isSuccess&&groupQuery.data?.grouped&&groupQuery.data.group_id&&<InstantMasterPayment key={data.user_id+":"+groupQuery.data.group_id} accountId={data.user_id} groupId={groupQuery.data.group_id} onChanged={()=>{void groupQuery.refetch();}}/>}
-      {data.delivery_type==="pickup"&&<PickupPaymentRecovery key={data.id} orderId={data.id} accountId={data.user_id}/>}
-      {data.delivery_type==="pickup"&&<PickupCustomerCollection key={data.id} orderId={data.id} ownerId={data.user_id}/> }
+      {data.delivery_type==="pickup"&&data.payment_method!=="pay_on_collection"&&<PickupPaymentRecovery key={data.id} orderId={data.id} accountId={data.user_id}/>}
+      {data.delivery_type==="pickup"&&data.payment_method!=="pay_on_collection"&&<PickupCustomerCollection key={data.id} orderId={data.id} ownerId={data.user_id}/> }
 
       {/* Delivery / Shipping Card */}
       <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
