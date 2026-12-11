@@ -1,3 +1,4 @@
+import { resolveRegionalDelivery, type RegionalDelivery } from "./regional-delivery";
 import { classifyCodDenial } from "./cod-notice";
 import { validStorefrontPrice } from "./pricing";
 import { doorDeliveryFee, normalizeZones, zoneForRegion } from "./delivery-zones";
@@ -127,7 +128,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
       if (sellerIds.length > 0) {
         const { data: sellers, error: deliveryError } = await supabaseAdmin
           .from("seller_profiles")
-          .select("door_delivery_fee, pickup_enabled, pickup_fee, pickup_station, pickup_latitude, pickup_longitude")
+          .select("user_id, door_delivery_fee, pickup_enabled, pickup_fee, pickup_station, pickup_latitude, pickup_longitude")
           .in("user_id", sellerIds);
         if(deliveryError||sellers?.length!==sellerIds.length)throw new Error("Could not verify seller delivery settings");
         if (sellers && sellers.length > 0) {
@@ -137,7 +138,15 @@ export const placeCODOrder = createServerFn({ method: "POST" })
             shipping=Number(seller.pickup_fee??10);
             destination=validPoint(seller.pickup_latitude,seller.pickup_longitude);
           } else {
-            shipping = doorDeliveryFee(data.delivery.region, sellers.map((s: any) => Number(s.door_delivery_fee ?? 0)), zones);
+            const regional = await (supabaseAdmin as any).from("seller_regional_delivery").select("seller_id,region,delivery_enabled,delivery_fee,delivery_days,cod_enabled").in("seller_id",sellerIds);
+            if(regional.error)throw Error("Could not verify regional delivery prices");
+            const rates:RegionalDelivery[]=(regional.data??[]).map((r:RegionalDelivery)=>({...r,delivery_fee:Number(r.delivery_fee)}));
+            shipping=sellers.reduce((sum,s)=>{
+              const q=resolveRegionalDelivery(rates,s.user_id,data.delivery.region);
+              if(q.mode==="unavailable")throw Error("Seller does not deliver to the selected region");
+              if(q.mode==="configured"&&!q.rate.cod_enabled)throw Error("Seller does not offer Pay on Delivery in this region");
+              return sum+(q.mode==="configured"?q.rate.delivery_fee:doorDeliveryFee(data.delivery.region,[Number(s.door_delivery_fee??0)],zones));
+            },0);
           }
         }
       }

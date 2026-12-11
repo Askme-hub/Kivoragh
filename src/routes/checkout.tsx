@@ -1,3 +1,4 @@
+import { resolveRegionalDelivery, formatDeliveryDate } from "@/lib/regional-delivery";
 import {InstantCheckoutRecovery,InstantMasterPayment,useInstantCheckoutStatus} from "@/components/InstantPickupPayment";
 import { GroupedPickupReview } from "@/components/GroupedPickupReview";
 import { ClientOnly, createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
@@ -258,7 +259,11 @@ function Checkout() {
     staleTime: 60_000,
   });
   const cartSellerIds = [...new Set(sellerIds)];
-  const deliveryIssue=zonesError||sellerError||foodError?"Could not verify delivery options. Refresh and try again.":zonesPending||foodPending||(cartSellerIds.length>0&&sellerPending)?"Checking delivery options…":sellerDelivery.length!==cartSellerIds.length?"Some seller delivery settings are unavailable.":null;
+  const regionalQuotes=sellerDelivery.map(s=>({seller:s,quote:resolveRegionalDelivery(s.regional_rates,s.user_id,selectedRegion)}));
+  const regionalUnavailable=deliveryType==="door"&&!!selected&&regionalQuotes.some(r=>r.quote.mode==="unavailable");
+  const configuredDays=regionalQuotes.flatMap(r=>r.quote.mode==="configured"?[r.quote.rate.delivery_days]:[]);
+  const deliveryDateLabel=!!selected&&!regionalUnavailable&&configuredDays.length===sellerDelivery.length&&configuredDays.length>0?formatDeliveryDate(Math.max(...configuredDays)):"Delivery date to be confirmed";
+  const deliveryIssue=zonesError||sellerError||foodError?"Could not verify delivery options. Refresh and try again.":zonesPending||foodPending||(cartSellerIds.length>0&&sellerPending)?"Checking delivery options…":sellerDelivery.length!==cartSellerIds.length?"Some seller delivery settings are unavailable.":regionalUnavailable?"This seller does not deliver to your selected region. Choose another address or shop pickup.":null;
   const foodSellerIdsInCart = cartSellerIds.filter((id) => publicFoodSellers.some((seller) => seller.user_id === id));
   const foodSeller = publicFoodSellers.find((seller) => foodSellerIdsInCart.includes(seller.user_id));
   const isFoodOrder = foodSellerIdsInCart.length > 0;
@@ -287,11 +292,7 @@ function Checkout() {
     } else {
       ship =
         sellerDelivery.length > 0
-          ? doorDeliveryFee(
-              selectedRegion,
-              sellerDelivery.map((s) => s.door_delivery_fee),
-              zones,
-            )
+          ? sellerDelivery.reduce((sum,s)=>{const q=resolveRegionalDelivery(s.regional_rates,s.user_id,selectedRegion);return sum+(q.mode==="configured"?q.rate.delivery_fee:q.mode==="legacy"?doorDeliveryFee(selectedRegion,[s.door_delivery_fee],zones):0);},0)
           : itemsTotal >= 150
             ? 0
             : zoneForRegion(selectedRegion, zones).fee;
@@ -312,8 +313,9 @@ function Checkout() {
     }
     return sellerDelivery.map(s => {
       const ownFee = Number(s.door_delivery_fee) || 0;
-      return { sellerId: s.user_id, name: s.shop_name, fee: doorDeliveryFee(selectedRegion, [ownFee], zones),
-        reason: ownFee > zone.fee ? "Seller delivery rate" : "Regional delivery rate · " + zone.label };
+      const q=resolveRegionalDelivery(s.regional_rates,s.user_id,selectedRegion);
+      return { sellerId: s.user_id, name: s.shop_name, fee:q.mode==="configured"?q.rate.delivery_fee:q.mode==="legacy"?doorDeliveryFee(selectedRegion,[ownFee],zones):0,
+        reason:q.mode==="configured"?"Seller rate · "+formatDeliveryDate(q.rate.delivery_days):q.mode==="unavailable"?"Delivery unavailable": "Legacy delivery rate · " + zone.label };
     });
   }, [deliveryType, stations, pickupStation, sellerDelivery, selectedRegion, zones, zone.fee, zone.label]);
   const feesConfirmed = !!selected && !showForm && !cartIssue && !deliveryIssue &&
@@ -427,7 +429,7 @@ function Checkout() {
     (s) => (s.store_region ?? "").trim().toLowerCase() !== selectedRegion.trim().toLowerCase(),
   );
   const codPolicy=useQuery({queryKey:["cod-public-minimum"],retry:false,staleTime:15000,refetchInterval:30000,queryFn:async()=>{const r=await(supabase as any).rpc("cod_public_minimum_order");const n=Number(r.data);if(r.error||r.data==null||!Number.isFinite(n)||n<10||n>200)throw Error("COD policy unavailable");return n;}});
-  const codReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:farShops.length>0?"Pay on Delivery is only available when all shops are in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
+  const codReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:regionalQuotes.some(r=>r.quote.mode==="configured"&&!r.quote.rate.cod_enabled)?"The seller does not accept Pay on Delivery in your selected region.":farShops.length>0?"Pay on Delivery is currently restricted to sellers in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
   const codAllowed = deliveryType==="door" && !!selected && !deliveryIssue && !codReason && !partnerMode;
   useEffect(() => {
     if (selected && !deliveryIssue && !codAllowed && paymentMethod === "cod") setPaymentMethod("online");
@@ -677,7 +679,7 @@ function Checkout() {
         </div>
         {feesConfirmed ? <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
           {shippingBreakdown.map(row => <div key={row.sellerId} className="flex items-start justify-between gap-3 text-xs"><div className="min-w-0"><p className="break-words font-medium">{row.name}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{row.reason}</p></div><span className="shrink-0 font-semibold">{formatGHC(row.fee)}</span></div>)}
-          {deliveryType === "door" && <p className="border-t border-border pt-2 text-[11px] leading-relaxed text-muted-foreground">Each shop is charged the regional rate ({formatGHC(zone.fee)}) or its own delivery rate, whichever is higher. These rates are not added together for the same shop. Estimated delivery: {zone.eta}.</p>}
+          {deliveryType === "door" && <p className="border-t border-border pt-2 text-[11px] leading-relaxed text-muted-foreground">Estimated delivery: {deliveryDateLabel}. Delivery charges are confirmed for your selected address.</p>}
         </div> : <p className="text-xs text-muted-foreground">Delivery fees are estimates until the address, shop rates and delivery option are confirmed.</p>}
         <div className="flex justify-between gap-2 text-xs text-muted-foreground"><span>Additional checkout / payment fees</span><span>{formatGHC(0)}</span></div>
         <p className="text-[11px] text-muted-foreground">Kivora does not add a separate payment fee to this checkout total.</p>
@@ -829,7 +831,7 @@ function Checkout() {
               </div>
               <div className="grid min-w-0 grid-cols-2 gap-0 border-b border-border">
                 {([
-                  { v: "door", icon: Truck, title: "Door delivery", sub: `${zone.eta}`, fee: shipping },
+                  { v: "door", icon: Truck, title: "Door delivery", sub: selected ? deliveryDateLabel : "Choose your address", fee: shipping },
                   { v: "pickup", icon: Store, title: "Shop pickup", sub: stations.length ? `${stations.length} available` : cartSellerIds.length>1?"One seller per direct pickup":"Not available", fee: null },
                 ] as const).map((o) => {
                   const on = !partnerMode && deliveryType === o.v;
@@ -847,7 +849,7 @@ function Checkout() {
               </div>
               <div className="p-4">
                 {partnerMode ? <div className="space-y-2 text-sm">{partnerLocation?<p>Partnered pickup stations in <strong>{partnerLocation.region}</strong>. Choose your preferred collection point. Charges are confirmed by quotation.</p>:<><p>Select or save your delivery address first to find pickup stations in your location.</p><Button type="button" variant="outline" onClick={()=>document.getElementById("address-section")?.scrollIntoView({block:"start"})}>Choose delivery address</Button></>}</div> : deliveryType === "door" ? (
-                  <div className="flex gap-3 text-sm"><Truck className="shrink-0 text-primary" size={22} /><div><p className="font-semibold">Delivered to your address</p><p className="mt-1 text-xs text-muted-foreground">{zone.label} · {zone.eta}</p></div></div>
+                  <div className="flex gap-3 text-sm"><Truck className="shrink-0 text-primary" size={22} /><div><p className="font-semibold">Delivered to your address</p><p className="mt-1 text-xs text-muted-foreground">{selected ? zone.label+" · "+deliveryDateLabel : "Choose your address to confirm delivery"}</p></div></div>
                 ) : stations.length === 0 ? (
                   <div className="py-5 text-center"><Store size={48} strokeWidth={1.2} className="mx-auto text-muted-foreground" /><p className="mt-3 text-sm font-semibold">Shop pickup unavailable</p><p className="mx-auto mt-2 max-w-xs text-xs text-muted-foreground">This seller does not currently offer shop pickup.</p><Button variant="outline" className="mt-4" onClick={() => setDeliveryType("door")}><Truck size={16} />Use Door Delivery</Button></div>
                 ) : (
