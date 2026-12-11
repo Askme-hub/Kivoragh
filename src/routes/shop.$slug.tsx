@@ -41,6 +41,7 @@ const SITE = "https://kivoragh.shop";
 type SortKey = "newest" | "price-asc" | "price-desc" | "name";
 
 export const Route = createFileRoute("/shop/$slug")({
+  validateSearch: (s: Record<string,unknown>): {menu?: boolean} => ({menu:s.menu===true||s.menu==="true"?true:undefined}),
   loader: ({ params }) => fetchPublicStore({ data: { slug: params.slug } }),
   head: ({ params, loaderData }) => {
     const store = loaderData as {
@@ -104,6 +105,7 @@ function StoreMissing({ message }: { message: string }) {
 function StorePage() {
   const store = Route.useLoaderData();
   const { slug } = Route.useParams();
+  const {menu}=Route.useSearch();
   const router = useRouter();
   const { data: products, isLoading, isError, refetch } = useStoreProducts(store?.user_id);
   const { data: rating } = useSellerRating(store?.user_id);
@@ -113,10 +115,10 @@ function StorePage() {
   const [cat, setCat] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("newest");
   const [limit, setLimit] = useState(24);
-  const [tab, setTab] = useState<"products" | "reviews" | "about">("products");
+  const [tab, setTab] = useState<"products" | "menu" | "reviews" | "about">(menu?"menu":"products");
 
-  useEffect(() => { setQ(""); setCat(null); setSort("newest"); setTab("products"); setLimit(24); }, [slug]);
-  useEffect(() => { setLimit(24); }, [q, cat, sort]);
+  useEffect(() => { setQ(""); setCat(null); setSort("newest"); setTab(menu?"menu":"products"); setLimit(24); }, [slug,menu]);
+  useEffect(() => { setLimit(24); }, [q, cat, sort, tab]);
 
   const { data: foodSellers } = useQuery({
     queryKey: ["public-food-sellers"],
@@ -138,17 +140,18 @@ function StorePage() {
     (v: { shop_name?: string }) => v.shop_name && v.shop_name === store?.shop_name,
   );
 
+  const activeProducts=useMemo(()=>(products??[]).filter(p=>tab==="menu"?!!food&&p.productType==="food":p.productType==="marketplace"),[products,tab,food]);
   const categories = useMemo(
     () =>
       Array.from(
-        new Set((products ?? []).map((p) => p.category).filter(Boolean)),
+        new Set(activeProducts.map((p) => p.category).filter(Boolean)),
       ) as string[],
-    [products],
+    [activeProducts],
   );
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    let list = (products ?? []).filter(
+    let list = activeProducts.filter(
       (p) =>
         (p.stock ?? 0) > 0 &&
         (!cat || p.category === cat) &&
@@ -171,7 +174,7 @@ function StorePage() {
         break;
     }
     return list;
-  }, [products, q, cat, sort]);
+  }, [activeProducts, q, cat, sort]);
 
   if (!store) {
     return (
@@ -186,7 +189,8 @@ function StorePage() {
       ? `233${phone.slice(1)}`
       : phone
     : null;
-  const count = store.product_count ?? products?.length ?? 0;
+  const count = (products??[]).filter(p=>p.productType==="marketplace").length;
+  const menuCount=(products??[]).filter(p=>p.productType==="food").length;
   const since = new Date(store.created_at).toLocaleDateString("en-GB", {
     month: "short",
     year: "numeric",
@@ -219,7 +223,7 @@ function StorePage() {
             {store.business_category && <span className="break-words">{store.business_category}</span>}
             {store.location && <span className="inline-flex min-w-0 max-w-full items-start gap-1"><MapPin size={15} className="shrink-0 text-primary"/><span className="min-w-0 break-words">{store.location}</span></span>}
             <span className="inline-flex items-center gap-1"><Star size={14} className="text-primary"/>{rating ? `${rating.avg} · ${rating.count} reviews` : "New seller"}</span>
-            <span className="inline-flex items-center gap-1"><PackageOpen size={14}/>{count} {food ? "menu items" : "products"}</span>
+            <span className="inline-flex items-center gap-1"><PackageOpen size={14}/>{count} products</span>
           </div>
           {food && <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
             {food.default_preparation_minutes > 0 && <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1.5"><Clock3 size={13}/>{food.default_preparation_minutes} min prep</span>}
@@ -271,18 +275,19 @@ function StorePage() {
         )}
 
         <div className="mt-5 min-w-0">
-          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1">
+          <div className={`grid ${food?"grid-cols-4":"grid-cols-3"} gap-1 rounded-2xl border border-border bg-card p-1`}>
             {(
               [
-                ["products", `${food ? "Menu" : "Products"} (${count})`],
+                ["products", `Products (${count})`],
+                ["menu", `Food Menu (${menuCount})`],
                 ["reviews", `Reviews${rating ? ` (${rating.count})` : ""}`],
                 ["about", "About"],
               ] as const
-            ).map(([k, label]) => (
+            ).filter(([k])=>k!=="menu"||!!food).map(([k, label]) => (
               <button
                 key={k}
                 type="button"
-                onClick={() => setTab(k)}
+                onClick={() => {setTab(k);setCat(null);setQ("");}}
                 aria-pressed={tab === k}
                 className={`min-h-11 min-w-0 rounded-xl px-1 py-2 text-xs font-bold transition sm:text-sm ${
                   tab === k
@@ -296,8 +301,8 @@ function StorePage() {
           </div>
         </div>
 
-        {!food&&store.user_id&&<PublicPickupLocations key={store.user_id} sellerId={store.user_id}/>}
-        {tab === "products" && (
+        {tab!=="menu"&&store.user_id&&<PublicPickupLocations key={store.user_id} sellerId={store.user_id}/>}
+        {(tab === "products" || tab === "menu") && (
           <div className="mt-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative min-w-0 flex-1">
@@ -310,7 +315,7 @@ function StorePage() {
                   aria-label="Search store products"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder={food ? "Search menu" : "Search this store"}
+                  placeholder={tab==="menu" ? "Search menu" : "Search this store"}
                   className="w-full min-h-12 rounded-xl border border-border bg-card py-3 pl-10 pr-4 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
@@ -390,7 +395,7 @@ function StorePage() {
               ) : (
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    Showing {Math.min(limit, filtered.length)} of {filtered.length} {food ? "menu items" : "products"}
+                    Showing {Math.min(limit, filtered.length)} of {filtered.length} {tab==="menu" ? "menu items" : "products"}
                   </p>
                   <div className="grid min-w-0 grid-cols-2 gap-2 min-[400px]:gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     {filtered.slice(0, limit).map((p) => (
