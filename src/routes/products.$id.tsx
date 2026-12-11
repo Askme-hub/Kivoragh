@@ -17,6 +17,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { useSellerBadge } from "@/lib/stores";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { MessageSellerButton } from "@/components/MessageSellerButton";
+import { SellerFollow } from "@/components/SellerFollow";
 import { ProductGallery } from "@/components/ProductGallery";
 import { ProductReviews } from "@/components/ProductReviews";
 import { useProductRating, useSellerRating } from "@/lib/reviews";
@@ -328,6 +329,7 @@ function SellerCard({ sellerId, productId }: { sellerId: string | null; productI
           )}
         </div>
       </div>
+      {sellerId && <div className="mt-4"><SellerFollow sellerId={sellerId}/></div>}
       <div className="mt-4 border-t border-border pt-3"><h3 className="text-base font-semibold">Seller rating</h3><p className="mt-2 text-sm text-muted-foreground">{ratingPending?"Loading rating…":ratingError?"Rating unavailable":rating?`${rating.avg.toFixed(1)}/5 · ${rating.count} customer reviews`:"No seller reviews yet"}</p></div>
       {sellerId && (
         <div className="mt-3">

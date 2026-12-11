@@ -34,6 +34,7 @@ import { ShareStore } from "@/components/ShareStore";
 import { KivoraVerificationIcon } from "@/components/KivoraVerificationIcon";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { MessageSellerButton } from "@/components/MessageSellerButton";
+import { SellerFollow } from "@/components/SellerFollow";
 
 const SITE = "https://kivoragh.shop";
 
@@ -226,6 +227,7 @@ function StorePage() {
             {food.scheduled_orders_enabled && <span className="rounded-lg bg-primary-soft px-2 py-1.5">Scheduled orders</span>}
           </div>}
           {store.bio && <p className="mt-3 line-clamp-3 break-words text-sm leading-relaxed text-muted-foreground">{store.bio}</p>}
+          <div className="mt-4"><SellerFollow sellerId={store.user_id}/></div>
           <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <MessageSellerButton sellerId={store.user_id} label="Message seller" className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50 sm:px-4 sm:text-sm"/>
             {waNumber && <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer" className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2 text-xs font-semibold sm:px-4 sm:text-sm"><Phone size={16} className="shrink-0"/> WhatsApp</a>}
