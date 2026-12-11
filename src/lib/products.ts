@@ -40,12 +40,20 @@ export const PRICED_PRODUCT_FIELDS="id,name,description,price,old_price,image_ur
 
 export const PRODUCT_FIELDS = "id,name,description,price,old_price,image_url,stock,discount,category,seller_id" as const;
 
+// Public vendor classification is authoritative; never infer food from product names.
+async function foodSellerIds():Promise<string[]>{
+  const {data,error}=await (supabase as any).rpc("public_food_sellers");
+  if(error)throw error;
+  return [...new Set<string>((data??[]).map((s:{user_id:string})=>s.user_id).filter((id:string)=>/^[0-9a-f-]{36}$/i.test(id)))];
+}
 export function useProducts(category?: string) {
   return useQuery({
     refetchInterval: PRICE_REFRESH_MS,
     queryKey: ["products", "available", category ?? "all"],
     queryFn: async () => {
       let q = supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS).not("price","is",null).eq("approval_status", "approved").gt("stock",0).order("created_at", { ascending: false });
+      const food=await foodSellerIds();
+      if(food.length)q=q.or("seller_id.is.null,seller_id.not.in.("+food.join(",")+")");
       if (category) q = q.eq("category", category);
       const { data, error } = await q;
       if (error) throw error;
@@ -64,6 +72,8 @@ export function useCataloguePages(category: string, sort: CatalogueSort, _inStoc
     initialPageParam: 0,
     queryFn: async ({pageParam, signal}) => {
       let q = supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS, { count: "exact" }).not("price","is",null).eq("approval_status","approved");
+      const food=await foodSellerIds();
+      if(food.length)q=q.or("seller_id.is.null,seller_id.not.in.("+food.join(",")+")");
       if (category) q = q.eq("category",category);
       if (subcategoryId) q=q.eq("subcategory_id",subcategoryId);
       q = q.gt("stock",0);
@@ -86,6 +96,8 @@ export function useProductPreview(category: string | undefined, limit: number, e
     enabled,
     queryFn: async ({signal}) => {
       let q=supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS).not("price","is",null).eq("approval_status","approved").gt("stock",0);
+      const food=await foodSellerIds();
+      if(food.length)q=q.or("seller_id.is.null,seller_id.not.in.("+food.join(",")+")");
       if(category) q=q.eq("category",category);
       const {data,error}=await q.order("created_at",{ascending:false}).order("id",{ascending:true}).limit(limit).abortSignal(signal);
       if(error) throw error;
@@ -94,20 +106,21 @@ export function useProductPreview(category: string | undefined, limit: number, e
   });
 }
 
-export function useProductsByIds(ids: string[],availableOnly=false) {
+export function useProductsByIds(ids: string[],availableOnly=false, marketplaceOnly=false) {
   const unique = [...new Set(ids)].sort();
   return useQuery({
     refetchInterval: PRICE_REFRESH_MS,
-    queryKey: ["products","by-ids",unique,availableOnly],
+    queryKey: ["products","by-ids",unique,availableOnly,marketplaceOnly],
     enabled: unique.length>0,
     queryFn: async ({signal}) => {
       const items: Product[]=[];
+      const food=marketplaceOnly?new Set(await foodSellerIds()):null;
       for(let i=0;i<unique.length;i+=100){
         let q=supabase.from("storefront_product_prices").select(PRICED_PRODUCT_FIELDS).not("price","is",null).eq("approval_status","approved").in("id",unique.slice(i,i+100));
         if(availableOnly)q=q.gt("stock",0);
         const {data,error}=await q.abortSignal(signal);
         if(error) throw error;
-        items.push(...(data??[]).map(toPricedProduct));
+        items.push(...(data??[]).filter(row=>!food||!row.seller_id||!food.has(row.seller_id)).map(toPricedProduct));
       }
       return items;
     },
