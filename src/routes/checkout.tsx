@@ -429,8 +429,12 @@ function Checkout() {
     (s) => (s.store_region ?? "").trim().toLowerCase() !== selectedRegion.trim().toLowerCase(),
   );
   const codPolicy=useQuery({queryKey:["cod-public-minimum"],retry:false,staleTime:15000,refetchInterval:30000,queryFn:async()=>{const r=await(supabase as any).rpc("cod_public_minimum_order");const n=Number(r.data);if(r.error||r.data==null||!Number.isFinite(n)||n<10||n>200)throw Error("COD policy unavailable");return n;}});
-  const codReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:regionalQuotes.some(r=>r.quote.mode==="configured"&&!r.quote.rate.cod_enabled)?"The seller does not accept Pay on Delivery in your selected region.":farShops.length>0?"Pay on Delivery is currently restricted to sellers in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
-  const codAllowed = deliveryType==="door" && !!selected && !deliveryIssue && !codReason && !partnerMode;
+  const doorCodReason=!codPolicy.isSuccess?"Pay on Delivery policy could not be confirmed. Use Mobile Money or refresh.":Math.round(grand*100)<Math.round(codPolicy.data*100)?`Minimum Pay on Delivery order: ${formatGHC(codPolicy.data)}. Pay online or add more products.`:regionalQuotes.some(r=>r.quote.mode==="configured"&&!r.quote.rate.cod_enabled)?"The seller does not accept Pay on Delivery in your selected region.":farShops.length>0?"Pay on Delivery is currently restricted to sellers in your delivery region.":!selected||deliveryIssue?"Confirm delivery details first.":null;
+  const collectionMode=deliveryType==="pickup";
+  const collectionReason=isFoodOrder?"Food collection requires online payment.":useStoreCredit||appliedCoupon?"Remove Store Credit and coupons to pay at the shop.":!stations.some(s=>s.label===pickupStation)?"Choose a seller shop first.":null;
+  const codReason=collectionMode?collectionReason:doorCodReason;
+  const codAllowed=!!selected&&!deliveryIssue&&!codReason&&!partnerMode;
+  const cashLabel=collectionMode?"Pay on Collection":"Pay on Delivery";
   useEffect(() => {
     if (selected && !deliveryIssue && !codAllowed && paymentMethod === "cod") setPaymentMethod("online");
   }, [codAllowed, paymentMethod,selected,deliveryIssue]);
@@ -511,19 +515,33 @@ function Checkout() {
       const fresh=await quote.refetch({throwOnError:true,cancelRefetch:true});
       if(quoteIssue(fresh.data)||JSON.stringify(useShop.getState().cart.map(c=>[c.product.id,c.qty,c.product.price,c.product.sellerId]))!==cartSnapshot){toast.error("Your cart changed. Return to your cart and review it before paying.");return;}
       if (paymentMethod === "cod") {
+        let collectionRequestKey:string|undefined;
+        let collectionStorageKey:string|undefined;
+        if(collectionMode){
+          // Retain an identical request across refreshes and ambiguous network failures.
+          const {data:auth,error:authError}=await supabase.auth.getUser();
+          if(authError||!auth.user)throw Error("Sign in again before placing your collection order.");
+          const identity=JSON.stringify([auth.user.id,itemsPayload.map(i=>[i.product_id,i.qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),deliveryPayload,grand]);
+          const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
+          collectionStorageKey="kivora:collection:"+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+          collectionRequestKey=localStorage.getItem(collectionStorageKey)??crypto.randomUUID();
+          localStorage.setItem(collectionStorageKey,collectionRequestKey);
+        }
         const res = await placeCOD({
           data: {
             delivery: deliveryPayload,
             items: itemsPayload,
             coupon_code: appliedCoupon?.code,
             expected_order_total: grand,
+            collection_request_key:collectionRequestKey,
             use_store_credit: useStoreCredit,
             store_credit_amount: appliedStoreCredit,
             food_order: foodOrderPayload,
           },
         });
         clearCart();
-        toast.success(res.paid_with_store_credit ? "Order paid with Kivora Store Credit!" : "Order placed! Pay on delivery.");
+        if(collectionStorageKey){try{localStorage.removeItem(collectionStorageKey);}catch{/* order already confirmed */}}
+        toast.success(res.paid_with_store_credit ? "Order paid with Kivora Store Credit!" : collectionMode?"Order placed! Pay at the seller shop.":"Order placed! Pay on delivery.");
         router.navigate({ to: "/orders/$id", params: { id: res.order_id } });
         return;
       }
@@ -728,15 +746,15 @@ function Checkout() {
       </div>
       <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3">
         {appliedStoreCredit > 0 && <div className="flex justify-between gap-2 text-sm"><span className="text-muted-foreground">Less store credit</span><span className="font-semibold text-success">−{formatGHC(appliedStoreCredit)}</span></div>}
-        <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{amountDue <= 0 ? "Remaining to pay" : paymentMethod === "cod" ? "Pay on delivery" : "Pay with Mobile Money"}</span><span className="text-lg font-bold text-primary">{formatGHC(amountDue)}</span></div>
-        <p className="text-xs text-muted-foreground">{paymentMethod === "cod" ? "Due now by cash or MoMo: GH₵ 0.00. The remaining amount is due on delivery." : "Review this amount before confirming your payment."}</p>
+        <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{amountDue <= 0 ? "Remaining to pay" : paymentMethod === "cod" ? cashLabel : "Pay with Mobile Money"}</span><span className="text-lg font-bold text-primary">{formatGHC(amountDue)}</span></div>
+        <p className="text-xs text-muted-foreground">{paymentMethod === "cod" ? collectionMode?"Due now: GH₵0.00. Pay the seller at collection.":"Due now by cash or MoMo: GH₵ 0.00. The remaining amount is due on delivery." : "Review this amount before confirming your payment."}</p>
       </div>
 
       <div className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2.5">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-success" />
         <p className="text-xs leading-relaxed text-muted-foreground">
           {paymentMethod === "cod"
-            ? (appliedStoreCredit > 0 ? `Your Store Credit is applied. Pay ${formatGHC(amountDue)} to the courier on delivery.` : "No payment now. Pay the courier in cash or MoMo when your order arrives.")
+            ? (appliedStoreCredit > 0 ? `Your Store Credit is applied. Pay ${formatGHC(amountDue)} to the courier on delivery.` : collectionMode?"No payment now. Pay directly at the seller shop.":"No payment now. Pay the courier in cash or MoMo when your order arrives.")
             : (amountDue <= 0 ? "Your order is fully covered by Kivora Store Credit." : "You approve the remaining payment with your MoMo PIN on your own phone. Secured by Moolre.")}
         </p>
       </div>
@@ -1093,7 +1111,7 @@ function Checkout() {
 
             {/* ---- Payment Method ---- */}
             {mobileStep === "payment" && <button type="button" onClick={() => { setLeavePayment(true); }} className="mb-1 inline-flex min-h-11 items-center gap-2 text-base font-semibold text-primary"><ArrowLeft size={16}/> Review order</button>}
-            {mobileStep==="payment"&&<section className="rounded-lg bg-card p-5 text-left"><p className="text-base text-muted-foreground">Amount {paymentMethod==="cod"?"due on delivery":"to pay"}</p><p className="mt-2 text-3xl font-bold text-primary">{formatGHC(amountDue)}</p></section>}
+            {mobileStep==="payment"&&<section className="rounded-lg bg-card p-5 text-left"><p className="text-base text-muted-foreground">Amount {paymentMethod==="cod"?(collectionMode?"due at collection":"due on delivery"):"to pay"}</p><p className="mt-2 text-3xl font-bold text-primary">{formatGHC(amountDue)}</p></section>}
             {mobileStep === "review" && selected && <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1"><h2 className="flex items-center gap-2 text-sm font-semibold"><MapPin size={17} className="shrink-0 text-primary"/> {deliveryType === "pickup" ? "Pickup details" : "Deliver to"}</h2><p className="mt-2 break-words text-sm font-semibold">{selected.full_name}</p><p className="mt-1 break-words text-xs text-muted-foreground">{deliveryType === "pickup" ? pickupStation : `${selected.address}, ${selected.city}, ${selected.region}`}</p><p className="mt-1 break-words text-xs text-muted-foreground">{selected.phone}</p></div><button type="button" onClick={() => { goStep("details"); }} className="min-h-11 shrink-0 text-xs font-semibold text-primary">Edit</button></div></section>}
             <section className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "payment" && "hidden")}>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
@@ -1175,7 +1193,7 @@ function Checkout() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-base font-semibold">Pay on Delivery</p>
+                      <p className="text-base font-semibold">{cashLabel}</p>
                       {paymentMethod === "cod" && codAllowed && (
                         <span className="inline-flex items-center gap-1 rounded-md bg-success/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success">
                           <Check size={10} /> Selected
@@ -1183,12 +1201,12 @@ function Checkout() {
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Pay the seller in cash or MoMo when your product arrives
+                      {collectionMode?"Pay the seller directly when collecting your products.":"Pay the seller in cash or MoMo when your product arrives."}
                     </p>
                     {selected &&
                       (codAllowed ? (
                         <p className="mt-1.5 text-[11px] font-medium text-success">
-                          Available for shops in {selectedRegion}
+                          {collectionMode?"Available for all signed-in customers":"Available for shops in "+selectedRegion}
                         </p>
                       ) : (
                         <p className="mt-1.5 text-sm font-medium text-destructive">
@@ -1283,7 +1301,7 @@ function Checkout() {
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{(mobileStep === "delivery" || mobileStep==="details") ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
           {mobileStep === "delivery" ? <Button className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={selectDelivery}>Continue<ChevronRight size={16} /></Button> : mobileStep==="details" ? <Button className="h-14 w-full text-base font-bold" disabled={saveAddress.isPending} onClick={continueToPayment}>Review order<ChevronRight size={16}/></Button> : mobileStep==="review" ? <Button className="h-12 w-full text-base font-bold" disabled={!!deliveryBlocker||checkingCoupon} onClick={advanceToPayment}>Continue to payment<ChevronRight size={16}/></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
-            <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
+            <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · "+cashLabel) : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}
         </div>
       </div>}

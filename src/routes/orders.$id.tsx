@@ -1,3 +1,4 @@
+import { CustomerShopCollection } from "@/components/ShopCollection";
 import {InstantMasterPayment} from "@/components/InstantPickupPayment";
 import { PickupPaymentRecovery } from "@/components/PickupQuotePayment";
 import { PickupCustomerCollection } from "@/components/PickupCustomerCollection";
@@ -351,6 +352,7 @@ function OrderDetails() {
       })()}
 
       {data.estimated_delivery_date&&!cancelled&&<section className="mt-3 bg-card p-4"><p className="text-sm text-muted-foreground">Original estimated delivery date</p><p className="mt-1 text-xl font-bold">{new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Accra"}).format(new Date(data.estimated_delivery_date+"T00:00:00Z"))}</p><p className="mt-1 text-sm text-muted-foreground">This is the estimate saved when you placed the order.</p></section>}
+      {data.payment_method==="pay_on_collection"&&data.payment_status==="pending"&&["placed","processing"].includes(data.status)&&<CustomerShopCollection key={data.id} orderId={data.id} total={Number(data.total)}/>}
       {/* Delivery progress */}
       <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between">
