@@ -197,7 +197,9 @@ export const updateFoodOrderStatus = createServerFn({ method: "POST" })
     if (orderError) throw new Error(orderError.message);
     if (!order || order.status === "cancelled") throw new Error("This order is cancelled and cannot be updated.");
 
-    if (order.payment_method !== "cod" && order.payment_status !== "paid") {
+    const foodCollection=order.payment_method==="pay_on_collection"&&foodOrder.fulfillment_method==="pickup";
+    if(foodCollection&&data.status==="completed")throw Error("Complete food pickup using the customer collection code.");
+    if (order.payment_method !== "cod" && order.payment_status !== "paid" && !foodCollection) {
       throw new Error("This online order has not been confirmed as paid yet.");
     }
 
@@ -240,7 +242,7 @@ export const updateFoodOrderStatus = createServerFn({ method: "POST" })
     // Notify the buyer in Kivora's notification bell and inbox for every food-status change.
     const { data: buyerOrder, error: buyerOrderError } = await supabaseAdmin
       .from("orders")
-      .select("user_id, order_number")
+      .select("user_id, order_number, delivery_phone")
       .eq("id", data.orderId)
       .single();
     if (buyerOrderError) throw new Error(buyerOrderError.message);
@@ -284,6 +286,14 @@ export const updateFoodOrderStatus = createServerFn({ method: "POST" })
       await flushPushNotifications([buyerOrder.user_id]);
     } catch (pushError) {
       console.warn("Food order push notification failed:", pushError);
+    }
+
+    if(changed.status==="ready_for_pickup"&&buyerOrder.delivery_phone){
+      try{
+        const {trySendSMS,normalizeGhanaPhone}=await import("./sms.server");
+        const phone=normalizeGhanaPhone(buyerOrder.delivery_phone);
+        if(phone)await trySendSMS(phone,`KIVORA GH: Food order #${buyerOrder.order_number} is ready for pickup at ${shopName}. Visit the vendor's shop. Open My Orders for collection details.`);
+      }catch(error){console.warn("Food ready SMS failed",data.orderId);}
     }
 
     return { ok: true, status: changed.status };

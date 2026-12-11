@@ -74,6 +74,7 @@ function SellerOrderDetail() {
 
   const currentStatus = order.items[0]?.fulfillment_status ?? "processing";
   const canPrint=!order.pickup_verification_unavailable&&order.status!=="cancelled"&&(order.payment_method==="cod"||order.payment_status==="paid")&&(!order.partner_pickup||(order.payment_status==="paid"&&!!order.partner_pickup.barcode));
+  const foodCollection=order.payment_method==="pay_on_collection"&&order.food_order?.fulfillment_method==="pickup";
   const paymentBlocked=order.payment_method==="pay_on_collection"||(order.payment_method!=="cod"&&order.payment_status!=="paid");
 
   return (
@@ -109,7 +110,7 @@ function SellerOrderDetail() {
         </div>
       </div>
 
-      {paymentBlocked&&<div role="status" className="rounded-xl border border-border bg-card p-4 text-sm">Payment has not been verified. Do not dispatch this order yet.</div>}
+      {paymentBlocked&&!foodCollection&&<div role="status" className="rounded-xl border border-border bg-card p-4 text-sm">Payment has not been verified. Do not dispatch this order yet.</div>}
       {order.food_order && (
         <div className="bg-card border border-primary/20 rounded-xl p-4">
           <h2 className="font-bold text-sm mb-3">Food order instructions</h2>
@@ -134,10 +135,10 @@ function SellerOrderDetail() {
                 out_for_delivery: "Mark out for delivery",
                 completed: "Mark completed",
               };
-              return next ? (
+              return foodCollection&&status==="ready_for_pickup" ? <p className="rounded-lg bg-muted p-3 text-sm">Ready for collection. Verify payment and use the customer’s code below.</p> : next ? (
                 <button
                   type="button"
-                  disabled={foodBusy || paymentBlocked || order.status === "cancelled"}
+                  disabled={foodBusy || (paymentBlocked&&!foodCollection) || (foodCollection&&next==="completed") || order.status === "cancelled"}
                   onClick={async () => {
                     setFoodBusy(true);
                     try {
@@ -221,11 +222,11 @@ function SellerOrderDetail() {
 
       {order.pickup_verification_unavailable&&<div role="alert" className="rounded-xl border border-border bg-card p-4 space-y-2"><h2 className="font-bold">Pickup verification temporarily unavailable</h2><p className="text-sm">Your order is available to view. Parcel printing and fulfillment updates are blocked until pickup assignment can be verified.</p><button type="button" className="font-semibold text-primary" onClick={()=>refetch()}>Retry verification</button></div>}
       {order.partner_pickup&&<div className="bg-card border border-border rounded-xl p-4 space-y-3"><h2 className="font-bold">Pickup parcel fulfillment</h2><p className="text-sm">{order.partner_pickup.station_name} · {order.partner_pickup.station_code}</p><p className="text-xs">Parcel status: {order.partner_pickup.status??"Awaiting preparation"}</p><p className="text-xs">Pack securely and attach the parcel slip outside. Station staff must never open the parcel.</p>{order.partner_pickup.status==="prepared"&&<button type="button" className="rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50" disabled={parcelBusy||!order.partner_pickup.enabled||order.payment_status!=="paid"||order.status==="cancelled"} onClick={async()=>{if(parcelLock.current||!confirm("Confirm the parcel is sealed, labeled and physically dispatched?"))return;parcelLock.current=true;setParcelBusy(true);try{const {data,error}=await(supabase as any).rpc("pickup_dispatch_parcel",{_parcel_id:order.partner_pickup!.parcel_id});if(error)throw error;if(data!=="dispatched"&&data!=="received")throw Error("Dispatch status not confirmed");toast.success("Parcel dispatched");await refetch();await qc.invalidateQueries({queryKey:["pickup-parcel-desk"]});}catch(e:any){toast.error(e?.message??"Unable to confirm dispatch. Refresh before retrying.");}finally{parcelLock.current=false;setParcelBusy(false);}}}>{parcelBusy?"Recording…":"Confirm sealed parcel dispatch"}</button>}{!order.partner_pickup.enabled&&<p className="text-xs">Parcel operations are not enabled yet.</p>}</div>}
-      {!order.food_order && !order.partner_pickup && !order.pickup_verification_unavailable && (
+      {!order.partner_pickup && !order.pickup_verification_unavailable && (
       <>
-      {order.payment_method==="pay_on_collection"&&order.payment_status==="pending"&&["placed","processing"].includes(order.status)&&order.sole_seller&&<SellerShopCollection key={order.id} orderId={order.id} total={order.order_total} onComplete={()=>{void refetch();void qc.invalidateQueries({queryKey:["seller-orders"]});}}/>}
+      {order.payment_method==="pay_on_collection"&&order.payment_status==="pending"&&["placed","processing"].includes(order.status)&&order.sole_seller&&(!order.food_order||order.food_order.status==="ready_for_pickup")&&<SellerShopCollection key={order.id} orderId={order.id} total={order.order_total} onComplete={()=>{void refetch();void qc.invalidateQueries({queryKey:["seller-orders"]});}}/>}
       {/* Ordinary marketplace fulfillment — food orders use the food-specific workflow above */}
-      <div className="bg-card border border-border rounded-xl p-4 print:hidden">
+      {!order.food_order&&order.payment_method!=="pay_on_collection"&&<div className="bg-card border border-border rounded-xl p-4 print:hidden">
         <h2 className="font-bold text-sm mb-1">Fulfillment status</h2>
         <p className="mb-3 text-[11px] text-muted-foreground">
           Status only moves forward. Once marked shipped or delivered, it cannot be undone —
@@ -311,7 +312,7 @@ function SellerOrderDetail() {
             )}
           </>
         )}
-      </div>
+      </div>}
       </>
       )}
     </div>
