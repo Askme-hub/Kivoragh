@@ -439,7 +439,9 @@ function Checkout() {
     if (selected && !deliveryIssue && !codAllowed && paymentMethod === "cod") setPaymentMethod("online");
   }, [codAllowed, paymentMethod,selected,deliveryIssue]);
 
+  const foodRegionMismatch=isFoodOrder&&deliveryType==="door"&&!!selected&&sellerDelivery.some(s=>!s.store_region?.trim()||s.store_region.trim().toLowerCase()!==selectedRegion.trim().toLowerCase());
   const foodBlocker = !isFoodOrder ? null
+    : foodRegionMismatch ? "Food delivery is available only within the vendor’s region. Choose shop pickup or a local delivery address."
     : foodCartMixedSeller ? "Food orders must contain items from one food seller only. Remove products from other shops and place a separate order."
     : !foodSeller?.accepting_orders ? "This food seller is not accepting orders right now."
     : foodTiming === "now" && !foodSeller?.is_open_now ? "This food seller is outside opening hours. Choose a scheduled time if available."
