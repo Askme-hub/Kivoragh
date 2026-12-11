@@ -1,4 +1,4 @@
-import { resolveRegionalDelivery, type RegionalDelivery } from "./regional-delivery";
+import { estimatedDeliveryDate, resolveRegionalDelivery, type RegionalDelivery } from "./regional-delivery";
 import { validStorefrontPrice } from "./pricing";
 // Server-only: builds a pending online order with server-computed totals (shared by online payment providers).
 import { doorDeliveryFee, normalizeZones, zoneForRegion } from "./delivery-zones";
@@ -46,6 +46,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     const validPoint=(lat:unknown,lng:unknown)=>typeof lat==="number"&&typeof lng==="number"&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;
     let destination=data.delivery.delivery_type==="door"?validPoint(data.delivery.latitude,data.delivery.longitude):null;
     if(data.delivery.delivery_type==="door"&&(data.delivery.latitude!=null||data.delivery.longitude!=null)&&!destination)throw new Error("Invalid delivery location pin");
+    let estimatedDate:string|null=null;
     let shipping = data.delivery.delivery_type === "pickup" ? 10 : (itemsTotal >= 150 ? 0 : zoneForRegion(data.delivery.region, zones).fee);
     if (productIds.length > 0) {
       const { data: prods, error: sellerLookupError } = await supabaseAdmin
@@ -71,12 +72,15 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
             const regional = await (supabaseAdmin as any).from("seller_regional_delivery").select("seller_id,region,delivery_enabled,delivery_fee,delivery_days,cod_enabled").in("seller_id",sellerIds);
             if(regional.error)throw Error("Could not verify regional delivery prices");
             const rates:RegionalDelivery[]=(regional.data??[]).map((r:RegionalDelivery)=>({...r,delivery_fee:Number(r.delivery_fee)}));
+            const configuredDays:number[]=[];
             shipping=sellers.reduce((sum,s)=>{
               const q=resolveRegionalDelivery(rates,s.user_id,data.delivery.region);
               if(q.mode==="unavailable")throw Error("Seller does not deliver to the selected region");
               
+              if(q.mode==="configured")configuredDays.push(q.rate.delivery_days);
               return sum+(q.mode==="configured"?q.rate.delivery_fee:doorDeliveryFee(data.delivery.region,[Number(s.door_delivery_fee??0)],zones));
             },0);
+            if(!foodOrderDetails&&configuredDays.length===sellers.length&&configuredDays.length>0)estimatedDate=estimatedDeliveryDate(Math.max(...configuredDays));
           }
         }
       }
@@ -119,6 +123,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
         destination_latitude:destination?.lat??null,
         destination_longitude:destination?.lng??null,
         shipping_fee: shipping,
+        estimated_delivery_date: estimatedDate,
         delivery_zone: data.delivery.delivery_type === "pickup" ? null : zoneForRegion(data.delivery.region, zones).id,
         discount,
         coupon_code: data.coupon_code ? data.coupon_code.trim().toUpperCase() : null,
