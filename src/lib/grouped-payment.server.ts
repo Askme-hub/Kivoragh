@@ -1,5 +1,5 @@
 import { moolreMasterStatus } from "./moolre.server";
-import { isMatchedMasterFailure, isMissingMasterPayment } from "./master-payment-status";
+import { isMatchedMasterFailure, isMissingMasterPayment, canCloseMatchedMasterFailure } from "./master-payment-status";
 
 // Reconciliation only; initiation stays disabled until payer binding,
 // OTP state, cross-ledger uniqueness and sandbox verification are ready.
@@ -14,7 +14,11 @@ export async function reconcileMasterPayment(reference: string) {
   const payment = await moolreMasterStatus(reference);
   if (isMissingMasterPayment(payment)) return "not_found";
   if (payment.txstatus === 0) return "pending";
-  if (isMatchedMasterFailure(payment, reference, reservation.amount)) return "failed";
+  if (isMatchedMasterFailure(payment, reference, reservation.amount)) {
+    if (!canCloseMatchedMasterFailure(payment,reference,reservation.amount)) return "failed";
+    const closed=await db.rpc("pickup_close_verified_failed_payment",{_reference:reference,_amount:reservation.amount,_provider_transaction_id:payment.transactionId});
+    return !closed.error&&closed.data?.status==="cancelled"?"cancelled":"failed";
+  }
   const amount = typeof payment.amount === "string" && /^\d+(\.\d{1,2})?$/.test(payment.amount)
     ? Number(payment.amount) : typeof payment.amount === "number" ? payment.amount : NaN;
   if (payment.txstatus !== 1 || payment.reference !== reference || !payment.accountMatches ||

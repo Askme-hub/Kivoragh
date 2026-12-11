@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import {isMatchedMasterFailure,masterStatusCode,isMissingMasterPayment} from "./master-payment-status";
+import {isMatchedMasterFailure,masterStatusCode,isMissingMasterPayment,canCloseMatchedMasterFailure} from "./master-payment-status";
 const ref="KVG-PAY-"+"a".repeat(32);
 const failure={txstatus:2,reference:ref,accountMatches:true,amount:"56.00",currency:"GHS"};
 describe("Moolre master failure diagnostics",()=>{
@@ -12,3 +12,5 @@ describe("Moolre master failure diagnostics",()=>{
 });
 
 it("distinguishes missing provider records without authorizing failure",()=>{expect(masterStatusCode(3)).toBe(3);expect(isMissingMasterPayment({txstatus:3,code:"SS07"})).toBe(true);expect(isMissingMasterPayment({txstatus:null,code:"SS07"})).toBe(true);expect(isMissingMasterPayment({txstatus:1,code:"SS07"})).toBe(false);expect(isMissingMasterPayment({txstatus:null,code:"AIN01"})).toBe(false);expect(isMatchedMasterFailure({...failure,txstatus:3},ref,56)).toBe(false);});
+
+it("requires stronger evidence for stock release",()=>{const p={...failure,transactionId:"provider-123"};expect(canCloseMatchedMasterFailure(p,ref,56)).toBe(true);expect(canCloseMatchedMasterFailure({...p,currency:undefined},ref,56)).toBe(false);expect(canCloseMatchedMasterFailure({...p,transactionId:undefined},ref,56)).toBe(false);expect(canCloseMatchedMasterFailure({...p,txstatus:3},ref,56)).toBe(false);});

@@ -23,3 +23,7 @@ export function isMatchedMasterFailure(
 
 // A missing record is diagnostic only. It must never be treated as a failed debit.
 export function isMissingMasterPayment(payment:{txstatus:unknown;code:unknown}){return payment.code==="SS07"&&(masterStatusCode(payment.txstatus)===3||payment.txstatus==null);}
+
+// Stronger evidence than the diagnostic result: only a matched GHS failure
+// with an actual provider transaction identifier may close a reserved order.
+export function canCloseMatchedMasterFailure(payment:Parameters<typeof isMatchedMasterFailure>[0]&{transactionId:unknown},reference:string,expectedAmount:unknown){return isMatchedMasterFailure(payment,reference,expectedAmount)&&payment.currency==="GHS"&&typeof payment.transactionId==="string"&&payment.transactionId.trim().length>=3&&payment.transactionId.trim().length<=200;}
