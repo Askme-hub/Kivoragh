@@ -129,8 +129,8 @@ function Checkout() {
   });
   const instantStatus=useInstantCheckoutStatus(pickupAccount);
   const [focusedInstant,setFocusedInstant]=useState<{account:string;group:string}|null>(null);
-  useEffect(()=>{if(pickupAccount&&instantStatus.data?.found&&instantStatus.data.group_id)setFocusedInstant({account:pickupAccount,group:instantStatus.data.group_id});},[pickupAccount,instantStatus.data?.found,instantStatus.data?.group_id]);
-  const activeInstantGroup=pickupAccount?(instantStatus.data?.found?instantStatus.data.group_id:focusedInstant?.account===pickupAccount?focusedInstant.group:null):null;
+  const activeInstantGroup=pickupAccount&&instantStatus.data?.found?instantStatus.data.group_id:null;
+  const focusedGroup=pickupAccount&&focusedInstant?.account===pickupAccount?focusedInstant.group:null;
   const cart = useShop((s) => s.cart);
   const clearCart = useShop((s) => s.clearCart);
   const itemsTotal = useShop((s) => s.cartTotal());
@@ -439,7 +439,7 @@ function Checkout() {
     : null;
 
   const pickupValid=deliveryType!=="pickup"||stations.some(s=>s.label===pickupStation);
-  const deliveryBlocker=(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available pickup station":null);
+  const deliveryBlocker=(activeInstantGroup?"Manage your unfinished order above before placing another order.":null)??(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available pickup station":null);
   const blocker = deliveryBlocker ?? (!selected
     ? "Add a delivery address to continue"
     : !pickupValid
@@ -453,7 +453,8 @@ function Checkout() {
           : null);
 
   const pay = async () => {
-    if(partnerMode||activeInstantGroup||payLock.current||momoOrder||momoStage)return;
+    if(activeInstantGroup){toast.info("Resolve your existing payment before placing another order.");return;}
+    if(partnerMode||payLock.current||momoOrder||momoStage)return;
     if(blocker){toast.info(blocker);return;}
     if (foodBlocker) {
       toast.error(foodBlocker);
@@ -733,7 +734,7 @@ function Checkout() {
     </div>
   );
 
-  if(pickupAccount&&activeInstantGroup&&!momoOrder&&!momoStage&&!paying)return <main className="mx-auto max-w-lg min-w-0 space-y-4 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"><div className="flex items-center gap-3"><Link to="/orders" className="grid h-11 w-11 place-items-center rounded-lg border border-border" aria-label="My orders"><ArrowLeft size={20}/></Link><div><h1 className="text-2xl font-bold">Payment</h1><p className="text-sm text-muted-foreground">Secure checkout</p></div><ShieldCheck className="ml-auto text-primary" size={24}/></div><InstantMasterPayment key={pickupAccount+":"+activeInstantGroup} accountId={pickupAccount} groupId={activeInstantGroup}/></main>;
+  if(pickupAccount&&focusedGroup&&!momoOrder&&!momoStage&&!paying)return <main className="mx-auto max-w-lg min-w-0 space-y-4 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"><div className="flex items-center gap-3"><button type="button" onClick={()=>setFocusedInstant(null)} className="grid h-11 w-11 place-items-center rounded-lg border border-border" aria-label="Back to checkout"><ArrowLeft size={20}/></button><div><h1 className="text-2xl font-bold">Payment</h1><p className="text-sm text-muted-foreground">Secure checkout</p></div><ShieldCheck className="ml-auto text-primary" size={24}/></div><InstantMasterPayment key={pickupAccount+":"+focusedGroup} accountId={pickupAccount} groupId={focusedGroup}/><Button asChild variant="outline" className="w-full"><Link to="/cart">Return to cart</Link></Button></main>;
   return (
     <div className={cn("min-w-0 md:pb-8",partnerMode?"pb-8":"pb-[calc(220px+env(safe-area-inset-bottom))]")}>
       {codNotice && <div role="alertdialog" aria-modal="true" aria-labelledby="cod-notice-title" className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-background p-4 sm:bg-black/60">
@@ -810,6 +811,7 @@ function Checkout() {
       </div>
 
       <div className="mx-auto min-w-0 max-w-5xl px-3 py-3 sm:px-6 md:py-4">
+        {pickupAccount&&activeInstantGroup&&<section className="mb-3 space-y-2 rounded-xl border border-primary/30 bg-card p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">You have an unfinished order</h2>{instantStatus.data?.total!=null&&<strong>{formatGHC(instantStatus.data.total)}</strong>}</div><p className="text-sm text-muted-foreground">Check or cancel your previous order before placing another one. You can still browse and edit your cart.</p><Button type="button" className="w-full" onClick={()=>setFocusedInstant({account:pickupAccount,group:activeInstantGroup})}>Manage existing order</Button></section>}
         {(cartIssue||deliveryIssue||addressError)&&<div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"><span>{cartIssue??deliveryIssue??"Could not load delivery addresses"}</span>{cartIssue?<Link to="/cart" className="min-h-11 inline-flex items-center text-primary font-semibold">Review cart</Link>:addressError?<button type="button" onClick={()=>void retryAddresses()} className="min-h-11 font-semibold text-primary">Retry addresses</button>:<button type="button" onClick={()=>window.location.reload()} className="min-h-11 font-semibold text-primary">Refresh</button>}</div>}
         <div className={cn("grid min-w-0 grid-cols-1 gap-4 md:items-start",!partnerMode&&"md:grid-cols-[minmax(0,1fr)_minmax(240px,300px)] lg:grid-cols-[minmax(0,1fr)_360px]")}>
           {/* ============ LEFT COLUMN – Form ============ */}
@@ -867,7 +869,7 @@ function Checkout() {
               </section>
             )}
 
-            {pickupAccount&&<InstantCheckoutRecovery key={pickupAccount} accountId={pickupAccount}/>}
+            {pickupAccount&&!activeInstantGroup&&<InstantCheckoutRecovery key={pickupAccount} accountId={pickupAccount}/>}
             {isFoodOrder && foodSeller && (
               <section className="overflow-hidden rounded-lg border border-primary/20 bg-card">
                 <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
@@ -1284,7 +1286,7 @@ function Checkout() {
               )}
 
               {mobileStep === "delivery" ? (
-                <Button type="button" className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment <ChevronRight size={16} /></Button>
+                <Button type="button" className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={!!activeInstantGroup || partnerMode || paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment <ChevronRight size={16} /></Button>
               ) : (
                 <Button type="button" onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="h-12 w-full rounded-lg text-sm font-bold">
                   {paying ? <><Loader2 size={18} className="animate-spin" /> Processing…</> : <><Lock size={16} /> {paymentMethod === "cod" ? (amountDue <= 0 ? "Place Order · Store Credit" : "Place order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}
@@ -1303,7 +1305,7 @@ function Checkout() {
       {!partnerMode&&<div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto max-w-md px-4 py-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{mobileStep === "delivery" ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
-          {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment<ChevronRight size={16} /></Button> : <>
+          {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={!!activeInstantGroup || partnerMode || paying || saveAddress.isPending} onClick={continueToPayment}>Continue to Payment<ChevronRight size={16} /></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
             <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}
