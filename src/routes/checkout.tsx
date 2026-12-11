@@ -515,18 +515,30 @@ function Checkout() {
       const fresh=await quote.refetch({throwOnError:true,cancelRefetch:true});
       if(quoteIssue(fresh.data)||JSON.stringify(useShop.getState().cart.map(c=>[c.product.id,c.qty,c.product.price,c.product.sellerId]))!==cartSnapshot){toast.error("Your cart changed. Return to your cart and review it before paying.");return;}
       if (paymentMethod === "cod") {
+        let collectionRequestKey:string|undefined;
+        let collectionStorageKey:string|undefined;
+        if(collectionMode){
+          // Retain an identical request across refreshes and ambiguous network failures.
+          const identity=JSON.stringify([user?.id,itemsPayload.map(i=>[i.product_id,i.qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),deliveryPayload,grand]);
+          const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
+          collectionStorageKey="kivora:collection:"+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+          collectionRequestKey=localStorage.getItem(collectionStorageKey)??crypto.randomUUID();
+          localStorage.setItem(collectionStorageKey,collectionRequestKey);
+        }
         const res = await placeCOD({
           data: {
             delivery: deliveryPayload,
             items: itemsPayload,
             coupon_code: appliedCoupon?.code,
             expected_order_total: grand,
+            collection_request_key:collectionRequestKey,
             use_store_credit: useStoreCredit,
             store_credit_amount: appliedStoreCredit,
             food_order: foodOrderPayload,
           },
         });
         clearCart();
+        if(collectionStorageKey){try{localStorage.removeItem(collectionStorageKey);}catch{/* order already confirmed */}}
         toast.success(res.paid_with_store_credit ? "Order paid with Kivora Store Credit!" : collectionMode?"Order placed! Pay at the seller shop.":"Order placed! Pay on delivery.");
         router.navigate({ to: "/orders/$id", params: { id: res.order_id } });
         return;
