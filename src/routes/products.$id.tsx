@@ -1,4 +1,6 @@
-import { PublicPickupLocations } from "@/components/PublicPickupLocations";
+import { useSellerDelivery } from "@/lib/seller-delivery";
+import { useDeliveryZones } from "@/lib/use-delivery-zones";
+import { DELIVERY_ZONES, doorDeliveryFee, zoneForRegion } from "@/lib/delivery-zones";
 import { trackProductView } from "@/lib/popup-campaigns";
 import { trackViewed } from "@/lib/recently-viewed";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
@@ -17,8 +19,8 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { MessageSellerButton } from "@/components/MessageSellerButton";
 import { ProductGallery } from "@/components/ProductGallery";
 import { ProductReviews } from "@/components/ProductReviews";
-import { useProductRating } from "@/lib/reviews";
-import { ArrowLeft, Heart, ShoppingCart, Truck, Shield, PackageX, Minus, Plus, ChevronRight, Star, Store } from "lucide-react";
+import { useProductRating, useSellerRating } from "@/lib/reviews";
+import { ArrowLeft, Heart, ShoppingCart, Truck, Shield, PackageX, Minus, Plus, ChevronRight, Star, Store, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
 async function loadPricedDetail(id:string):Promise<PricedProductRow|null>{
@@ -164,16 +166,16 @@ function ProductDetails() {
     <div className="flex items-center gap-2">
       {cartQty > 0 ? (
         <div className="flex min-h-12 flex-1 items-center justify-between rounded-lg border border-border bg-card">
-          <button type="button" onClick={() => updateQty(product.id, (useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??1)-1)} aria-label="Decrease quantity" className="grid h-11 w-10 shrink-0 place-items-center text-foreground hover:bg-muted"><Minus size={17}/></button>
-          <span className="text-center text-xs font-bold">{cartQty} in cart</span>
-          <button type="button" disabled={cartQty >= data.stock} onClick={add} aria-label="Increase quantity" className="grid h-11 w-10 shrink-0 place-items-center text-foreground hover:bg-muted disabled:opacity-40"><Plus size={17}/></button>
+          <button type="button" onClick={() => updateQty(product.id, (useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??1)-1)} aria-label="Decrease quantity" className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"><Minus size={17}/></button>
+          <span className="text-center text-base font-bold">{cartQty}</span>
+          <button type="button" disabled={cartQty >= data.stock} onClick={add} aria-label="Increase quantity" className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground disabled:opacity-40"><Plus size={17}/></button>
         </div>
       ) : (
         <button type="button" disabled={data.stock <= 0} onClick={() => { if (add()) toast.success("Added to cart"); }} className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary bg-card px-2 text-sm font-bold text-foreground disabled:opacity-40">
           <ShoppingCart size={17}/> Add to cart
         </button>
       )}
-      <button type="button" disabled={data.stock <= 0} onClick={buyNow} className="min-h-12 flex-1 rounded-lg bg-primary px-2 text-sm font-bold text-primary-foreground disabled:opacity-40">{data.stock <= 0 ? "Sold out" : cartQty > 0 ? "View cart" : "Buy now"}</button>
+      <button type="button" disabled={data.stock <= 0} onClick={buyNow} className="min-h-12 flex-1 rounded-lg bg-primary px-2 text-base font-bold text-primary-foreground disabled:opacity-40">{data.stock <= 0 ? "Sold out" : cartQty > 0 ? "View cart" : "Buy now"}</button>
     </div>
   );
 
@@ -218,13 +220,14 @@ function ProductDetails() {
             </div>
 
             <div className="order-3 mt-2 bg-card p-4 lg:mt-0 lg:rounded-lg lg:border lg:border-border">
-              <h2 className="mb-2 font-bold text-foreground">Product Description</h2>
-              <p className="whitespace-pre-line text-sm text-foreground/80">
+              <h2 className="mb-3 text-lg font-semibold text-foreground">Product details</h2>
+              <p className="whitespace-pre-line text-base leading-relaxed text-foreground/80">
                 {data.description ?? "No description provided for this product."}
               </p>
             </div>
 
             <div id="reviews" className="order-4 mt-2 scroll-mt-28 lg:mt-0"><ProductReviews key={data.id} productId={data.id} /></div>
+            <div className="order-5 mt-2 lg:mt-0"><SellerCard sellerId={data.seller_id ?? null} productId={data.id}/></div>
           </div>
 
           {/* RIGHT: buy box */}
@@ -244,25 +247,9 @@ function ProductDetails() {
               <div className="mt-4 hidden lg:block">{buyBox}</div>
             </section>
 
-            <SellerCard sellerId={data.seller_id ?? null} productId={data.id} />
-            {data.seller_id&&data.stock>0&&<PublicPickupLocations key={data.id} sellerId={data.seller_id} productId={data.id}/> }
+            <DeliveryInformation sellerId={data.seller_id??null} />
 
-            <div className="divide-y divide-border bg-card px-4 lg:rounded-lg lg:border lg:border-border">
-              <div className="flex items-start gap-3 py-3 text-sm">
-                <Truck size={18} className="text-primary" />
-                <div>
-                  <p className="font-semibold text-foreground">Delivery</p>
-                  <p className="text-xs text-muted-foreground">Delivery options and fees depend on your location.</p><Link to="/shipping" className="inline-flex min-h-9 items-center text-xs font-semibold text-primary">Delivery details</Link>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 py-3 text-sm">
-                <Shield size={18} className="text-primary" />
-                <div>
-                  <p className="font-semibold text-foreground">Return Policy</p>
-                  <p className="text-xs text-muted-foreground">Check eligibility and return conditions before ordering.</p><Link to="/returns" className="inline-flex min-h-9 items-center text-xs font-semibold text-primary">Return policy</Link>
-                </div>
-              </div>
-            </div>
+
           </div>
         </div>
       </div>
@@ -278,13 +265,36 @@ function ProductDetails() {
 }
 
 
+function DeliveryInformation({sellerId}:{sellerId:string|null}){
+  const [region,setRegion]=useState("");
+  const sellerQuery=useSellerDelivery(sellerId?[sellerId]:[]);
+  const zoneQuery=useDeliveryZones();
+  const seller=sellerQuery.data?.find(s=>s.user_id===sellerId);
+  const regions=DELIVERY_ZONES.flatMap(z=>z.regions);
+  const ready=!!region&&!!seller&&zoneQuery.isSuccess&&!sellerQuery.isError;
+  const zones=zoneQuery.data??DELIVERY_ZONES;
+  const zone=zoneForRegion(region,zones);
+  return <section className="divide-y divide-border bg-card lg:rounded-lg lg:border lg:border-border">
+    <h2 className="px-4 py-4 text-lg font-semibold">Delivery and returns</h2>
+    <div className="space-y-3 p-4">
+      <label htmlFor="product-delivery-region" className="block text-base font-semibold">Choose your region</label>
+      <select id="product-delivery-region" value={region} onChange={e=>setRegion(e.target.value)} className="min-h-12 w-full rounded-md border border-border bg-background px-3 text-base"><option value="">Select region</option>{regions.map(r=><option key={r} value={r}>{r}</option>)}</select>
+      <div className="flex items-start gap-3 py-2"><Truck size={22} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">Door delivery</h3><Link to="/shipping" className="text-sm font-semibold text-primary">Details</Link></div><p className="mt-1 text-sm">{ready?formatGHC(doorDeliveryFee(region,[seller.door_delivery_fee],zones))+" estimated delivery fee":"Select your region to estimate the fee."}</p>{ready&&zone.eta&&<p className="mt-1 text-sm text-muted-foreground">Estimated delivery: {zone.eta}</p>}<p className="mt-1 text-sm text-muted-foreground">Final availability and charges confirmed at checkout.</p></div></div>
+      {seller?.pickup_enabled&&seller.pickup_station&&<div className="flex items-start gap-3 border-t border-border pt-3"><MapPin size={22} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><h3 className="text-base font-semibold">Seller shop pickup</h3><p className="mt-1 break-words text-sm">{seller.pickup_station}</p>{seller.pickup_region&&<p className="text-sm text-muted-foreground">{seller.pickup_region}</p>}<p className="mt-1 text-sm">Pickup fee: {formatGHC(seller.pickup_fee)}</p></div></div>}
+      {(sellerQuery.isError||zoneQuery.isError)&&<p role="status" className="text-sm text-muted-foreground">Delivery estimate unavailable. Check at checkout.</p>}
+    </div>
+    <div className="flex items-start gap-3 p-4"><Shield size={22} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">Return policy</h3><Link to="/returns" className="text-sm font-semibold text-primary">Details</Link></div><p className="mt-1 text-sm text-muted-foreground">Check eligibility and return conditions before ordering.</p></div></div>
+  </section>;
+}
+
 function SellerCard({ sellerId, productId }: { sellerId: string | null; productId?: string }) {
   const { data: seller } = useSellerBadge(sellerId);
+  const {data:rating,isError:ratingError,isPending:ratingPending}=useSellerRating(sellerId);
   if (!seller) return null;
   return (
     <div className="bg-card p-4 lg:rounded-lg lg:border lg:border-border">
-      <p className="text-sm font-semibold text-muted-foreground">
-        Sold by
+      <p className="text-lg font-semibold text-foreground">
+        Seller information
       </p>
       <div className="mt-2 flex items-center gap-3">
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded bg-muted">
@@ -298,7 +308,7 @@ function SellerCard({ sellerId, productId }: { sellerId: string | null; productI
               <Link
                 to="/shop/$slug"
                 params={{ slug: seller.slug }}
-                className="truncate text-sm font-bold text-foreground hover:text-primary"
+                className="truncate text-base font-bold text-foreground hover:text-primary"
               >
                 {seller.shop_name}
               </Link>
@@ -318,6 +328,7 @@ function SellerCard({ sellerId, productId }: { sellerId: string | null; productI
           )}
         </div>
       </div>
+      <div className="mt-4 border-t border-border pt-3"><h3 className="text-base font-semibold">Seller rating</h3><p className="mt-2 text-sm text-muted-foreground">{ratingPending?"Loading rating…":ratingError?"Rating unavailable":rating?`${rating.avg.toFixed(1)}/5 · ${rating.count} customer reviews`:"No seller reviews yet"}</p></div>
       {sellerId && (
         <div className="mt-3">
           <MessageSellerButton sellerId={sellerId} productId={productId} />
