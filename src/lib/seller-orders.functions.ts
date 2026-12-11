@@ -18,6 +18,7 @@ export type SellerOrder = {
   status: string;
   payment_status: string;
   created_at: string;
+  estimated_delivery_date: string | null;
   delivery_name: string | null;
   delivery_phone: string | null;
   delivery_address: string | null;
@@ -98,6 +99,7 @@ async function buildSellerOrders(
       status: o.status,
       payment_status: o.payment_status,
       created_at: o.created_at,
+      estimated_delivery_date: o.estimated_delivery_date??null,
       delivery_name: o.delivery_name,
       delivery_phone: o.delivery_phone,
       delivery_address: o.delivery_address,
