@@ -443,7 +443,7 @@ function Checkout() {
 
   const pickupValid=deliveryType!=="pickup"||stations.some(s=>s.label===pickupStation);
   const deliveryBlocker=(!instantStatus.isSuccess?"Could not verify previous payment status. Refresh before placing an order.":null)??(legacyBlocksCheckout?"Manage your unfinished order above before placing another order.":null)??(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??(cartSellerIds.length!==1||cart.some(c=>!c.product.sellerId)?"Check out with one seller at a time. Review your cart.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available seller shop":null);
-  const blocker = deliveryBlocker ?? (!selected
+  const blocker = deliveryBlocker ?? (!feesConfirmed ? "Confirm delivery charges before paying" : null) ?? (!selected
     ? "Add a delivery address to continue"
     : !pickupValid
       ? "Choose a seller shop to continue"
@@ -474,6 +474,7 @@ function Checkout() {
       document.getElementById("delivery-section")?.scrollIntoView({ behavior: "auto", block: "start" });
       return;
     }
+    if (mobileStep !== "payment") return;
     if (cart.length === 0) {
       toast.error("Your cart is empty");
       return;
@@ -596,9 +597,9 @@ function Checkout() {
 
   // ---------- Order Summary (shared between desktop sticky + mobile) ----------
   const goStep=(step:typeof mobileStep)=>{setMobileStep(step);window.scrollTo({top:0,behavior:"auto"});};
-  const selectDelivery=()=>{if(deliveryType==="pickup"&&!pickupValid){toast.info("Select a seller shop first");return;}goStep("details");};
+  const selectDelivery=()=>{if(legacyBlocksCheckout){toast.info("Check your previous payment before continuing.");return;}if(deliveryType==="pickup"&&!pickupValid){toast.info("Select a seller shop first");return;}goStep("details");};
   const continueToPayment=()=>{if(deliveryBlocker){toast.info(deliveryBlocker);if(!selected||showForm)document.getElementById("address-section")?.scrollIntoView({block:"start"});return;}setMobileStep("review");window.scrollTo({top:0,behavior:"auto"});};
-  const advanceToPayment=()=>{if(deliveryBlocker){toast.info(deliveryBlocker);return;}setPaymentMethod("online");if(!momoPhone&&selected?.phone){setMomoPhone(selected.phone);setMomoNet(guessNet(selected.phone));}setMobileStep("payment");window.scrollTo({top:0,behavior:"auto"});};
+  const advanceToPayment=()=>{if(!feesConfirmed){toast.info("Confirm your delivery charges first.");return;}if(deliveryBlocker){toast.info(deliveryBlocker);return;}setPaymentMethod("online");if(!momoPhone&&selected?.phone){setMomoPhone(selected.phone);setMomoNet(guessNet(selected.phone));}setMobileStep("payment");window.scrollTo({top:0,behavior:"auto"});};
   const renderOrderSummary = () => (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -1103,7 +1104,7 @@ function Checkout() {
                 </div>
               </div>
 
-              <div className="min-w-0 space-y-3 p-3 sm:p-4 md:p-5">
+              <div className="min-w-0 space-y-4 p-4 sm:p-5">
                 <div className="hidden"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white"><ShieldCheck size={23} className="text-success" /></div><div className="min-w-0"><p className="text-sm font-semibold">Protected payment process</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Your payment request is handled by Moolre. You approve it securely on your own phone.</p></div></div>
                 {/* Mobile Money (Moolre) */}
                 <div className={cn("rounded-lg border-2 transition", paymentMethod === "online" ? "border-primary bg-primary/5" : "border-border")}>
@@ -1111,7 +1112,7 @@ function Checkout() {
                     <div className={cn("mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", paymentMethod === "online" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}><Smartphone size={20} /></div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold">Mobile Money <span className="font-normal text-muted-foreground">· Moolre</span></p>
+                        <p className="text-base font-semibold">Mobile Money <span className="font-normal text-muted-foreground">· Moolre</span></p>
                         {paymentMethod === "online" && <span className="inline-flex items-center gap-1 rounded-md bg-success/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success"><Check size={10} /> Selected</span>}
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">Choose your network and approve the payment prompt on your phone.</p>
@@ -1172,7 +1173,7 @@ function Checkout() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold">Pay on Delivery</p>
+                      <p className="text-base font-semibold">Pay on Delivery</p>
                       {paymentMethod === "cod" && codAllowed && (
                         <span className="inline-flex items-center gap-1 rounded-md bg-success/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success">
                           <Check size={10} /> Selected
@@ -1188,7 +1189,7 @@ function Checkout() {
                           Available for shops in {selectedRegion}
                         </p>
                       ) : (
-                        <p className="mt-1.5 text-[11px] font-medium text-destructive">
+                        <p className="mt-1.5 text-sm font-medium text-destructive">
                           {codReason??"Pay on Delivery unavailable for this delivery option."}
                         </p>
                       ))}
@@ -1199,7 +1200,7 @@ function Checkout() {
                     </div>
                   )}
                 </Button>
-                <div className="flex items-start gap-3 rounded-lg border border-border p-3">
+                <div className="flex items-start gap-3 p-2">
                   <ShieldCheck size={20} className="mt-0.5 shrink-0 text-success" />
                   <div>
                     <p className="text-sm font-semibold">Kivora Buyer Protection</p>
@@ -1278,9 +1279,9 @@ function Checkout() {
       {!partnerMode&&<div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-xl px-4 py-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{(mobileStep === "delivery" || mobileStep==="details") ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
-          {mobileStep === "delivery" ? <Button className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={selectDelivery}>Continue<ChevronRight size={16} /></Button> : mobileStep==="details" ? <Button className="h-14 w-full text-base font-bold" disabled={saveAddress.isPending} onClick={continueToPayment}>Review order<ChevronRight size={16}/></Button> : mobileStep==="review" ? <Button className="h-12 w-full text-base font-bold" disabled={!!deliveryBlocker||checkingCoupon} onClick={advanceToPayment}>Continue to payment<ChevronRight size={16}/></Button> : <>
+          {mobileStep === "delivery" ? <Button className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={selectDelivery}>Continue<ChevronRight size={16} /></Button> : mobileStep==="details" ? <Button className="h-14 w-full text-base font-bold" disabled={saveAddress.isPending} onClick={continueToPayment}>Review order<ChevronRight size={16}/></Button> : mobileStep==="review" ? <Button className="h-12 w-full text-base font-bold" disabled={!!deliveryBlocker||checkingCoupon} onClick={advanceToPayment}>Continue to payment<ChevronRight size={16}/></Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
-            <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-12 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-sm font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
+            <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · Pay on delivery") : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
           </>}
         </div>
       </div>}
@@ -1391,7 +1392,7 @@ function AddressCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="break-words text-sm font-semibold">{a.full_name}</p>
+            <p className="break-words text-base font-semibold">{a.full_name}</p>
             {a.label && (
               <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-foreground">
                 <LabelIcon size={10} />
@@ -1404,8 +1405,8 @@ function AddressCard({
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">{a.phone}</p>
-          <p className="mt-1 break-words text-sm leading-snug">{a.address}</p>{coordinates(a.latitude,a.longitude)&&<p className="text-xs text-primary">GPS/map pin saved</p>}
+          <p className="mt-1 text-sm text-muted-foreground">{a.phone}</p>
+          <p className="mt-1 break-words text-base leading-relaxed">{a.address}</p>{coordinates(a.latitude,a.longitude)&&<p className="text-xs text-primary">GPS/map pin saved</p>}
           <p className="text-xs text-muted-foreground">
             {a.city}, {a.region}
           </p>
@@ -1450,7 +1451,7 @@ function Field({
   );
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-muted-foreground">{label}</label>
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-foreground">{label}</label>
       {textarea ? (
         <textarea
           id={id}
