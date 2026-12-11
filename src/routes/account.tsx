@@ -21,18 +21,6 @@ export const Route = createFileRoute("/account")({
 type AccountLink = "/referrals" | "/my-reviews" | "/vouchers" | "/recently-viewed" | "/help" | "/wishlist" | "/orders" | "/inbox" | "/categories" | "/seller" | "/settings";
 type Shortcut = { icon: LucideIcon; label: string; to: AccountLink };
 
-const shortcuts: Shortcut[] = [
-  { icon: Package, label: "Orders", to: "/orders" },
-  { icon: Heart, label: "Wishlist", to: "/wishlist" },
-  { icon: Mail, label: "Inbox", to: "/inbox" },
-  { icon: Ticket, label: "Vouchers", to: "/vouchers" },
-];
-const shopping: Shortcut[] = [
-  { icon: LayoutGrid, label: "Browse categories", to: "/categories" },
-  { icon: History, label: "Recently viewed", to: "/recently-viewed" },
-  { icon: Star, label: "Ratings & reviews", to: "/my-reviews" },
-  { icon: Gift, label: "Invite & earn", to: "/referrals" },
-];
 const money = formatGHC;
 
 function Account() {
@@ -81,62 +69,68 @@ function Account() {
   );
 
   const name = profile?.display_name || user.user_metadata?.display_name || user.email?.split("@")[0] || "Kivora shopper";
-  const avatar = profile?.avatar_url ?? (user.user_metadata?.avatar_url as string | undefined);
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-3 px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
-      <h1 className="text-xl font-bold sm:text-2xl">My account</h1>
-      <section className="rounded-lg border border-border bg-card p-3 sm:p-5">
-        <div className="flex min-w-0 items-center gap-3">
-          {avatar ? <img src={avatar} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-border object-cover sm:h-20 sm:w-20"/> : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-primary-soft text-2xl font-bold text-primary sm:h-20 sm:w-20">{String(name).charAt(0).toUpperCase()}</div>}
-          <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Welcome back</p><h2 className="mt-1 break-words text-lg font-bold leading-tight sm:text-2xl">{name}</h2><p className="mt-1 break-all text-xs text-muted-foreground">{user.email || profile?.email || ""}</p></div>
-          <Link to="/settings" aria-label="Edit profile" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border hover:bg-muted"><Pencil size={18}/></Link>
+    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-2 bg-muted/40 pb-8 sm:mt-4">
+      <section className="bg-card px-4 py-5 sm:px-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0"><h1 className="break-words text-xl font-bold sm:text-2xl">Welcome {name}!</h1><p className="mt-1 break-all text-base text-primary">{user.email || profile?.email || ""}</p></div>
+          <Link to="/settings" aria-label="Edit profile" className="grid h-11 w-11 shrink-0 place-items-center text-muted-foreground"><Pencil size={20}/></Link>
         </div>
+        <Link to="/referrals" className="mt-5 flex min-h-12 items-center gap-3 text-base font-semibold text-primary"><Wallet size={25} className="shrink-0"/><span className="min-w-0 flex-1 break-words">Store credit balance: <span aria-live="polite">{credit.isPending?"Checking…":credit.isError?"Unavailable":money(credit.data??0)}</span></span><ChevronRight size={18}/></Link>
+        {credit.isError&&<button type="button" onClick={()=>void credit.refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry balance</button>}
       </section>
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <section className="rounded-lg border border-border bg-card p-3 sm:p-4">
-          <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold"><Wallet size={19} className="text-primary"/> Store credit</h2><Link to="/referrals" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary">Invite & earn <ChevronRight size={15}/></Link></div>
-          <p className="break-words text-2xl font-bold tabular-nums" aria-live="polite">{credit.isPending?"Checking…":credit.isError?"Unavailable":money(credit.data??0)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Use at checkout. Not withdrawable or transferable.</p>
-          {credit.isError&&<button type="button" onClick={()=>void credit.refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry balance</button>}
-        </section>
-        <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4">
-          <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">My shopping</h2><Link to="/orders" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">View orders <ChevronRight size={14}/></Link></div>
-          <div className="grid min-w-0 grid-cols-4 gap-1.5 min-[400px]:gap-2">
-            {shortcuts.map(({icon: Icon,label,to}) => <Link key={to} to={to} className="flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-2 px-1 py-2 text-center"><Icon size={23} className="shrink-0 text-foreground"/><span className="break-words text-xs font-medium">{label}</span></Link>)}
-          </div>
-        </section>
+      <div className="grid grid-cols-2 gap-2 px-3 py-3 sm:px-4">
+        <Link to="/help" className="flex min-h-14 items-center justify-center gap-2 rounded-md bg-primary px-2 text-base font-semibold text-primary-foreground"><HelpCircle size={22} className="shrink-0"/> Support</Link>
+        {site.whatsapp ? <a href={`https://wa.me/${waNumber(site.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center justify-center gap-2 rounded-md border border-green-600 bg-card px-2 text-base font-semibold text-green-600"><MessageCircle size={22} className="shrink-0"/> WhatsApp</a> : site.phone_primary ? <a href={telHref(site.phone_primary)} className="flex min-h-14 items-center justify-center gap-2 rounded-md border border-border bg-card px-2 font-semibold"><Phone size={22}/> Call support</a> : <Link to="/inbox" className="flex min-h-14 items-center justify-center gap-2 rounded-md border border-border bg-card px-2 font-semibold"><Mail size={22}/> Inbox</Link>}
       </div>
-      <div className="grid min-w-0 gap-4 md:grid-cols-2">
-        <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4">
-          <h2 className="mb-1 text-base font-bold">Shopping & rewards</h2>
-          <div className="divide-y divide-border">{shopping.map(item => <AccountRow key={item.to} {...item}/>)}</div>
-        </section>
-        <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4">
-          <h2 className="mb-1 text-base font-bold">Account & support</h2>
-          <div className="divide-y divide-border">
-            <AccountRow icon={Settings} label="Account settings" to="/settings"/>
-            <AccountRow icon={MapPin} label="Saved delivery addresses" to="/settings" hash="delivery-addresses"/>
-            <AccountRow icon={HelpCircle} label="Help & support" to="/help"/>
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-            {site.phone_primary && <a href={telHref(site.phone_primary)} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-2 text-xs font-semibold"><Phone size={16} className="text-primary"/> Call support</a>}
-            {site.whatsapp && <a href={`https://wa.me/${waNumber(site.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-2 text-xs font-semibold"><MessageCircle size={16} className="text-success-ink"/> WhatsApp</a>}
-          </div>
-        </section>
-      </div>
-      <section className="rounded-lg border border-border bg-card p-3 sm:p-4">
-        <h2 className="mb-2 text-base font-bold">Business</h2>
-        <a href="https://seller.kivoragh.shop/seller" className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-primary"><Store size={21}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{isSeller ? "Open Seller Hub" : "Sell on Kivora"}</span><span className="mt-1 block text-xs text-muted-foreground">{isSeller ? "Manage your shop and sales" : "Start your own shop"}</span></span><ChevronRight size={18} className="shrink-0 text-primary"/></a>
-        <Link to="/staff-invite" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Store size={20} className="shrink-0 text-primary"/><span className="flex-1">My store memberships</span><ChevronRight size={18}/></Link>
-        {isAdmin && <a href="https://admin.kivoragh.shop/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold"><Shield size={20} className="shrink-0 text-primary"/><span className="flex-1">Open Admin Panel</span><ChevronRight size={18}/></a>}
+      <section className="bg-card">
+        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">Need assistance?</h2>
+        <AccountRow icon={HelpCircle} label="Help & support" to="/help"/>
       </section>
-      <InstallAppButton/>
-      <button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><LogOut size={18}/>{signingOut ? "Signing out…" : "Log out"}</button>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
+      <section className="bg-card">
+        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">My Kivora account</h2>
+        <AccountRow icon={Package} label="Orders" to="/orders"/>
+        <AccountRow icon={Mail} label="Inbox" to="/inbox"/>
+        <AccountRow icon={Star} label="Ratings & reviews" to="/my-reviews"/>
+        <AccountRow icon={Ticket} label="Vouchers" to="/vouchers"/>
+        <AccountRow icon={Heart} label="Wishlist" to="/wishlist"/>
+        <FollowedShops userId={user.id}/>
+        <AccountRow icon={History} label="Recently viewed" to="/recently-viewed"/>
+        <AccountRow icon={Gift} label="Invite & earn" to="/referrals"/>
+      </section>
+      <section className="bg-card">
+        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">Account settings</h2>
+        <AccountRow icon={Settings} label="Account settings" to="/settings"/>
+        <AccountRow icon={MapPin} label="Saved delivery addresses" to="/settings" hash="delivery-addresses"/>
+        <AccountRow icon={LayoutGrid} label="Browse categories" to="/categories"/>
+      </section>
+      <section className="bg-card">
+        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">Business</h2>
+        <a href="https://seller.kivoragh.shop/seller" className="flex min-h-16 items-center gap-4 px-4 text-base"><Store size={23}/><span className="flex-1">{isSeller?"Open Seller Hub":"Sell on Kivora"}</span><ChevronRight size={19}/></a>
+        <Link to="/staff-invite" className="flex min-h-16 items-center gap-4 px-4 text-base"><Store size={23}/><span className="flex-1">My store memberships</span><ChevronRight size={19}/></Link>
+        {isAdmin&&<a href="https://admin.kivoragh.shop/admin" className="flex min-h-16 items-center gap-4 px-4 text-base"><Shield size={23}/><span className="flex-1">Open Admin Panel</span><ChevronRight size={19}/></a>}
+      </section>
+      <div className="space-y-3 px-4 py-3"><InstallAppButton/><button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-border bg-card font-semibold text-destructive disabled:opacity-50"><LogOut size={18}/>{signingOut?"Signing out…":"Log out"}</button></div>
+      <div className="flex flex-wrap justify-center gap-4 px-4 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
   );
 }
 
+function FollowedShops({userId}:{userId:string}){
+  const [open,setOpen]=useState(false);
+  const q=useQuery({queryKey:["account-followed-shops",userId],enabled:open,queryFn:async()=>{
+    const db=supabase as any;
+    const {data,error}=await db.from("seller_follows").select("seller_id").eq("follower_id",userId).order("created_at",{ascending:false});
+    if(error)throw error;
+    const ids=(data??[]).map((r:{seller_id:string})=>r.seller_id);
+    if(!ids.length)return [];
+    const shops=await db.from("seller_profiles").select("user_id,shop_name,slug,logo_url").in("user_id",ids).eq("status","approved");
+    if(shops.error)throw shops.error;
+    return (shops.data??[]) as {user_id:string;shop_name:string;slug:string|null;logo_url:string|null}[];
+  }});
+  return <div><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-16 w-full items-center gap-4 px-4 text-left text-base"><Store size={23}/><span className="flex-1">Followed sellers</span><ChevronRight size={19} className={open?"rotate-90":""}/></button>{open&&<div className="space-y-2 border-t border-border bg-muted/30 p-4">{q.isPending?<p className="text-sm">Loading followed sellers…</p>:q.isError?<button type="button" className="text-primary" onClick={()=>void q.refetch()}>Retry followed sellers</button>:!q.data?.length?<p className="text-sm text-muted-foreground">No followed shops available yet.</p>:q.data.map(shop=><div key={shop.user_id} className="flex items-center gap-3 rounded-md bg-card p-3">{shop.logo_url?<img src={shop.logo_url} alt="" className="h-10 w-10 rounded object-cover"/>:<Store size={23}/>}<span className="min-w-0 flex-1 break-words">{shop.shop_name}</span>{shop.slug&&<Link to="/shop/$slug" params={{slug:shop.slug}} className="text-sm font-semibold text-primary">Visit</Link>}</div>)}</div>}</div>;
+}
+
 function AccountRow({icon: Icon,label,to,hash}: Shortcut & {hash?: string}) {
-  return <Link to={to} hash={hash} className="flex min-h-14 min-w-0 items-center gap-3 py-2 text-sm font-medium hover:text-primary"><span className="grid h-9 w-9 shrink-0 place-items-center text-foreground"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
+  return <Link to={to} hash={hash} className="flex min-h-16 min-w-0 items-center gap-4 px-4 py-2 text-base font-medium hover:text-primary"><span className="grid h-7 w-7 shrink-0 place-items-center text-foreground"><Icon size={23}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
 }
