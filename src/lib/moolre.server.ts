@@ -1,5 +1,6 @@
 // Server-only Moolre Mobile Money helpers (https://docs.moolre.com).
 import { createHmac, timingSafeEqual } from "crypto";
+import { masterStatusCode } from "./master-payment-status";
 
 export type MoolreChannel = "MTN" | "TELECEL" | "AT";
 
@@ -85,7 +86,7 @@ export async function moolreMasterStatus(reference: string) {
   const r = await call("/open/transact/status", { type: 1, idtype: 1, id: reference, accountnumber: account });
   const d = r.data;
   return {
-    txstatus: d?.txstatus === undefined ? null : Number(d.txstatus),
+    txstatus: masterStatusCode(d?.txstatus),
     reference: d?.externalref,
     transactionId: d?.transactionid,
     accountMatches: String(d?.accountnumber ?? "") === account,
