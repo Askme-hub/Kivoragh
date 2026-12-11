@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/orders/$id")({
-  validateSearch: (search: Record<string, unknown>) => ({ placed: search.placed === true || search.placed === "true" ? true : undefined }),
+  validateSearch: (search: Record<string, unknown>): { placed?: boolean } => ({ placed: search.placed === true || search.placed === "true" ? true : undefined }),
   component: OrderDetails,
   head: () => ({ meta: [{ title: "Order Details – Kivora Ghana" }, { name: "description", content: "Review your Kivora order, payment summary, delivery address and progress." }, { property: "og:title", content: "Order Details – Kivora Ghana" }, { property: "og:description", content: "Your Kivora order items, payment and delivery progress." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
 });
