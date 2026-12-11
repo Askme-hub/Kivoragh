@@ -1,6 +1,7 @@
+import { resolveRegionalDelivery, formatDeliveryDate } from "@/lib/regional-delivery";
 import { useSellerDelivery } from "@/lib/seller-delivery";
 import { useDeliveryZones } from "@/lib/use-delivery-zones";
-import { DELIVERY_ZONES, doorDeliveryFee, zoneForRegion } from "@/lib/delivery-zones";
+import { DELIVERY_ZONES, doorDeliveryFee } from "@/lib/delivery-zones";
 import { trackProductView } from "@/lib/popup-campaigns";
 import { trackViewed } from "@/lib/recently-viewed";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
@@ -274,13 +275,13 @@ function DeliveryInformation({sellerId}:{sellerId:string|null}){
   const regions=DELIVERY_ZONES.flatMap(z=>z.regions);
   const ready=!!region&&!!seller&&zoneQuery.isSuccess&&!sellerQuery.isError;
   const zones=zoneQuery.data??DELIVERY_ZONES;
-  const zone=zoneForRegion(region,zones);
+  const regional=seller&&region?resolveRegionalDelivery(seller.regional_rates,seller.user_id,region):null;
   return <section className="divide-y divide-border bg-card lg:rounded-lg lg:border lg:border-border">
     <h2 className="px-4 py-4 text-lg font-semibold">Delivery and returns</h2>
     <div className="space-y-3 p-4">
       <label htmlFor="product-delivery-region" className="block text-base font-semibold">Choose your region</label>
       <select id="product-delivery-region" value={region} onChange={e=>setRegion(e.target.value)} className="min-h-12 w-full rounded-md border border-border bg-background px-3 text-base"><option value="">Select region</option>{regions.map(r=><option key={r} value={r}>{r}</option>)}</select>
-      <div className="flex items-start gap-3 py-2"><Truck size={22} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">Door delivery</h3><Link to="/shipping" className="text-sm font-semibold text-primary">Details</Link></div><p className="mt-1 text-sm">{ready?formatGHC(doorDeliveryFee(region,[seller.door_delivery_fee],zones))+" estimated delivery fee":"Select your region to estimate the fee."}</p>{ready&&zone.eta&&<p className="mt-1 text-sm text-muted-foreground">Estimated delivery: {zone.eta}</p>}<p className="mt-1 text-sm text-muted-foreground">Final availability and charges confirmed at checkout.</p></div></div>
+      <div className="flex items-start gap-3 py-2"><Truck size={22} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">Door delivery</h3><Link to="/shipping" className="text-sm font-semibold text-primary">Details</Link></div><p className="mt-1 text-sm">{!ready?"Select your region to estimate the fee.":regional?.mode==="unavailable"?"Delivery unavailable in this region":regional?.mode==="configured"?formatGHC(regional.rate.delivery_fee)+" delivery fee":formatGHC(doorDeliveryFee(region,[seller.door_delivery_fee],zones))+" estimated delivery fee"}</p>{ready&&regional?.mode==="configured"&&<p className="mt-1 text-sm font-semibold text-success-ink">Estimated delivery: {formatDeliveryDate(regional.rate.delivery_days)}</p>}{ready&&regional?.mode==="legacy"&&<p className="mt-1 text-sm text-muted-foreground">Delivery date not yet set by seller.</p>}<p className="mt-1 text-sm text-muted-foreground">Final availability and charges confirmed at checkout.</p></div></div>
       {seller?.pickup_enabled&&seller.pickup_station&&<div className="flex items-start gap-3 border-t border-border pt-3"><MapPin size={22} className="mt-1 shrink-0 text-primary"/><div className="min-w-0 flex-1"><h3 className="text-base font-semibold">Seller shop pickup</h3><p className="mt-1 break-words text-sm">{seller.pickup_station}</p>{seller.pickup_region&&<p className="text-sm text-muted-foreground">{seller.pickup_region}</p>}<p className="mt-1 text-sm">Pickup fee: {formatGHC(seller.pickup_fee)}</p></div></div>}
       {(sellerQuery.isError||zoneQuery.isError)&&<p role="status" className="text-sm text-muted-foreground">Delivery estimate unavailable. Check at checkout.</p>}
     </div>
