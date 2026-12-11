@@ -40,6 +40,7 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     z
       .object({
         items: z.array(ItemSchema).min(1).max(100),
+        collection_request_key: z.string().uuid().optional(),
         delivery: DeliverySchema,
         coupon_code: z.string().trim().max(50).optional(),
     expected_order_total: z.number().finite().min(0).max(1000000000).optional(),
@@ -54,13 +55,20 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const collection=data.delivery.delivery_type==="pickup";
-    if(collection&&(data.use_store_credit||data.coupon_code||data.food_order))throw Error("Pay on Collection currently supports ordinary orders without discounts or Store Credit.");
+    if(collection){
+      if(data.use_store_credit||data.coupon_code||data.food_order)throw Error("Pay on Collection currently supports ordinary orders without discounts or Store Credit.");
+      if(!data.collection_request_key||data.expected_order_total===undefined)throw Error("Collection request missing. Return to checkout.");
+      const items=data.items.map(i=>({product_id:i.product_id,qty:i.qty})).sort((a,b)=>String(a.product_id).localeCompare(String(b.product_id)));
+      const {data:result,error}=await (supabaseAdmin as any).rpc("create_shop_collection_order",{_customer_id:userId,_request_key:data.collection_request_key,_items:items,_delivery:data.delivery,_expected_total:data.expected_order_total});
+      if(error||!result?.success||!result.order_id||!result.order_number)throw Error(error?.message??"Collection order not confirmed. Check My Orders before retrying.");
+      return {order_id:result.order_id as string,order_number:result.order_number as string,store_credit_applied:0,amount_due:data.expected_order_total,paid_with_store_credit:false};
+    }
     // 1) Phone must be SMS-verified for door COD only
     const { normalizeGhanaPhone: norm } = await import("./sms.server");
     const { isPhoneVerified } = await import("./phone-otp.functions");
     const normPhone = norm(data.delivery.phone);
     if (!normPhone) throw new Error("Enter a valid Ghana phone number");
-    if (!collection && !(await isPhoneVerified(supabaseAdmin, userId, normPhone)))
+    if (!(await isPhoneVerified(supabaseAdmin, userId, normPhone)))
       throw new Error("Please verify your phone number with the SMS code first.");
 
     // 2) Limit open COD orders per buyer
@@ -187,7 +195,7 @@ if (total <= 0) throw new Error("Invalid cart total");
         item_count: itemCount,
         status: "placed",
         payment_status: "pending",
-        payment_method: collection?"pay_on_collection":"cod",
+        payment_method: "cod",
         delivery_name: data.delivery.name,
         delivery_phone: data.delivery.phone,
         delivery_region: data.delivery.region,
@@ -249,10 +257,7 @@ if (total <= 0) throw new Error("Invalid cart total");
     }
 
     const orderRef = order.order_number ?? order.id.slice(0, 8);
-    if(collection){
-      await supabaseAdmin.from("inbox_messages").insert({user_id:order.user_id,title:`Order #${orderRef} placed`,body:`Pay ${Number(order.total).toFixed(2)} GHS at the seller shop when collecting. Open My Orders for your collection code after payment.`});
-      return {order_id:order.id,order_number:orderRef,store_credit_applied:0,amount_due:Number(order.total),paid_with_store_credit:false};
-    }
+
 
     // Record the coupon use (best-effort)
     if (data.coupon_code && discount > 0) {
