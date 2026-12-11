@@ -2,10 +2,11 @@
 // Missing currency is permitted only for diagnostic failure reporting: Moolre's
 // documented payment-status response does not always include currency.
 // This does not authorize cancellation, a new payment, or stock release.
-export function masterStatusCode(value:unknown):0|1|2|null {
+export function masterStatusCode(value:unknown):0|1|2|3|null {
  if(value===0||value==="0")return 0;
  if(value===1||value==="1")return 1;
  if(value===2||value==="2")return 2;
+ if(value===3||value==="3")return 3;
  return null;
 }
 export function isMatchedMasterFailure(
@@ -19,3 +20,6 @@ export function isMatchedMasterFailure(
   Math.abs(amount*100-Math.round(amount*100))<0.00001&&Math.abs(expected*100-Math.round(expected*100))<0.00001&&
   Math.round(amount*100)===Math.round(expected*100);
 }
+
+// A missing record is diagnostic only. It must never be treated as a failed debit.
+export function isMissingMasterPayment(payment:{txstatus:unknown;code:unknown}){return payment.code==="SS07"&&(masterStatusCode(payment.txstatus)===3||payment.txstatus==null);}

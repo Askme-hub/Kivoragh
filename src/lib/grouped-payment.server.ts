@@ -1,5 +1,5 @@
 import { moolreMasterStatus } from "./moolre.server";
-import { isMatchedMasterFailure } from "./master-payment-status";
+import { isMatchedMasterFailure, isMissingMasterPayment } from "./master-payment-status";
 
 // Reconciliation only; initiation stays disabled until payer binding,
 // OTP state, cross-ledger uniqueness and sandbox verification are ready.
@@ -12,6 +12,7 @@ export async function reconcileMasterPayment(reference: string) {
     .select("group_id,reference,amount,currency,provider").eq("reference", reference).maybeSingle();
   if (error || !reservation || reservation.provider !== "moolre" || reservation.currency !== "GHS") return "review";
   const payment = await moolreMasterStatus(reference);
+  if (isMissingMasterPayment(payment)) return "not_found";
   if (payment.txstatus === 0) return "pending";
   if (isMatchedMasterFailure(payment, reference, reservation.amount)) return "failed";
   const amount = typeof payment.amount === "string" && /^\d+(\.\d{1,2})?$/.test(payment.amount)

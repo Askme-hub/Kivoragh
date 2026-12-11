@@ -18,7 +18,7 @@ async function call(path: string, body: Record<string, unknown>, idempotencyKey?
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   const res = await fetch(`https://api.moolre.com${path}`, { method: "POST", headers, body: JSON.stringify(body) });
   const json: any = await res.json().catch(() => ({}));
-  return json as { status?: number; code?: string; message?: string | null; data?: any; error?: { message?: string } };
+  return json as { status?: number; code?: string; message?: string | null; data?: any; error?: { message?: string }; meta?: {requestid?: unknown} };
 }
 
 /** Local 0-prefixed format required by Moolre. */
@@ -85,7 +85,11 @@ export async function moolreMasterStatus(reference: string) {
   const { account } = creds();
   const r = await call("/open/transact/status", { type: 1, idtype: 1, id: reference, accountnumber: account });
   const d = r.data;
+  const code=typeof r.code==="string"&&/^[A-Z0-9_]{1,32}$/.test(r.code)?r.code:null;
+  const requestId=typeof r.meta?.requestid==="string"&&/^[A-Za-z0-9._-]{8,64}$/.test(r.meta.requestid)?r.meta.requestid:null;
+  console.info("Moolre master status",{reference,code,requestId,txstatus:masterStatusCode(d?.txstatus)});
   return {
+    code,requestId,
     txstatus: masterStatusCode(d?.txstatus),
     reference: d?.externalref,
     transactionId: d?.transactionid,
@@ -110,6 +114,8 @@ export async function moolreMasterCollect(opts: { channel: MoolreChannel; payer:
   };
   if (opts.otp !== undefined) body.otpcode = opts.otp;
   const r = await call("/open/transact/payment", body);
+  // Record provider response code only; never log payer, OTP, headers or raw body.
+  console.info("Moolre master collection",{reference:opts.reference,code:typeof r.code==="string"&&/^[A-Z0-9_]{1,32}$/.test(r.code)?r.code:null,requestId:typeof r.meta?.requestid==="string"&&/^[A-Za-z0-9._-]{8,64}$/.test(r.meta.requestid)?r.meta.requestid:null});
   // TP17 requires a separately claimed continuation; never auto-resubmit.
   if (r.code === "TP14") return "otp_required" as const;
   if (r.code === "TR099" || r.code === "TP18") return "prompt" as const;
