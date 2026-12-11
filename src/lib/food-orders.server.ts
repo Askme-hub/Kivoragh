@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type FoodCheckoutItem = { product_id?: string | null; qty: number };
-type FoodCheckoutDelivery = { delivery_type: "door" | "pickup"; pickup_station?: string };
+type FoodCheckoutDelivery = { delivery_type: "door" | "pickup"; pickup_station?: string; region?: string };
 type FoodCheckoutOptions = { scheduled_for?: string | null } | undefined;
 
 function ghanaParts(value: Date) {
@@ -79,11 +79,15 @@ export async function validateFoodCheckout(
 
   const { data: seller, error: sellerError } = await supabaseAdmin
     .from("seller_profiles")
-    .select("status,door_delivery_fee,pickup_enabled,pickup_station,pickup_region,pickup_fee")
+    .select("status,store_region,door_delivery_fee,pickup_enabled,pickup_station,pickup_region,pickup_fee")
     .eq("user_id", settings.seller_id)
     .maybeSingle();
   if (sellerError) throw new Error(sellerError.message);
   if (!seller || seller.status !== "approved") throw new Error("This food seller is not approved to receive orders.");
+
+  if (delivery.delivery_type === "door" && (!seller.store_region?.trim() || seller.store_region.trim().toLowerCase() !== delivery.region?.trim().toLowerCase())) {
+    throw new Error("Food delivery is available only within the food vendor’s region. Choose shop pickup or a local delivery address.");
+  }
 
   if (delivery.delivery_type === "pickup" && (!seller?.pickup_enabled || !seller?.pickup_station)) {
     throw new Error("This food seller does not currently offer pickup. Please choose door delivery.");
