@@ -24,14 +24,15 @@ async function rpc(name: string, args: Record<string, unknown>) {
 async function requireGroupRelease(customerId:string,groupId:string){
  const r=await rpc("pickup_group_payment_release",{_customer_id:customerId,_group_id:groupId});
  if(typeof r.instant!=="boolean"||r.enabled!==true||(r.instant&&process.env.KIVORA_INSTANT_PICKUP_PAYMENT_ENABLED!=="true"))throw Error("Payment initiation is not available for this checkout.");
+ return r.instant as boolean;
 }
-async function submitClaim(raw: unknown, groupId: string, otp?: string) {
+async function submitClaim(raw: unknown, groupId: string, continuationAllowed:()=>Promise<boolean>, otp?: string) {
   const claim = Claim.parse(raw);
   if (claim.group_id !== groupId || claim.stage !== (otp === undefined ? "initial_in_flight" : "otp_in_flight")) throw new Error("Invalid payment authorization");
   let outcome: "otp_required" | "prompt" | "review" = "review";
   try {
     const { moolreMasterCollect } = await import("./moolre.server");
-    outcome = await moolreMasterCollect({ channel: claim.network, payer: claim.payer, amount: claim.amount, reference: claim.reference, otp });
+    outcome = await moolreMasterCollect({ channel: claim.network, payer: claim.payer, amount: claim.amount, reference: claim.reference, otp },continuationAllowed);
   } catch {
     // Timeout or malformed response may hide a successful debit.
     // Never retry automatically; retain the original reservation.
@@ -52,7 +53,7 @@ export const startGroupedMoolrePayment = createServerFn({ method: "POST" })
       _customer_id: context.userId, _group_id: data.group_id, _network: data.network, _payer: data.payer,
     });
     if (claim.should_submit === false) return { stage: claim.stage, otp_attempts_remaining: claim.otp_attempts_remaining };
-    return submitClaim(claim, data.group_id);
+    return submitClaim(claim, data.group_id, async()=>false);
   });
 
 export const submitGroupedMoolreOtp = createServerFn({ method: "POST" })
@@ -62,7 +63,16 @@ export const submitGroupedMoolreOtp = createServerFn({ method: "POST" })
     requireEnabled();
     await requireGroupRelease(context.userId,data.group_id);
     const claim = await rpc("claim_checkout_group_otp_attempt", { _customer_id: context.userId, _group_id: data.group_id });
-    return submitClaim(claim, data.group_id, data.otp);
+    return submitClaim(claim, data.group_id, async()=>{
+      requireEnabled();
+      const instant=await requireGroupRelease(context.userId,data.group_id);
+      if(instant){
+        const r=await (context.supabase as any).rpc("pickup_instant_cancel_request_status",{_group_id:data.group_id});
+        if(r.error||r.data?.requested!==false)return false;
+      }
+      // The original DB claim is still in flight; no fresh payment claim is issued.
+      return true;
+    }, data.otp);
   });
 
 export const recoverGroupedMoolrePayment = createServerFn({ method: "POST" })

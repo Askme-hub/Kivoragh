@@ -1,6 +1,7 @@
 // Server-only Moolre Mobile Money helpers (https://docs.moolre.com).
 import { createHmac, timingSafeEqual } from "crypto";
 import { masterStatusCode } from "./master-payment-status";
+import { runMasterCollection } from "./master-collection-flow";
 
 export type MoolreChannel = "MTN" | "TELECEL" | "AT";
 
@@ -99,8 +100,8 @@ export async function moolreMasterStatus(reference: string) {
   };
 }
 
-/** One claimed master submission. Never recursively retry an ambiguous response. */
-export async function moolreMasterCollect(opts: { channel: MoolreChannel; payer: string; amount: number; reference: string; otp?: string }) {
+/** One claimed master attempt, including a bounded TP17 continuation. */
+export async function moolreMasterCollect(opts: { channel: MoolreChannel; payer: string; amount: number; reference: string; otp?: string }, continuationAllowed:()=>Promise<boolean>) {
   if (process.env.KIVORA_GROUPED_PAYMENT_ENABLED !== "true" || process.env.KIVORA_GROUPED_RECONCILIATION_ENABLED !== "true" || process.env.KIVORA_GROUPED_CHECKOUT_ENABLED !== "true") throw new Error("Master payments disabled");
   if (!/^KVG-PAY-[a-f0-9]{32}$/.test(opts.reference) || !/^0[0-9]{9}$/.test(opts.payer) ||
       !["MTN", "TELECEL", "AT"].includes(opts.channel) || !Number.isFinite(opts.amount) || opts.amount <= 0 ||
@@ -112,14 +113,11 @@ export async function moolreMasterCollect(opts: { channel: MoolreChannel; payer:
     amount: opts.amount.toFixed(2), externalref: opts.reference, accountnumber: account,
     reference: "Kivora master checkout",
   };
-  if (opts.otp !== undefined) body.otpcode = opts.otp;
-  const r = await call("/open/transact/payment", body);
-  // Record provider response code only; never log payer, OTP, headers or raw body.
-  console.info("Moolre master collection",{reference:opts.reference,code:typeof r.code==="string"&&/^[A-Z0-9_]{1,32}$/.test(r.code)?r.code:null,requestId:typeof r.meta?.requestid==="string"&&/^[A-Za-z0-9._-]{8,64}$/.test(r.meta.requestid)?r.meta.requestid:null});
-  // TP17 requires a separately claimed continuation; never auto-resubmit.
-  if (r.code === "TP14") return "otp_required" as const;
-  if (r.code === "TR099" || r.code === "TP18") return "prompt" as const;
-  return "review" as const;
+  return runMasterCollection(body,opts.reference,opts.otp,async(request,idempotencyKey)=>{
+    const r=await call("/open/transact/payment",request,idempotencyKey);
+    console.info("Moolre master collection",{reference:opts.reference,code:typeof r.code==="string"&&/^[A-Z0-9_]{1,32}$/.test(r.code)?r.code:null,requestId:typeof r.meta?.requestid==="string"&&/^[A-Za-z0-9._-]{8,64}$/.test(r.meta.requestid)?r.meta.requestid:null,continuation:!!idempotencyKey});
+    return r;
+  },continuationAllowed);
 }
 
 /** One reservation-authorized pickup payment request. No recursive continuation. */
