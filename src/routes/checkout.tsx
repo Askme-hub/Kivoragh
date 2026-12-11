@@ -550,7 +550,7 @@ function Checkout() {
       setPaying(false);
       const denial=paymentMethod==="cod"?classifyCodDenial(String(e?.message??"")):null;
       if(denial){setCodNotice(denial);return;}
-      if (String(e?.message ?? "").includes("verify your phone")) {
+      if (/verify your phone number/i.test(String(e?.message ?? ""))) {
         await requestOtp(selected.phone);
         return;
       }
