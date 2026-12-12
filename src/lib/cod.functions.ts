@@ -54,6 +54,12 @@ export const placeCODOrder = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    const ids=[...new Set(data.items.map(i=>i.product_id).filter((id):id is string=>!!id))];
+    if(ids.length){
+      const {data:owned,error:ownershipError}=await supabaseAdmin.from("products").select("id").eq("seller_id",userId).in("id",ids).limit(1);
+      if(ownershipError)throw Error("Could not verify product ownership. Please retry.");
+      if(owned?.length)throw Error("You cannot purchase products from your own shop.");
+    }
     const collection=data.delivery.delivery_type==="pickup";
     if(collection){
       if(data.use_store_credit||data.coupon_code)throw Error("Pay on Collection currently supports orders without coupons or Store Credit.");
