@@ -1,3 +1,5 @@
+import { useServerFn } from "@tanstack/react-start";
+import { sendPhoneOTP, verifyPhoneOTP } from "@/lib/phone-otp.functions";
 import { PushToggle } from "@/components/PushToggle";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -81,7 +83,7 @@ function ProfileCard({ userId, email }: { userId: string; email: string }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  const { data: profile } = useProfile(userId);
+  const { data: profile, isLoading: profileLoading, isError: profileError } = useProfile(userId);
 
   useEffect(() => {
     if (profile?.display_name) setName(profile.display_name);
@@ -196,8 +198,68 @@ function ProfileCard({ userId, email }: { userId: string; email: string }) {
           {busy ? "Saving…" : "Save changes"}
         </button>
       </form>
+      <PhoneVerification userId={userId} phone={profile?.phone??""} verifiedAt={profile?.phone_verified_at??null} unavailable={profileLoading||profileError||!profile}/>
     </Card>
   );
+}
+
+function PhoneVerification({userId,phone,verifiedAt,unavailable}:{userId:string;phone:string;verifiedAt:string|null;unavailable:boolean}) {
+  const qc=useQueryClient();
+  const send=useServerFn(sendPhoneOTP);
+  const verify=useServerFn(verifyPhoneOTP);
+  const [value,setValue]=useState(phone);
+  const [challenge,setChallenge]=useState("");
+  const [code,setCode]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [retryAt,setRetryAt]=useState(0);
+  const [now,setNow]=useState(Date.now());
+  useEffect(()=>{setValue(phone);setChallenge("");setCode("");},[phone,userId]);
+  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t);},[]);
+  const normalize=(raw:string)=>{
+    let n=raw.replace(/[\s()-]/g,"");
+    if(n.startsWith("+"))n=n.slice(1);
+    if(n.startsWith("00233"))n=n.slice(2);
+    if(/^0\d{9}$/.test(n))n="233"+n.slice(1);
+    if(/^\d{9}$/.test(n))n="233"+n;
+    return /^233\d{9}$/.test(n)?n:"";
+  };
+  const normalized=normalize(value);
+  const verified=!!verifiedAt&&!!normalized&&normalized===normalize(phone);
+  const fresh=verified&&now-new Date(verifiedAt!).getTime()<24*3600000;
+  const seconds=Math.max(0,Math.ceil((retryAt-now)/1000));
+  async function requestCode(){
+    if(busy||!normalized||seconds>0||unavailable)return;
+    setBusy(true);
+    setChallenge("");setCode("");
+    try{
+      await send({data:{phone:normalized}});
+      setChallenge(normalized);setRetryAt(Date.now()+60000);setNow(Date.now());
+      toast.success("Verification code sent");
+    }catch(e:any){toast.error(e?.message??"Unable to send code");}
+    finally{setBusy(false);}
+  }
+  async function confirmCode(){
+    if(busy||!challenge||challenge!==normalized||!/^\d{6}$/.test(code)||unavailable)return;
+    setBusy(true);
+    try{
+      await verify({data:{phone:challenge,code}});
+      await qc.invalidateQueries({queryKey:profileQueryKey(userId)});
+      const {data,error}=await supabase.from("profiles").select("phone,phone_verified_at").eq("id",userId).single();
+      if(error||normalize(data?.phone??"")!==challenge||!data?.phone_verified_at)throw Error("Verification could not be confirmed. Request another code.");
+      setChallenge("");setCode("");toast.success("Phone number verified");
+    }catch(e:any){toast.error(e?.message??"Verification failed");}
+    finally{setBusy(false);}
+  }
+  return <section className="space-y-3 border-t border-border pt-4">
+    <h3 className="font-bold">Phone number verification</h3>
+    <p className="text-xs text-muted-foreground">Verify your Ghana phone number using an SMS code. Use the same number on your delivery address. Door Pay on Delivery requires verification within the last 24 hours.</p>
+    <label htmlFor="profile-phone" className="block text-xs font-semibold">Phone number</label>
+    <input id="profile-phone" type="tel" autoComplete="tel" maxLength={20} value={value} onChange={e=>{setValue(e.target.value);setChallenge("");setCode("");}} placeholder="024 123 4567" disabled={busy||unavailable} className={inputCls}/>
+    <p role="status" className={verified?"text-sm font-semibold text-green-700":"text-sm text-muted-foreground"}>{unavailable?"Profile unavailable. Refresh to retry.":verified?(fresh?"Phone number verified":"Phone verified — renew for Pay on Delivery"):"Phone number not verified"}</p>
+    {(!fresh||challenge)&&<button type="button" onClick={requestCode} disabled={busy||!normalized||seconds>0||unavailable} className="min-h-11 w-full rounded-lg bg-primary px-3 font-bold text-primary-foreground disabled:opacity-50">{busy?"Please wait…":seconds>0?`Resend in ${seconds}s`:challenge?"Resend code":verified?"Renew verification":"Send verification code"}</button>}
+    {challenge&&<div className="space-y-2"><label htmlFor="profile-phone-code" className="text-sm font-semibold">Six-digit SMS code</label><input id="profile-phone-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} disabled={busy} className={inputCls} placeholder="000000"/><button type="button" onClick={confirmCode} disabled={busy||code.length!==6} className="min-h-11 w-full rounded-lg bg-primary font-bold text-primary-foreground disabled:opacity-50">Verify and save phone number</button></div>}
+    <p className="text-xs text-muted-foreground">Your saved number changes only after successful verification.</p>
+  </section>;
 }
 
 function PasswordCard() {
