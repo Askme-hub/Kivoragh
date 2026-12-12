@@ -15,15 +15,16 @@ export const sendPhoneOTP = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { normalizeGhanaPhone, sendSMS } = await import("./sms.server");
     const phone = normalizeGhanaPhone(data.phone);
-    if (!phone) throw new Error("Enter a valid Ghana phone number");
+    if (!/^233\d{9}$/.test(phone)) throw new Error("Enter a valid Ghana phone number");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Rate limit: max 3 codes per 10 minutes, 60s between sends
     const since = new Date(Date.now() - 10 * 60_000).toISOString();
-    const { data: recent } = await supabaseAdmin
+    const { data: recent, error: rateError } = await supabaseAdmin
       .from("phone_verifications").select("created_at")
       .eq("user_id", context.userId).gte("created_at", since)
       .order("created_at", { ascending: false });
+    if(rateError)throw Error("Unable to check SMS request limits. Try again.");
     if ((recent?.length ?? 0) >= 3) throw new Error("Too many codes requested. Try again in 10 minutes.");
     if (recent?.[0] && Date.now() - new Date(recent[0].created_at).getTime() < 60_000)
       throw new Error("Please wait a minute before requesting another code.");
@@ -52,22 +53,25 @@ export const verifyPhoneOTP = createServerFn({ method: "POST" })
     const { normalizeGhanaPhone } = await import("./sms.server");
     const phone = normalizeGhanaPhone(data.phone);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin
+    if(!/^233\d{9}$/.test(phone))throw Error("Enter a valid Ghana phone number");
+    const { data: row, error: readError } = await supabaseAdmin
       .from("phone_verifications").select("*")
       .eq("user_id", context.userId).eq("phone", phone).is("verified_at", null)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if(readError)throw Error("Unable to verify code. Try again.");
     if (!row) throw new Error("Request a new code");
     if (new Date(row.expires_at).getTime() < Date.now()) throw new Error("Code expired. Request a new one.");
     if (row.attempts >= 5) throw new Error("Too many attempts. Request a new code.");
     if ((await sha256(`${phone}:${data.code}`)) !== row.code_hash) {
-      await supabaseAdmin.from("phone_verifications").update({ attempts: row.attempts + 1 }).eq("id", row.id);
+      const {data:attempt,error:attemptError}=await supabaseAdmin.from("phone_verifications").update({ attempts: row.attempts + 1 }).eq("id", row.id).eq("attempts",row.attempts).is("verified_at",null).select("id").maybeSingle();
+      if(attemptError||!attempt)throw Error("Verification changed. Try again.");
       throw new Error("Incorrect code");
     }
     const now = new Date().toISOString();
-    await Promise.all([
-      supabaseAdmin.from("phone_verifications").update({ verified_at: now }).eq("id", row.id),
-      supabaseAdmin.from("profiles").update({ phone, phone_verified_at: now }).eq("id", context.userId),
-    ]);
+    const {data:claimed,error:claimError}=await supabaseAdmin.from("phone_verifications").update({verified_at:now}).eq("id",row.id).eq("attempts",row.attempts).is("verified_at",null).gt("expires_at",now).select("id").maybeSingle();
+    if(claimError||!claimed)throw Error("Code no longer available. Request another code.");
+    const {data:saved,error:saveError}=await supabaseAdmin.from("profiles").update({phone,phone_verified_at:now}).eq("id",context.userId).select("id").maybeSingle();
+    if(saveError||!saved)throw Error("Could not save verified number. Request another code or contact support.");
     return { ok: true };
   });
 
