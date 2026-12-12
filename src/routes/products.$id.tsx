@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/use-auth";
 import { resolveRegionalDelivery, formatDeliveryDate } from "@/lib/regional-delivery";
 import { useSellerDelivery } from "@/lib/seller-delivery";
 import { useDeliveryZones } from "@/lib/use-delivery-zones";
@@ -95,6 +96,7 @@ function ProductSkeleton() {
 }
 
 function ProductDetails() {
+  const {user}=useAuth();
   const { product: initial } = Route.useLoaderData();
   const {id}=Route.useParams();
   const detail=useQuery({queryKey:["products","priced-detail",id],queryFn:()=>loadPricedDetail(id),initialData:initial,staleTime:0,refetchInterval:PRICE_REFRESH_MS});
@@ -129,6 +131,7 @@ function ProductDetails() {
 
   if(detail.isError||!validStorefrontPrice(data))return <div><PageHeader title="Product"/><EmptyState icon={PackageX} title="Price unavailable" description="We cannot confirm the current price. Please try again shortly." action={{label:"Continue shopping",to:"/"}}/><button type="button" onClick={()=>void detail.refetch()} className="mx-auto block min-h-11 font-semibold text-primary">Retry price</button></div>;
   const product = toPricedProduct(data);
+  const own=!!user&&product.sellerId===user.id;
   const images = Array.from(new Set([product.image, ...(data.image_urls ?? [])].filter(Boolean))) as string[];
   const oldPrice = product.oldPrice && product.oldPrice > product.price ? product.oldPrice : null;
   const savings = oldPrice ? oldPrice - product.price : 0;
@@ -155,16 +158,18 @@ function ProductDetails() {
   );
 
   const add = () => {
+    if(own){toast.info("You cannot purchase products from your own shop.");return false;}
     if (data.stock <= 0 || (useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??0) >= data.stock) return false;
     const ok = addToCart(product);
     if (!ok) toast.error("Not enough stock available");
     return ok;
   };
   const buyNow = () => {
+    if(own){toast.info("You cannot purchase products from your own shop.");return;}
     if (data.stock <= 0) return;
     if ((useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??0)>0 || add()) void router.navigate({ to: "/cart" });
   };
-  const buyBox = (
+  const buyBox = own ? <div role="status" className="rounded-lg border border-border bg-muted p-3 text-sm font-semibold">This product belongs to your shop. You can buy products from other sellers.</div> : (
     <div className="flex items-center gap-2">
       {cartQty > 0 ? (
         <div className="flex min-h-12 flex-1 items-center justify-between rounded-lg border border-border bg-card">
