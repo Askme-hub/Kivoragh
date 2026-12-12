@@ -5,6 +5,8 @@ export type Profile = {
   display_name: string | null;
   email: string | null;
   avatar_url: string | null;
+  phone: string | null;
+  phone_verified_at: string | null;
 };
 
 export function profileQueryKey(userId: string | undefined) {
@@ -20,7 +22,7 @@ export function useProfile(userId: string | undefined | null) {
     queryFn: async (): Promise<Profile | null> => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("display_name, email, avatar_url")
+        .select("display_name, email, avatar_url, phone, phone_verified_at")
         .eq("id", userId!)
         .maybeSingle();
       if (error) throw error;
