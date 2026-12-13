@@ -272,7 +272,28 @@ function OrderDetails() {
     );
 
   const cancelled = data.status === "cancelled";
-  if(placed && data.payment_method==="pay_on_collection" && data.payment_status==="pending" && !cancelled) return <main className="mx-auto max-w-lg space-y-5 px-4 py-8"><section className="space-y-4 rounded-2xl border border-border bg-card p-6 text-center"><CheckCircle2 className="mx-auto h-16 w-16 text-success"/><h1 className="text-2xl font-bold">Order placed successfully!</h1><p className="text-sm text-muted-foreground">Your order has been received. No online payment was taken.</p><div className="space-y-3 rounded-xl bg-muted p-4 text-left text-sm"><div className="flex justify-between gap-3"><span>Order number</span><strong>{data.order_number}</strong></div><div className="flex justify-between gap-3"><span>Pay now</span><strong>{formatGHC(0)}</strong></div><div className="flex justify-between gap-3"><span>Pay at shop</span><strong>{formatGHC(Number(data.total))}</strong></div><div className="flex justify-between gap-3"><span>Collection location</span><strong>{data.pickup_station}</strong></div></div><p className="text-sm">Arrange collection with the seller. Only generate your collection code after receiving the products and paying.</p><Button asChild className="w-full"><Link to="/orders/$id" params={{id:data.id}} search={{placed:undefined}} replace>View order details</Link></Button><Button asChild variant="outline" className="w-full"><Link to="/">Continue shopping</Link></Button></section></main>;
+  const confirmedPaid=data.payment_status==="paid";
+  const confirmedCash=data.payment_status==="pending"&&["cod","pay_on_collection"].includes(data.payment_method)&&["placed","processing","pending_confirmation","waiting_to_be_shipped","shipped","available_for_pickup"].includes(data.status);
+  if(placed&&!cancelled&&data.status!=="pending_payment"&&(confirmedPaid||confirmedCash)) {
+    const pickup=data.delivery_type==="pickup";
+    const due=Math.max(0,Number(data.total)-Number(data.store_credit_applied??0));
+    return <main className="mx-auto max-w-lg space-y-5 px-4 py-8"><section className="space-y-5 rounded-2xl border border-border bg-card p-6 text-center">
+      <div className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-success/10 text-success"><CheckCircle2 size={56}/></div>
+      <h1 className="text-2xl font-extrabold">{confirmedPaid?"Payment successful!":"Order placed successfully!"}</h1>
+      <p className="text-sm text-muted-foreground">{confirmedPaid?"Your payment is confirmed. Your order has been received.":"Your order has been received. Pay the remaining amount "+(pickup?"at the seller’s shop.":"when your order arrives.")}</p>
+      <div className="space-y-3 rounded-xl bg-muted p-4 text-left text-sm">
+        <div className="flex justify-between gap-3"><span>Order number</span><strong>{data.order_number}</strong></div>
+        <div className="flex justify-between gap-3"><span>Order total</span><strong>{formatGHC(Number(data.total))}</strong></div>
+        <div className="flex justify-between gap-3"><span>Payment status</span><strong className={confirmedPaid?"text-success":""}>{confirmedPaid?"Paid":"Pay "+(pickup?"on collection":"on delivery")}</strong></div>
+        {!confirmedPaid&&<div className="flex justify-between gap-3"><span>Amount due</span><strong>{formatGHC(due)}</strong></div>}
+        {pickup&&<div className="flex justify-between gap-3"><span>Collection location</span><strong>{data.pickup_station}</strong></div>}
+      </div>
+      {confirmedCash&&pickup&&<p className="text-sm">Only generate your collection code after receiving your order and paying the seller.</p>}
+      <Button asChild className="min-h-12 w-full"><Link to="/orders/$id" params={{id:data.id}} search={{placed:undefined}} replace>View order details</Link></Button>
+      <Button asChild variant="outline" className="min-h-12 w-full"><Link to="/">Continue shopping</Link></Button>
+    </section></main>;
+  }
+
   const displayStatus = ["cancelled", "pending_payment"].includes(data.status) ? data.status : (foodOrderDetails?.status ?? data.status);
   const activeStatusFlow = foodOrderDetails && !["cancelled", "pending_payment"].includes(data.status)
     ? foodOrderDetails.fulfillment_method === "pickup"
