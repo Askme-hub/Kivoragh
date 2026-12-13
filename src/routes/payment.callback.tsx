@@ -110,7 +110,7 @@ function PaymentCallback() {
   }, [provider, order, ref, verifyMoolre, verifyPaystack, retry]);
 
   const goToOrder = () => {
-    if (orderId) router.navigate({ to: "/orders/$id", params: { id: orderId } });
+    if (orderId) router.navigate({ to: "/orders/$id", params: { id: orderId }, search: { placed: undefined } });
   };
   const goToCheckout = () => router.navigate({ to: "/orders" });
 
