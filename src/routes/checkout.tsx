@@ -390,7 +390,7 @@ function Checkout() {
   useEffect(() => {
     // Wait for zustand persist hydration before redirecting on empty cart
     const id = setTimeout(() => {
-      if (useShop.getState().cart.length === 0 && !paying && pickupAccount && instantStatus.isSuccess && !activeInstantGroup) router.navigate({ to: "/cart" });
+      if (useShop.getState().cart.length === 0 && !paying && !payLock.current && !momoOrder && !momoStage && pickupAccount && instantStatus.isSuccess && !activeInstantGroup) router.navigate({ to: "/cart" });
     }, 300);
     return () => clearTimeout(id);
   }, [cart.length, paying, router,pickupAccount,instantStatus.isSuccess,activeInstantGroup]);
@@ -557,7 +557,7 @@ function Checkout() {
         clearCart();
         if(collectionStorageKey){try{localStorage.removeItem(collectionStorageKey);}catch{/* order already confirmed */}}
         toast.success(res.paid_with_store_credit ? "Order paid with Kivora Store Credit!" : collectionMode?"Order placed! Pay at the seller shop.":"Order placed! Pay on delivery.");
-        router.navigate({ to: "/orders/$id", params: { id: res.order_id }, search: { placed: collectionMode ? true : undefined } });
+        await router.navigate({ to: "/orders/$id", params: { id: res.order_id }, search: { placed: true }, replace: true });
         return;
       }
       const res = await startMomo({
@@ -566,7 +566,7 @@ function Checkout() {
       if (res.next === "paid") {
         clearCart();
         toast.success("Order paid with Kivora Store Credit!");
-        router.navigate({ to: "/orders/$id", params: { id: res.order_id } });
+        await router.navigate({ to: "/orders/$id", params: { id: res.order_id }, search: { placed: true }, replace: true });
         return;
       }
       setMomoOrder(res.order_id);
@@ -602,8 +602,10 @@ function Checkout() {
         const r = await checkMomo({ data: { order_id: momoOrder } });
         if(stop)return;
         if (r.status === "paid" || r.status === "failed" || r.status === "review") {
-          if (r.status === "paid") clearCart();
-          router.navigate({ to: "/payment/callback", search: { ref: "", provider: "moolre", order: momoOrder } });
+          if (r.status === "paid") {
+            await router.navigate({ to: "/orders/$id", params: { id: momoOrder }, search: { placed: true }, replace: true });
+            clearCart();
+          } else await router.navigate({ to: "/payment/callback", search: { ref: "", provider: "moolre", order: momoOrder }, replace: true });
           return;
         }
       } catch { /* keep waiting; the result page will perform its own verification too */ }
