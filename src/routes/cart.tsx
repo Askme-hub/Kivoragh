@@ -42,7 +42,7 @@ function Cart(){
   const current=quote.data?.products??{};
   const conflicts=new Set(quote.data?.conflicts??[]);
   const modeFor=(c:CartItem)=>cartModeOf(current[c.product.id]??c.product);
-  const mode:CartMode=requestedMode??(allCart.some(c=>modeFor(c)==="marketplace")?"marketplace":"food");
+  const mode:CartMode=requestedMode??(allCart.some(c=>modeFor(c)==="food")&&!allCart.some(c=>modeFor(c)==="marketplace")?"food":"marketplace");
   const cart=allCart.filter(c=>modeFor(c)===mode);
   const items=cart.map(c=>({...c,product:current[c.product.id]??c.product}));
   const count=cart.reduce((n,c)=>n+c.qty,0);
@@ -105,7 +105,7 @@ function Cart(){
       <Link to="/wishlist" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-primary"><Heart size={18}/> Saved ({wishlist.length})</Link>
     </div>
     <div role="group" aria-label="Shopping basket" className="mb-3 grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-1">{(["marketplace","food"] as const).map(m=><Link key={m} to="/cart" search={{mode:m}} aria-current={mode===m?"page":undefined} className={"rounded-lg px-2 py-3 text-center text-sm font-bold "+(mode===m?"bg-primary text-primary-foreground":"text-muted-foreground")}>{m==="food"?"Food & Groceries":"Marketplace"} ({allCart.filter(c=>modeFor(c)===m).reduce((n,c)=>n+c.qty,0)})</Link>)}</div>
-    {!cart.length?<div className="rounded-lg bg-card px-4 py-10 text-center"><h2 className="text-lg font-bold">Your cart is empty</h2><p className="mt-2 text-sm text-muted-foreground">Add products you like to start shopping.</p><Link to={mode==="food"?"/food":"/categories"} search={mode==="food"?{}:{view:"products"}} className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground">Continue shopping</Link></div>:<div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_320px] md:items-start">
+    {!cart.length?<div className="rounded-lg bg-card px-4 py-10 text-center"><h2 className="text-lg font-bold">Your cart is empty</h2><p className="mt-2 text-sm text-muted-foreground">Add products you like to start shopping.</p>{mode==="food"?<Link to="/food" className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground">Browse food</Link>:<Link to="/categories" search={{view:"products"}} className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground">Continue shopping</Link>}</div>:<div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_320px] md:items-start">
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs">
           <span>{quote.isError?"Unable to check current prices.":!confirmed?"Checking prices and availability…":"Delivery fees confirmed at checkout."}</span>
