@@ -2,7 +2,7 @@ import { ClientOnly, createFileRoute, Link, useRouter } from "@tanstack/react-ro
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { ShoppingItemPhoto } from "@/components/ShoppingItemPhoto";
-import { useShop, formatGHC, type Product } from "@/lib/store";
+import { useShop, formatGHC, cartModeOf, type CartMode, type Product } from "@/lib/store";
 import { useProductPreview } from "@/lib/products";
 import { useShoppingQuotes } from "@/lib/shopping-quotes";
 import { useSellerBadge } from "@/lib/stores";
@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useState, useRef } from "react";
 
 export const Route=createFileRoute("/cart")({
+  validateSearch:(s:Record<string,unknown>):{mode?:CartMode}=>({mode:s.mode==="food"?"food":s.mode==="marketplace"?"marketplace":undefined}),
   component:()=> <ClientOnly fallback={<PageHeader title="Cart"/>}><Cart/></ClientOnly>,
   head:()=>({meta:[{title:"Your Cart – Kivora Ghana"},{name:"robots",content:"noindex"},{name:"description",content:"Review your Kivora cart and check out."}]}),
 });
@@ -26,19 +27,23 @@ function SellerHeading({sellerId}:{sellerId?:string}){
 const fingerprint=(items:CartItem[])=>JSON.stringify(items.map(({product,qty})=>[product.id,qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 function Cart(){
   const router=useRouter();
-  const cart=useShop(s=>s.cart);
+  const allCart=useShop(s=>s.cart);
+  const {mode:requestedMode}=Route.useSearch();
   const wishlist=useShop(s=>s.wishlist);
   const remove=useShop(s=>s.removeFromCart);
   const toggle=useShop(s=>s.toggleWishlist);
   const [going,setGoing]=useState(false);
   const lock=useRef(false);
-  const quote=useShoppingQuotes(cart.map(c=>c.product.id));
+  const quote=useShoppingQuotes(allCart.map(c=>c.product.id));
   const {data:recent=[]}=useProductPreview(undefined,12);
-  const inCart=new Set(cart.map(c=>c.product.id));
+  const inCart=new Set(allCart.map(c=>c.product.id));
   const suggestions=recent.filter(p=>!inCart.has(p.id)&&(p.stock??0)>0).slice(0,6);
   const confirmed=!!quote.data&&!quote.isError;
   const current=quote.data?.products??{};
   const conflicts=new Set(quote.data?.conflicts??[]);
+  const modeFor=(c:CartItem)=>cartModeOf(current[c.product.id]??c.product);
+  const mode:CartMode=requestedMode??(allCart.some(c=>modeFor(c)==="marketplace")?"marketplace":"food");
+  const cart=allCart.filter(c=>modeFor(c)===mode);
   const items=cart.map(c=>({...c,product:current[c.product.id]??c.product}));
   const count=cart.reduce((n,c)=>n+c.qty,0);
   const groups=new Map<string|undefined,CartItem[]>();
@@ -52,7 +57,8 @@ function Cart(){
     if(item.qty>(p.stock??0))return "Only "+p.stock+" available";
     return null;
   };
-  const unavailable=cart.some(c=>!!problem(c));
+  const multipleSellers=groups.size>1;
+  const unavailable=multipleSellers||cart.some(c=>!!problem(c));
   const subtotal=items.reduce((sum,c)=>sum+c.product.price*c.qty,0);
   const savings=items.reduce((sum,c)=>sum+Math.max(0,(c.product.oldPrice??c.product.price)-c.product.price)*c.qty,0);
   const adjust=(id:string,delta:number)=>{
@@ -72,7 +78,7 @@ function Cart(){
   const checkout=async()=>{
     if(lock.current||!cart.length||unavailable||!confirmed)return;
     lock.current=true;setGoing(true);
-    const before=fingerprint(cart);
+    const before=fingerprint(allCart);
     try{
       const result=await quote.refetch({throwOnError:true,cancelRefetch:true});
       const fresh=result.data;
@@ -80,14 +86,14 @@ function Cart(){
       const live=useShop.getState().cart;
       if(fingerprint(live)!==before){toast.info("Your cart changed. Please review it again.");return;}
       const bad=new Set(fresh.conflicts);
-      if(live.some(c=>!fresh.products[c.product.id]||bad.has(c.product.id)||c.qty>(fresh.products[c.product.id].stock??0))){toast.error("Some items are no longer available. Review your cart.");return;}
-      if(live.some(c=>fresh.products[c.product.id].price!==current[c.product.id]?.price||fresh.products[c.product.id].sellerId!==current[c.product.id]?.sellerId)){toast.info("Prices or seller details changed. Review the updated cart before continuing.");return;}
+      if(cart.some(c=>!fresh.products[c.product.id]||bad.has(c.product.id)||c.qty>(fresh.products[c.product.id].stock??0))){toast.error("Some items are no longer available. Review your cart.");return;}
+      if(cart.some(c=>fresh.products[c.product.id].price!==current[c.product.id]?.price||fresh.products[c.product.id].sellerId!==current[c.product.id]?.sellerId||cartModeOf(fresh.products[c.product.id])!==mode)){toast.info("Prices or seller details changed. Review the updated cart before continuing.");return;}
       const {data,error}=await supabase.auth.getUser();
       if(error&&!data.user&&error.name!=="AuthSessionMissingError")throw error;
       if(fingerprint(useShop.getState().cart)!==before){toast.info("Your cart changed. Please review it again.");return;}
-      useShop.setState(s=>({cart:s.cart.map(c=>({product:fresh.products[c.product.id],qty:c.qty}))}));
+      useShop.setState(s=>({cart:s.cart.map(c=>({product:fresh.products[c.product.id]??c.product,qty:c.qty}))}));
       if(!data.user){toast.info("Log in to complete your order");await router.navigate({to:"/login"});return;}
-      await router.navigate({to:"/checkout"});
+      await router.navigate({to:"/checkout",search:{mode}});
     }catch{toast.error("Unable to verify your cart. Check your connection and try again.");}
     finally{lock.current=false;setGoing(false);}
   };
@@ -98,7 +104,8 @@ function Cart(){
       <h1 className="min-w-0 flex-1 text-xl font-bold">Cart ({count})</h1>
       <Link to="/wishlist" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-primary"><Heart size={18}/> Saved ({wishlist.length})</Link>
     </div>
-    {!cart.length?<div className="rounded-lg bg-card px-4 py-10 text-center"><h2 className="text-lg font-bold">Your cart is empty</h2><p className="mt-2 text-sm text-muted-foreground">Add products you like to start shopping.</p><Link to="/categories" search={{view:"products"}} className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground">Continue shopping</Link></div>:<div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_320px] md:items-start">
+    <div role="group" aria-label="Shopping basket" className="mb-3 grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-1">{(["marketplace","food"] as const).map(m=><Link key={m} to="/cart" search={{mode:m}} aria-current={mode===m?"page":undefined} className={"rounded-lg px-2 py-3 text-center text-sm font-bold "+(mode===m?"bg-primary text-primary-foreground":"text-muted-foreground")}>{m==="food"?"Food & Groceries":"Marketplace"} ({allCart.filter(c=>modeFor(c)===m).reduce((n,c)=>n+c.qty,0)})</Link>)}</div>
+    {!cart.length?<div className="rounded-lg bg-card px-4 py-10 text-center"><h2 className="text-lg font-bold">Your cart is empty</h2><p className="mt-2 text-sm text-muted-foreground">Add products you like to start shopping.</p><Link to={mode==="food"?"/food":"/categories"} search={mode==="food"?{}:{view:"products"}} className="mt-4 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground">Continue shopping</Link></div>:<div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_320px] md:items-start">
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs">
           <span>{quote.isError?"Unable to check current prices.":!confirmed?"Checking prices and availability…":"Delivery fees confirmed at checkout."}</span>
@@ -143,12 +150,13 @@ function Cart(){
         <div className="flex justify-between gap-2 text-sm"><span>Delivery</span><span className="text-muted-foreground">At checkout</span></div>
         <div className="flex items-center justify-between gap-2 border-t border-border pt-3"><span className="font-semibold">{confirmed&&!unavailable?"Subtotal":"Estimated subtotal"}</span><span className="text-lg font-bold">{formatGHC(subtotal)}</span></div>
         <p className="text-xs text-muted-foreground">Delivery, applicable discounts and final prices are confirmed at checkout.</p>
-        {unavailable&&<p role="status" className="text-xs font-semibold text-destructive">{confirmed?"Resolve unavailable items or quantities to continue.":"Verify current prices before checkout."}</p>}
+        {multipleSellers&&<p role="status" className="text-xs font-semibold text-destructive">Check out with one seller at a time. Save or remove items from other shops.</p>}
+        {unavailable&&!multipleSellers&&<p role="status" className="text-xs font-semibold text-destructive">{confirmed?"Resolve unavailable items or quantities to continue.":"Verify current prices before checkout."}</p>}
         <div className="hidden md:block">{checkoutButton}</div>
       </aside>
     </div>}
     {wishlist.length>0&&<Link to="/wishlist" className="mt-3 flex min-h-12 items-center justify-between rounded-lg bg-card px-3 text-sm font-semibold"><span>Saved items ({wishlist.length})</span><ChevronRight size={18} className="text-primary"/></Link>}
-    {suggestions.length>0&&<section className="mt-4 min-w-0"><h2 className="mb-2 text-lg font-bold">More to explore</h2><div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">{suggestions.map(p=><div key={p.id} className="w-[150px] shrink-0 sm:w-[190px]"><ProductCard product={p}/></div>)}</div></section>}
+    {mode==="marketplace"&&suggestions.length>0&&<section className="mt-4 min-w-0"><h2 className="mb-2 text-lg font-bold">More to explore</h2><div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">{suggestions.map(p=><div key={p.id} className="w-[150px] shrink-0 sm:w-[190px]"><ProductCard product={p}/></div>)}</div></section>}
     {cart.length>0&&<div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-border bg-card px-3 py-2 md:hidden"><div className="mx-auto max-w-xl space-y-2"><div className="flex items-baseline justify-between gap-2"><span className="text-xs text-muted-foreground">{confirmed&&!unavailable?"Subtotal":"Estimated subtotal"} · {count} items</span><span className="text-lg font-bold">{formatGHC(subtotal)}</span></div>{checkoutButton}</div></div>}
   </div>;
 }
