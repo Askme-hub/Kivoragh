@@ -19,6 +19,11 @@ export type Product = {
   description?: string;
 };
 
+export type CartMode = "marketplace" | "food";
+export type CartLine = { product: Product; qty: number };
+export const cartModeOf = (product: Product): CartMode => product.productType === "food" ? "food" : "marketplace";
+export const cartForMode = (cart: CartLine[], mode: CartMode) => cart.filter(line => cartModeOf(line.product) === mode);
+
 type Store = {
   cart: { product: Product; qty: number }[];
   wishlist: Product[];
@@ -27,6 +32,7 @@ type Store = {
   updateQty: (id: string, qty: number) => boolean;
   syncStock: (stocks: Record<string, number>) => void;
   clearCart: () => void;
+  removePurchasedLines: (lines: CartLine[]) => void;
   reconciledInstantGroups: Record<string,true>;
   reconcileInstantCart: (accountId:string,groupId:string,lines:PurchasedLine[])=>number;
   toggleWishlist: (p: Product) => void;
@@ -87,6 +93,7 @@ export const useShop = create<Store>()(
           return changed ? {cart} : s;
         }),
       clearCart: () => set({ cart: [] }),
+      removePurchasedLines: (lines) => set(s => ({cart:s.cart.filter(c => !lines.some(p => p.product.id===c.product.id && p.qty===c.qty && p.product.price===c.product.price && p.product.sellerId===c.product.sellerId && cartModeOf(p.product)===cartModeOf(c.product)))})),
       toggleWishlist: (p) =>
         set((s) => ({
           wishlist: s.wishlist.find((w) => w.id === p.id)

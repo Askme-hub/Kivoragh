@@ -14,6 +14,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useShop } from "@/lib/store";
 import { EmptyState } from "@/components/EmptyState";
 
 type FoodSeller = {
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/food")({
 });
 
 function FoodDiscoveryPage() {
+  const foodCount=useShop(s=>s.cart.reduce((n,c)=>n+(c.product.productType==="food"?c.qty:0),0));
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilter>("all");
   const [category, setCategory] = useState("");
@@ -99,6 +101,7 @@ function FoodDiscoveryPage() {
         <p className="mt-2 max-w-md text-sm leading-relaxed text-white/85">Order from local restaurants, food vendors and grocery shops. Choose local delivery or collect at the vendor’s shop.</p>
       </section>
 
+      <Link to="/cart" search={{mode:"food"}} className="mt-3 flex min-h-12 items-center justify-center rounded-xl border border-primary bg-card text-sm font-bold text-primary">View food cart ({foodCount})</Link>
       <div className="mt-4 min-w-0 space-y-4 sm:mt-6">
         <div className="grid grid-cols-2 gap-2"><div className="rounded-xl border border-border bg-card p-3"><MapPin size={20} className="text-primary"/><p className="mt-1 text-sm font-bold">Local delivery</p><p className="text-xs text-muted-foreground">Within the vendor’s region</p></div><div className="rounded-xl border border-border bg-card p-3"><Store size={20} className="text-primary"/><p className="mt-1 text-sm font-bold">Shop pickup</p><p className="text-xs text-muted-foreground">Collect at the food vendor</p></div></div>
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
