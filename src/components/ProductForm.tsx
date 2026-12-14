@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { X, ImagePlus, Loader2, ChevronDown, Camera, Globe, Star } from "lucide-react";
+import { MealOptionsEditor } from "@/components/MealOptionsEditor";
 import { ImageFinder } from "@/components/ImageFinder";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -339,6 +340,8 @@ export function ProductForm({
         )}
       </section>
 
+      {!asAdmin&&user&&initial?.id&&initial.product_type==="food"&&productType==="food"&&<MealOptionsEditor key={user.id+":"+initial.id} productId={initial.id} userId={user.id}/>}
+      {!asAdmin&&productType==="food"&&initial?.product_type!=="food"&&<p className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">Save this food product first, then reopen it to configure meal options.</p>}
       </fieldset>
       <aside className="min-w-0 space-y-3 lg:sticky lg:top-20">
         <button type="button" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(v=>!v)} className="min-h-11 w-full rounded-xl border border-border bg-card text-sm font-semibold lg:hidden">{previewOpen?"Hide buyer preview":"Show buyer preview"}</button>
