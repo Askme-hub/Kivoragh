@@ -137,7 +137,7 @@ function Checkout() {
   const focusedGroup=pickupAccount&&focusedInstant?.account===pickupAccount?focusedInstant.group:null;
   const allCart = useShop((s) => s.cart);
   const {mode:requestedMode}=Route.useSearch();
-  const mode:CartMode=requestedMode??(allCart.some(c=>cartModeOf(c.product)==="marketplace")?"marketplace":"food");
+  const mode:CartMode=requestedMode??(allCart.some(c=>cartModeOf(c.product)==="food")&&!allCart.some(c=>cartModeOf(c.product)==="marketplace")?"food":"marketplace");
   const cart=useMemo(()=>cartForMode(allCart,mode),[allCart,mode]);
   const submittedLines=useRef<CartLine[]>([]);
   const itemsTotal=cart.reduce((sum,c)=>sum+c.product.price*c.qty,0);
