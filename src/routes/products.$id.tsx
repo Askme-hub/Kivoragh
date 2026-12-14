@@ -167,7 +167,7 @@ function ProductDetails() {
   const buyNow = () => {
     if(own){toast.info("You cannot purchase products from your own shop.");return;}
     if (data.stock <= 0) return;
-    if ((useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??0)>0 || add()) void router.navigate({ to: "/cart" });
+    if ((useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??0)>0 || add()) void router.navigate({ to: "/cart", search:{mode:product.productType==="food"?"food":"marketplace"} });
   };
   const buyBox = own ? <div role="status" className="rounded-lg border border-border bg-muted p-3 text-sm font-semibold">This product belongs to your shop. You can buy products from other sellers.</div> : (
     <div className="flex items-center gap-2">
