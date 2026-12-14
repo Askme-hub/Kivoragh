@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { PartnerPickupQuotes } from "@/components/PartnerPickupQuotes";
-import { useShop } from "@/lib/store";
+import { useShop, cartForMode, cartModeOf, type CartMode, type CartLine } from "@/lib/store";
 import { useShoppingQuotes } from "@/lib/shopping-quotes";
 import { supabase } from "@/integrations/supabase/client";
 import { startMoolrePayment, submitMoolreOtp, checkMoolrePayment } from "@/lib/moolre.functions";
@@ -51,6 +51,7 @@ import { Label } from "@/components/ui/label";
 import { LocationPicker,PickupMap,coordinates,type Coordinates } from "@/components/LocationPicker";
 
 export const Route = createFileRoute("/checkout")({
+  validateSearch:(s:Record<string,unknown>):{mode?:CartMode}=>({mode:s.mode==="food"?"food":s.mode==="marketplace"?"marketplace":undefined}),
   component: () => <ClientOnly fallback={<PageHeader title="Checkout" />}><Checkout /></ClientOnly>,
   head: () => ({ meta: [
     { title: "Delivery & Payment – Kivora Ghana" },
@@ -134,13 +135,16 @@ function Checkout() {
   // Preserve the unresolved payment until reconciliation is confirmed.
   const legacyBlocksCheckout=!!activeInstantGroup;
   const focusedGroup=pickupAccount&&focusedInstant?.account===pickupAccount?focusedInstant.group:null;
-  const cart = useShop((s) => s.cart);
-  const clearCart = useShop((s) => s.clearCart);
-  const itemsTotal = useShop((s) => s.cartTotal());
+  const allCart = useShop((s) => s.cart);
+  const {mode:requestedMode}=Route.useSearch();
+  const mode:CartMode=requestedMode??(allCart.some(c=>cartModeOf(c.product)==="marketplace")?"marketplace":"food");
+  const cart=useMemo(()=>cartForMode(allCart,mode),[allCart,mode]);
+  const submittedLines=useRef<CartLine[]>([]);
+  const itemsTotal=cart.reduce((sum,c)=>sum+c.product.price*c.qty,0);
   const itemCount = cart.reduce((a, c) => a + c.qty, 0);
   const quote=useShoppingQuotes(cart.map(c=>c.product.id));
   const payLock=useRef(false);
-  const quoteIssue=(fresh:typeof quote.data,items=cart)=>!fresh||items.some(c=>{const p=fresh.products[c.product.id];return !p||fresh.conflicts.includes(c.product.id)||p.stock==null||c.qty>p.stock||p.price!==c.product.price||p.sellerId!==c.product.sellerId;});
+  const quoteIssue=(fresh:typeof quote.data,items=cart)=>!fresh||items.some(c=>{const p=fresh.products[c.product.id];return !p||fresh.conflicts.includes(c.product.id)||p.stock==null||c.qty>p.stock||p.price!==c.product.price||p.sellerId!==c.product.sellerId||cartModeOf(p)!==mode;});
   const cartIssue=quote.isError?"Unable to verify current prices":!quote.data?"Checking current prices…":quoteIssue(quote.data)?"Your cart prices or availability changed. Review your cart.":null;
   const startMomo = useServerFn(startMoolrePayment);
   const sendMomoOtp = useServerFn(submitMoolreOtp);
@@ -390,10 +394,10 @@ function Checkout() {
   useEffect(() => {
     // Wait for zustand persist hydration before redirecting on empty cart
     const id = setTimeout(() => {
-      if (useShop.getState().cart.length === 0 && !paying && !payLock.current && !momoOrder && !momoStage && pickupAccount && instantStatus.isSuccess && !activeInstantGroup) router.navigate({ to: "/cart" });
+      if (cartForMode(useShop.getState().cart,mode).length === 0 && !paying && !payLock.current && !momoOrder && !momoStage && pickupAccount && instantStatus.isSuccess && !activeInstantGroup) router.navigate({ to: "/cart", search:{mode} });
     }, 300);
     return () => clearTimeout(id);
-  }, [cart.length, paying, router,pickupAccount,instantStatus.isSuccess,activeInstantGroup]);
+  }, [cart.length, paying, router,pickupAccount,instantStatus.isSuccess,activeInstantGroup,mode,momoOrder,momoStage]);
 
   const set = (k: keyof typeof form, v: string) => {
     if(k==="region"||k==="city"||k==="address")setAddressPoint(null);
@@ -463,7 +467,8 @@ function Checkout() {
 
   const pickupValid=deliveryType!=="pickup"||stations.some(s=>s.label===pickupStation);
   const ownProduct=!!pickupAccount&&((classification.data??[]).some(p=>p.seller_id===pickupAccount)||cart.some(c=>c.product.sellerId===pickupAccount));
-  const deliveryBlocker=(ownProduct?"You cannot purchase products from your own shop. Remove your own products from the cart.":null)??(classification.isError?"Could not verify product types. Refresh checkout.":!classification.isSuccess?"Checking product types…":null)??(!instantStatus.isSuccess?"Could not verify previous payment status. Refresh before placing an order.":null)??(legacyBlocksCheckout?"Manage your unfinished order above before placing another order.":null)??(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??(cartSellerIds.length!==1||cart.some(c=>!c.product.sellerId)?"Check out with one seller at a time. Review your cart.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available seller shop":null);
+  const modeMismatch=classification.data?.some(p=>p.product_type!==mode);
+  const deliveryBlocker=(modeMismatch?"Your product category changed. Return to the cart and review your items.":null)??(ownProduct?"You cannot purchase products from your own shop. Remove your own products from the cart.":null)??(classification.isError?"Could not verify product types. Refresh checkout.":!classification.isSuccess?"Checking product types…":null)??(!instantStatus.isSuccess?"Could not verify previous payment status. Refresh before placing an order.":null)??(legacyBlocksCheckout?"Manage your unfinished order above before placing another order.":null)??(partnerMode?"Complete your partner pickup quotation below; ordinary checkout is disabled in this mode.":null)??(cartSellerIds.length!==1||cart.some(c=>!c.product.sellerId)?"Check out with one seller at a time. Review your cart.":null)??cartIssue??deliveryIssue??(addressError?"Could not load your addresses":null)??foodBlocker??(!selected||showForm?"Save or select a delivery address":!pickupValid?"Choose an available seller shop":null);
   const blocker = deliveryBlocker ?? (!feesConfirmed ? "Confirm delivery charges before paying" : null) ?? (!selected
     ? "Add a delivery address to continue"
     : !pickupValid
@@ -502,6 +507,7 @@ function Checkout() {
     }
     payLock.current=true;
     setPaying(true);
+    submittedLines.current=cart;
     const cartSnapshot=JSON.stringify(cart.map(c=>[c.product.id,c.qty,c.product.price,c.product.sellerId]));
     const deliveryPayload = {
       name: selected.full_name,
@@ -528,7 +534,7 @@ function Checkout() {
     }));
     try {
       const fresh=await quote.refetch({throwOnError:true,cancelRefetch:true});
-      if(quoteIssue(fresh.data)||JSON.stringify(useShop.getState().cart.map(c=>[c.product.id,c.qty,c.product.price,c.product.sellerId]))!==cartSnapshot){toast.error("Your cart changed. Return to your cart and review it before paying.");return;}
+      if(quoteIssue(fresh.data)||JSON.stringify(cartForMode(useShop.getState().cart,mode).map(c=>[c.product.id,c.qty,c.product.price,c.product.sellerId]))!==cartSnapshot){toast.error("Your cart changed. Return to your cart and review it before paying.");return;}
       if (paymentMethod === "cod") {
         let collectionRequestKey:string|undefined;
         let collectionStorageKey:string|undefined;
@@ -554,7 +560,7 @@ function Checkout() {
             food_order: foodOrderPayload,
           },
         });
-        clearCart();
+        useShop.getState().removePurchasedLines(submittedLines.current);
         if(collectionStorageKey){try{localStorage.removeItem(collectionStorageKey);}catch{/* order already confirmed */}}
         toast.success(res.paid_with_store_credit ? "Order paid with Kivora Store Credit!" : collectionMode?"Order placed! Pay at the seller shop.":"Order placed! Pay on delivery.");
         await router.navigate({ to: "/orders/$id", params: { id: res.order_id }, search: { placed: true }, replace: true });
@@ -564,7 +570,7 @@ function Checkout() {
         data: { delivery: deliveryPayload, items: itemsPayload, coupon_code: appliedCoupon?.code, expected_order_total: grand, use_store_credit: useStoreCredit, store_credit_amount: appliedStoreCredit, food_order: foodOrderPayload, channel: momoNet, payer: amountDue<=0?(momoPhone||selected.phone).replace(/[^0-9+]/g,""):momoPhone },
       });
       if (res.next === "paid") {
-        clearCart();
+        useShop.getState().removePurchasedLines(submittedLines.current);
         toast.success("Order paid with Kivora Store Credit!");
         await router.navigate({ to: "/orders/$id", params: { id: res.order_id }, search: { placed: true }, replace: true });
         return;
@@ -604,7 +610,7 @@ function Checkout() {
         if (r.status === "paid" || r.status === "failed" || r.status === "review") {
           if (r.status === "paid") {
             await router.navigate({ to: "/orders/$id", params: { id: momoOrder }, search: { placed: true }, replace: true });
-            clearCart();
+            useShop.getState().removePurchasedLines(submittedLines.current);
           } else await router.navigate({ to: "/payment/callback", search: { ref: "", provider: "moolre", order: momoOrder }, replace: true });
           return;
         }
@@ -642,7 +648,7 @@ function Checkout() {
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold tracking-normal">Order Summary</h2>
         <Link
-          to="/cart"
+          to="/cart" search={{mode}}
           className="inline-flex min-h-11 items-center text-xs font-semibold text-primary hover:underline underline-offset-2"
         >
           Edit cart
@@ -778,7 +784,7 @@ function Checkout() {
     </div>
   );
 
-  if(pickupAccount&&focusedGroup&&!momoOrder&&!momoStage&&!paying)return <main className="mx-auto max-w-lg min-w-0 space-y-4 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"><div className="flex items-center gap-3"><button type="button" onClick={()=>setFocusedInstant(null)} className="grid h-11 w-11 place-items-center rounded-lg border border-border" aria-label="Back to checkout"><ArrowLeft size={20}/></button><div><h1 className="text-2xl font-bold">Payment</h1><p className="text-sm text-muted-foreground">Secure checkout</p></div><ShieldCheck className="ml-auto text-primary" size={24}/></div><InstantMasterPayment key={pickupAccount+":"+focusedGroup} accountId={pickupAccount} groupId={focusedGroup}/><Button asChild variant="outline" className="w-full"><Link to="/cart">Return to cart</Link></Button></main>;
+  if(pickupAccount&&focusedGroup&&!momoOrder&&!momoStage&&!paying)return <main className="mx-auto max-w-lg min-w-0 space-y-4 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"><div className="flex items-center gap-3"><button type="button" onClick={()=>setFocusedInstant(null)} className="grid h-11 w-11 place-items-center rounded-lg border border-border" aria-label="Back to checkout"><ArrowLeft size={20}/></button><div><h1 className="text-2xl font-bold">Payment</h1><p className="text-sm text-muted-foreground">Secure checkout</p></div><ShieldCheck className="ml-auto text-primary" size={24}/></div><InstantMasterPayment key={pickupAccount+":"+focusedGroup} accountId={pickupAccount} groupId={focusedGroup}/><Button asChild variant="outline" className="w-full"><Link to="/cart" search={{mode}}>Return to cart</Link></Button></main>;
   return (
     <div className={cn("min-w-0 min-h-screen bg-muted/40",partnerMode?"pb-8":"pb-[calc(220px+env(safe-area-inset-bottom))]")}>
       {codNotice && <div role="alertdialog" aria-modal="true" aria-labelledby="cod-notice-title" className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-background p-4 sm:bg-black/60">
@@ -798,7 +804,7 @@ function Checkout() {
             <p className="text-sm text-muted-foreground">Pay securely with Mobile Money instead. {codNotice.kind==="amount"?"You can also review your cart or complete outstanding COD orders.":codNotice.kind==="active"?"Receive and settle your existing orders before placing another COD order.":codNotice.kind==="issue"||codNotice.kind==="support"?"Contact Kivora support for help resolving the restriction.": "Contact support if you need help."}</p>
           </div>
           <Button type="button" autoFocus className="h-12 w-full" onClick={()=>{setPaymentMethod("online");setCodNotice(null);setMobileStep("payment");window.scrollTo({top:0,behavior:"auto"});}}><Smartphone size={18}/> Pay with Mobile Money</Button>
-          <div className="grid grid-cols-2 gap-2"><Button asChild variant="outline"><Link to="/orders">My orders</Link></Button><Button asChild variant="outline"><Link to="/cart">Review cart</Link></Button></div>
+          <div className="grid grid-cols-2 gap-2"><Button asChild variant="outline"><Link to="/orders">My orders</Link></Button><Button asChild variant="outline"><Link to="/cart" search={{mode}}>Review cart</Link></Button></div>
           <Button asChild variant="ghost" className="w-full"><Link to="/help">Contact support</Link></Button>
         </section>
       </div>}
@@ -844,7 +850,7 @@ function Checkout() {
 
       <header className="sticky top-0 z-30 border-b border-border bg-card">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-4">
-          <button type="button" aria-label="Go back" className="grid h-12 w-10 shrink-0 place-items-center" onClick={()=>{if(mobileStep==="payment"){setLeavePayment(true);return;}if(mobileStep==="review")goStep("details");else if(mobileStep==="details")goStep("delivery");else void router.navigate({to:"/cart"});}}><ArrowLeft size={25}/></button>
+          <button type="button" aria-label="Go back" className="grid h-12 w-10 shrink-0 place-items-center" onClick={()=>{if(mobileStep==="payment"){setLeavePayment(true);return;}if(mobileStep==="review")goStep("details");else if(mobileStep==="details")goStep("delivery");else void router.navigate({to:"/cart",search:{mode}});}}><ArrowLeft size={25}/></button>
           <div className="min-w-0 flex-1"><h1 className="text-xl font-bold leading-tight sm:text-2xl">{mobileStep==="delivery"?"Select delivery method":mobileStep==="details"?(deliveryType==="pickup"?"Collection details":"Delivery details"):mobileStep==="review"?"Review order":"Payment"}</h1><p className="mt-1 text-sm text-muted-foreground">Step {["delivery","details","review","payment"].indexOf(mobileStep)+1} of 4</p></div>
           <ShieldCheck size={24} className="shrink-0 text-primary"/>
         </div>
@@ -854,8 +860,8 @@ function Checkout() {
 
       <div className="mx-auto min-w-0 max-w-5xl px-3 py-3 sm:px-6 md:py-4">
         {mobileStep==="delivery"&&pickupAccount&&activeInstantGroup&&<section className="mb-3 space-y-2 rounded-xl border border-primary/30 bg-card p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">You have an unfinished order</h2>{instantStatus.data?.total!=null&&<strong>{formatGHC(instantStatus.data.total)}</strong>}</div><p className="text-sm text-muted-foreground">{legacyBlocksCheckout?"Your earlier payment needs confirmation. Do not pay again. You can leave checkout and return later.":"Your previous pickup payment is awaiting review. Do not pay for the same purchase again. You may check its status separately."}</p><Button type="button" className="w-full" onClick={()=>setFocusedInstant({account:pickupAccount,group:activeInstantGroup})}>Manage existing order</Button></section>}
-        {ownProduct&&<div role="alert" className="mb-3 rounded-lg border border-border bg-card p-3 text-sm font-semibold">You cannot purchase products from your own shop. <Link to="/cart" className="text-primary underline">Review cart</Link></div>}
-        {(cartIssue||deliveryIssue||addressError)&&<div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"><span>{cartIssue??deliveryIssue??"Could not load delivery addresses"}</span>{cartIssue?<Link to="/cart" className="min-h-11 inline-flex items-center text-primary font-semibold">Review cart</Link>:addressError?<button type="button" onClick={()=>void retryAddresses()} className="min-h-11 font-semibold text-primary">Retry addresses</button>:<button type="button" onClick={()=>window.location.reload()} className="min-h-11 font-semibold text-primary">Refresh</button>}</div>}
+        {ownProduct&&<div role="alert" className="mb-3 rounded-lg border border-border bg-card p-3 text-sm font-semibold">You cannot purchase products from your own shop. <Link to="/cart" search={{mode}} className="text-primary underline">Review cart</Link></div>}
+        {(cartIssue||deliveryIssue||addressError)&&<div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"><span>{cartIssue??deliveryIssue??"Could not load delivery addresses"}</span>{cartIssue?<Link to="/cart" search={{mode}} className="min-h-11 inline-flex items-center text-primary font-semibold">Review cart</Link>:addressError?<button type="button" onClick={()=>void retryAddresses()} className="min-h-11 font-semibold text-primary">Retry addresses</button>:<button type="button" onClick={()=>window.location.reload()} className="min-h-11 font-semibold text-primary">Refresh</button>}</div>}
         <div className={cn("grid min-w-0 grid-cols-1 gap-4 md:items-start",!partnerMode&&"mx-auto max-w-xl")}>
           {/* ============ LEFT COLUMN – Form ============ */}
           <div className="min-w-0 space-y-4">
