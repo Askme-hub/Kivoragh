@@ -6,6 +6,7 @@ import { ArrowRight, ArrowUp, Phone, UtensilsCrossed, Clock3 } from "lucide-reac
 import { HomeEssentialIcon } from "@/components/HomeEssentialIcon";
 import { HomeProductCard } from "@/components/HomeProductCard";
 import { BannerSlider } from "@/components/BannerSlider";
+import { KivoraPromoSlider } from "@/components/KivoraPromoSlider";
 import { useProductPreview, useProductsByIds } from "@/lib/products";
 import { useCategories, DEFAULT_CATEGORY_IMAGES, type Category } from "@/lib/categories";
 import { useBanners } from "@/lib/banners";
@@ -226,7 +227,7 @@ function MarketplaceHome() {
     isError: categoriesError,
     refetch: retryCategories,
   } = useCategories();
-  const { data: banners = [], isLoading: bannersLoading } = useBanners(true);
+  const { data: banners = [] } = useBanners(true);
   const [categoryLimit, setCategoryLimit] = useState(4);
   const visibleCategories = categories.slice(0, 12);
   const categoryPhoto = (c: Category) =>
@@ -247,14 +248,7 @@ function MarketplaceHome() {
           </span>
         </a>
       )}
-      {bannersLoading ? (
-        <div
-          className="home-banner-skeleton skeleton-shimmer aspect-[2/1] rounded-2xl bg-muted"
-          aria-label="Loading promotions"
-        />
-      ) : (
-        banners.length > 0 && <BannerSlider banners={banners} />
-      )}
+      <KivoraPromoSlider categories={categories} />
       <section className="home-essentials" aria-label="Your essentials">
         <div className="section-heading px-0">
           <h2 className="text-xl font-extrabold sm:text-2xl">Your essentials all in one place</h2>
@@ -291,6 +285,8 @@ function MarketplaceHome() {
         </div>
       </section>
 
+      {/* Keep optional admin campaigns separate from permanent Kivora advertising. */}
+      {banners.length > 0 && <BannerSlider banners={banners} />}
       <FlashSection />
       <SearchRecommendations />
 
