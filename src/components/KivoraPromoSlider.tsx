@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import useEmblaCarousel from "embla-carousel-react";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { Category } from "@/lib/categories";
 
 // Permanent, first-party Kivora advertising. No database, approval, or CMS required.
@@ -80,22 +80,22 @@ function PromotionArt({ promotion, first }: { promotion: (typeof PROMOTIONS)[num
   return (
     <>
       <div
-        className="relative z-10 flex min-w-0 flex-col items-start justify-center gap-2 px-4 py-5 sm:gap-3 sm:px-8 sm:py-7 lg:px-12"
+        className="kivora-promo-copy relative z-10 flex min-w-0 flex-col items-start justify-center gap-2 px-4 py-5 sm:gap-3 sm:px-8 sm:py-7 lg:px-12"
         style={{ color: promotion.text }}
       >
         <span
-          className="text-[10px] font-extrabold uppercase tracking-[0.11em] sm:text-xs"
+          className="kivora-promo-label text-[10px] font-extrabold uppercase tracking-[0.11em] sm:text-xs"
           style={{ color: promotion.accent }}
         >
           {promotion.label}
         </span>
-        <h2 className="max-w-[520px] text-[clamp(1.2rem,5vw,1.7rem)] font-extrabold leading-[1.08] tracking-tight sm:text-3xl lg:text-[2.7rem]">
+        <h2 className="kivora-promo-title max-w-[520px] text-[clamp(1.2rem,5vw,1.7rem)] font-extrabold leading-[1.08] tracking-tight sm:text-3xl lg:text-[2.7rem]">
           {promotion.title}
         </h2>
-        <p className="max-w-sm text-[11px] leading-snug opacity-90 sm:text-sm lg:text-base">
+        <p className="kivora-promo-description max-w-sm text-[11px] leading-snug opacity-90 sm:text-sm lg:text-base">
           {promotion.description}
         </p>
-        <span className="mt-1 inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#202020] shadow-sm sm:min-h-11 sm:px-5 sm:text-sm">
+        <span className="kivora-promo-cta mt-1 inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#202020] shadow-sm sm:min-h-11 sm:px-5 sm:text-sm">
           {promotion.cta}
           <ArrowRight size={15} aria-hidden="true" className="shrink-0" />
         </span>
@@ -176,7 +176,7 @@ export function KivoraPromoSlider({ categories = [] }: { categories?: Category[]
   return (
     <section
       ref={sectionRef}
-      className="min-w-0"
+      className="home-kivora-promo min-w-0"
       aria-label="Discover Kivora"
       aria-roledescription="carousel"
       onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
@@ -191,29 +191,36 @@ export function KivoraPromoSlider({ categories = [] }: { categories?: Category[]
         }
       }}
     >
-      <div ref={viewportRef} className="overflow-hidden rounded-2xl">
+      <div ref={viewportRef} className="kivora-promo-viewport overflow-hidden rounded-2xl">
         <div className="flex touch-pan-y">
           {PROMOTIONS.map((promotion, i) => {
             const category = promotion.category;
             const categoryName = category && (categories.find((c) => c.slug === category.slug)?.name || category.name);
             const content = <PromotionArt promotion={promotion} first={i === 0} />;
-            const linkClass = "grid h-full min-h-[210px] grid-cols-[53%_47%] overflow-hidden sm:min-h-[270px] sm:grid-cols-2 lg:min-h-[320px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
+            const linkClass = "kivora-promo-card grid h-full min-h-[210px] grid-cols-[53%_47%] overflow-hidden rounded-2xl sm:min-h-[270px] sm:grid-cols-2 lg:min-h-[320px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
+            // Tapping a visible preview advances to it rather than navigating away.
+            const previewClick = (event: MouseEvent<HTMLAnchorElement>) => {
+              if (i !== active) {
+                event.preventDefault();
+                api?.scrollTo(i, reducedMotion);
+              }
+            };
             const style = { backgroundColor: promotion.color };
             return (
               <div
                 key={promotion.id}
-                className="min-w-0 shrink-0 grow-0 basis-full"
+                className="kivora-promo-slide min-w-0 shrink-0 grow-0 basis-full"
                 role="group"
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${PROMOTIONS.length}`}
                 aria-hidden={i !== active}
               >
                 {promotion.food ? (
-                  <Link to="/food" tabIndex={i === active ? 0 : -1} style={style} className={linkClass}>
+                  <Link to="/food" tabIndex={i === active ? 0 : -1} onClick={previewClick} style={style} className={linkClass}>
                     {content}
                   </Link>
                 ) : (
-                  <Link to="/categories" search={categoryName ? { c: categoryName } : { view: "products" }} tabIndex={i === active ? 0 : -1} style={style} className={linkClass}>
+                  <Link to="/categories" search={categoryName ? { c: categoryName } : { view: "products" }} tabIndex={i === active ? 0 : -1} onClick={previewClick} style={style} className={linkClass}>
                     {content}
                   </Link>
                 )}
@@ -222,8 +229,8 @@ export function KivoraPromoSlider({ categories = [] }: { categories?: Category[]
           })}
         </div>
       </div>
-      <div className="flex items-center justify-center gap-0.5 sm:gap-2">
-        <button type="button" className={CONTROL} aria-label="Previous promotion" onClick={() => api?.scrollPrev(reducedMotion)}>
+      <div className="kivora-promo-controls relative flex items-center justify-center gap-0.5 sm:gap-2">
+        <button type="button" className={"kivora-promo-arrow " + CONTROL} aria-label="Previous promotion" onClick={() => api?.scrollPrev(reducedMotion)}>
           <ChevronLeft size={19} />
         </button>
         {PROMOTIONS.map((promotion, i) => (
@@ -232,19 +239,19 @@ export function KivoraPromoSlider({ categories = [] }: { categories?: Category[]
             type="button"
             aria-label={`Show ${promotion.label} promotion`}
             aria-current={i === active ? "true" : undefined}
-            className="grid h-11 w-7 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+            className="kivora-promo-dot grid h-11 w-7 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
             onClick={() => api?.scrollTo(i, reducedMotion)}
           >
-            <span className={i === active ? "h-2 w-5 rounded-full bg-primary" : "h-2 w-2 rounded-full bg-muted-foreground/50"} />
+            <span className={i === active ? "h-2 w-5 rounded-full bg-primary" : "h-2 w-2 rounded-full border border-foreground/65"} />
           </button>
         ))}
-        <button type="button" className={CONTROL} aria-label="Next promotion" onClick={() => api?.scrollNext(reducedMotion)}>
+        <button type="button" className={"kivora-promo-arrow " + CONTROL} aria-label="Next promotion" onClick={() => api?.scrollNext(reducedMotion)}>
           <ChevronRight size={19} />
         </button>
         {!reducedMotion && (
           <button
             type="button"
-            className={CONTROL}
+            className={"kivora-promo-pause " + CONTROL}
             onClick={() => setPaused((value) => !value)}
             aria-label={paused ? "Play slideshow" : "Pause slideshow"}
           >

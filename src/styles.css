@@ -1844,3 +1844,87 @@ html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030
   .marketplace-products .home-essential-tile > .home-essential-art { width: 100px; height: 73px; }
   .marketplace-products .home-essential-tile > span:last-child { font-size: 10px; padding: 4px 6px; }
 }
+
+/* Compact first-party Kivora advertising rail. Keep the rest of the storefront independent. */
+@media (max-width: 767px) {
+  .marketplace-products .home-kivora-promo {
+    margin-right: -12px;
+  }
+  .home-kivora-promo .kivora-promo-viewport {
+    border-radius: 0;
+  }
+  .home-kivora-promo .kivora-promo-slide {
+    flex: 0 0 calc(100% - 36px);
+    margin-right: 12px;
+    min-width: 0;
+  }
+  .home-kivora-promo .kivora-promo-card {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 2 / 1;
+    grid-template-columns: minmax(0, 55%) minmax(0, 45%);
+    border-radius: 15px;
+  }
+  .home-kivora-promo .kivora-promo-copy {
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .home-kivora-promo .kivora-promo-label {
+    font-size: clamp(9px, 2.9vw, 13px);
+    line-height: 1.15;
+    letter-spacing: .045em;
+  }
+  .marketplace-products .home-kivora-promo .kivora-promo-title {
+    font-size: clamp(15px, 4.7vw, 27px);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.08;
+    margin: 0;
+  }
+  .home-kivora-promo .kivora-promo-description {
+    display: none;
+  }
+  .home-kivora-promo .kivora-promo-cta {
+    min-height: 25px;
+    padding: 4px 9px;
+    gap: 4px;
+    font-size: clamp(10px, 3vw, 13px);
+    line-height: 1.15;
+    margin-top: 0;
+    white-space: nowrap;
+  }
+  .home-kivora-promo .kivora-promo-cta svg {
+    width: 12px;
+    height: 12px;
+  }
+  .home-kivora-promo .kivora-promo-controls {
+    min-height: 32px;
+    margin-right: 12px;
+    gap: 1px;
+  }
+  .home-kivora-promo .kivora-promo-arrow {
+    display: none;
+  }
+  .home-kivora-promo .kivora-promo-dot {
+    width: 25px;
+    height: 34px;
+  }
+  .home-kivora-promo .kivora-promo-dot[aria-current="true"] span {
+    width: 23px;
+    height: 7px;
+  }
+  .home-kivora-promo .kivora-promo-dot:not([aria-current="true"]) span {
+    width: 8px;
+    height: 8px;
+    border-width: 1.5px;
+  }
+  .home-kivora-promo .kivora-promo-pause {
+    position: absolute;
+    right: 0;
+    width: 32px;
+    height: 32px;
+    color: var(--muted-foreground);
+  }
+}
