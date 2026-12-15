@@ -1498,3 +1498,78 @@ html.dark[data-portal="pickup"] {
   .dark .marketplace-products .home-category-promo { background: var(--card); color: var(--foreground); }
   .dark .reference-delivery a { color: #91bcff; }
 }
+
+/* Reference checkout: presentation only; all charge and payment logic remains in Checkout. */
+.reference-checkout-link { color: #326db3; }
+.dark .reference-checkout-link { color: #91bcff; }
+@media (max-width: 767px) {
+  .reference-checkout { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+  html:not(.dark) .reference-checkout { background: #f0f0f0; color: #303030; }
+  html:not(.dark) .reference-checkout-payment, html:not(.dark) .reference-payment-processing { background: #f4f5fa; }
+  .reference-checkout-header > div:first-child { padding: 8px 12px; min-height: 64px; gap: 10px; }
+  .reference-checkout-header button { width: 24px; }
+  .reference-checkout-header h1 { font-size: 23px; font-weight: 700; line-height: 1.2; }
+  .reference-checkout-content { padding: 0; }
+  .reference-checkout-content > div { gap: 0; }
+  .reference-checkout-content > div > div { --tw-space-y-reverse: 0; }
+  .reference-checkout-content > div > div > :not([hidden]) ~ :not([hidden]) { margin-block-start: 8px; }
+  .reference-review-top { display: flex; flex-direction: column; gap: 8px; }
+  .reference-checkout-terms { font-size: 14px; line-height: 1.25; }
+  .reference-review-summary h2, .reference-review-method h2 { font-size: 14px; font-weight: 500; }
+  .reference-review-summary strong { white-space: nowrap; }
+  .reference-review-method > div:last-child { line-height: 1.4; }
+  .reference-checkout-coupon { border: 0; border-radius: 0; }
+  .reference-checkout-coupon > div:first-child { display: none; }
+  .reference-checkout-coupon input { border: 1px solid #a0a0a0; border-radius: 4px; background: var(--card); min-height: 42px; }
+  .reference-delivery-choice, .reference-address-section { border-radius: 0; }
+  .reference-delivery-choice > div:first-child { display: none; }
+  .reference-delivery-tabs { padding-top: 36px; background: var(--card); }
+  .reference-delivery-tabs > button:not(.col-span-full) { min-height: 54px; padding: 8px; border-bottom-width: 3px; gap: 2px; }
+  .reference-delivery-tabs > button:not(.col-span-full) > svg,
+  .reference-delivery-tabs > button:not(.col-span-full) > span.absolute { display: none; }
+  .reference-delivery-tabs > button:not(.col-span-full) > span:first-of-type { font-size: 16px; font-weight: 500; }
+  .reference-delivery-options { padding: 8px; background: var(--background); }
+  html:not(.dark) .reference-delivery-options { background: #f0f0f0; }
+  .reference-delivery-options > div { border-radius: 4px; background: var(--card); padding: 10px; }
+  .reference-pickup-option { border: 0; background: var(--card); align-items: flex-start; gap: 10px; padding: 7px 4px; }
+  .reference-pickup-option > span:nth-child(2) > span:first-child { font-size: 17px; font-weight: 500; }
+  .reference-pickup-option > span:nth-child(2) > span:last-child { font-size: 14px; line-height: 1.45; margin-top: 5px; }
+  .reference-radio { display: inline-block; width: 20px; height: 20px; border: 2px solid #a0a0a0; border-radius: 50%; }
+  [aria-pressed="true"] > .reference-radio { border-color: var(--primary); box-shadow: inset 0 0 0 3px var(--card); background: var(--primary); }
+  .reference-address-section > div:first-child { padding: 8px 16px; }
+  .reference-address-section > div:nth-child(2) { padding: 16px; }
+  .reference-address-card { background: var(--card); border-width: 1px; border-radius: 4px; }
+  .reference-address-card > button { align-items: flex-start; }
+  .reference-address-field { position: relative; padding-top: 8px; }
+  .reference-address-field > label { position: absolute; z-index: 1; top: 0; left: 13px; background: var(--card); color: var(--muted-foreground); padding: 0 3px; line-height: 1.2; font-size: 13px; font-weight: 400; }
+  .reference-address-field > input, .reference-address-field > textarea { min-height: 56px; border-radius: 4px; background: var(--card); border-color: #a0a0a0; font-size: 17px; }
+  .reference-address-field > [aria-invalid="true"] { border-color: var(--destructive); }
+  .reference-payment-intro > div:first-child { min-height: 56px; }
+  .reference-payment-total { min-height: 64px; border-radius: 4px; box-shadow: 0 2px 7px #00000008; }
+  .reference-payment-methods { border: 0; border-radius: 0; background: transparent; }
+  .reference-payment-methods > div:first-child { padding: 8px 16px 0; border: 0; }
+  .reference-payment-methods > div:first-child > div:first-child { display: none; }
+  .reference-payment-methods > div:first-child h2 { font-size: 14px; color: var(--muted-foreground); text-transform: uppercase; font-weight: 500; }
+  .reference-payment-methods > div:first-child p { display: none; }
+  .reference-payment-methods > div:nth-child(2) { padding: 12px; }
+  .reference-payment-option { border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
+  .reference-payment-radio { min-height: 64px; align-items: center; }
+  .reference-payment-radio::before, .reference-network-choice::before {
+    content: ""; width: 20px; height: 20px; flex: 0 0 20px; border: 2px solid #a0a0a0; border-radius: 50%;
+  }
+  .reference-payment-radio[aria-pressed="true"]::before, .reference-network-choice[aria-pressed="true"]::before {
+    border-color: #2088dc; background: #2088dc; box-shadow: inset 0 0 0 3px var(--card);
+  }
+  .reference-payment-radio > div:first-child { display: none; }
+  .reference-network-choice { min-height: 56px; border-width: 1px; border-radius: 4px; background: var(--card); }
+  .reference-network-choice > span:first-of-type { order: 3; margin-left: auto; }
+  .reference-checkout-footer > div { padding: 8px 8px 10px; }
+  .reference-checkout-footer button { border-radius: 4px; min-height: 48px; font-size: 16px; }
+  .reference-checkout-payment .reference-checkout-footer button:not(:disabled) { background: #2088dc; color: white; }
+  .reference-payment-leave { border-radius: 3px; box-shadow: 0 6px 24px #0003; }
+  .reference-payment-leave h2 { font-size: 20px; font-weight: 400; line-height: 1.2; }
+  .reference-payment-leave p { font-size: 18px; line-height: 1.25; }
+  .reference-payment-leave button { font-size: 14px; font-weight: 400; }
+  .reference-payment-processing { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+  .reference-payment-processing > div { margin-top: 8px; box-shadow: 0 2px 8px #00000008; }
+}
