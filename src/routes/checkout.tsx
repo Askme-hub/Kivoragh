@@ -48,6 +48,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import kivoraIcon from "@/assets/kivora-icon.png";
 import { LocationPicker,PickupMap,coordinates,type Coordinates } from "@/components/LocationPicker";
 
 export const Route = createFileRoute("/checkout")({
@@ -786,7 +787,7 @@ function Checkout() {
 
   if(pickupAccount&&focusedGroup&&!momoOrder&&!momoStage&&!paying)return <main className="mx-auto max-w-lg min-w-0 space-y-4 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"><div className="flex items-center gap-3"><button type="button" onClick={()=>setFocusedInstant(null)} className="grid h-11 w-11 place-items-center rounded-lg border border-border" aria-label="Back to checkout"><ArrowLeft size={20}/></button><div><h1 className="text-2xl font-bold">Payment</h1><p className="text-sm text-muted-foreground">Secure checkout</p></div><ShieldCheck className="ml-auto text-primary" size={24}/></div><InstantMasterPayment key={pickupAccount+":"+focusedGroup} accountId={pickupAccount} groupId={focusedGroup}/><Button asChild variant="outline" className="w-full"><Link to="/cart" search={{mode}}>Return to cart</Link></Button></main>;
   return (
-    <div className={cn("min-w-0 min-h-screen bg-muted/40",partnerMode?"pb-8":"pb-[calc(220px+env(safe-area-inset-bottom))]")}>
+    <div className={cn("reference-checkout min-w-0 min-h-screen bg-muted/40",mobileStep==="payment"&&"reference-checkout-payment",partnerMode?"pb-8":"pb-[calc(220px+env(safe-area-inset-bottom))]")}>
       {codNotice && <div role="alertdialog" aria-modal="true" aria-labelledby="cod-notice-title" className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-background p-4 sm:bg-black/60">
         <section className="my-auto w-full max-w-md space-y-5 rounded-2xl bg-card p-5 sm:border sm:border-border sm:p-7 sm:shadow-xl">
           <div className="flex justify-end"><button type="button" aria-label="Close notice" onClick={()=>setCodNotice(null)} className="grid h-11 w-11 place-items-center rounded-full border border-border"><X size={20}/></button></div>
@@ -808,7 +809,7 @@ function Checkout() {
           <Button asChild variant="ghost" className="w-full"><Link to="/help">Contact support</Link></Button>
         </section>
       </div>}
-      {paying&&!momoStage&&<div role="status" aria-live="polite" className="fixed inset-0 z-[60] grid place-items-center bg-foreground/40 p-4"><div className="w-full max-w-xs rounded-lg bg-card p-5 text-center"><Loader2 size={24} className="mx-auto animate-spin text-primary"/><p className="mt-3 text-sm font-bold">Checking your order</p><p className="mt-1 text-xs text-muted-foreground">Keep this page open while we confirm the request.</p></div></div>}
+      {paying&&!momoStage&&<div role="status" aria-live="polite" className="reference-payment-processing fixed inset-0 z-[60] flex flex-col bg-background p-4"><header className="mb-5 text-xl font-bold">Checkout</header><div className="mx-auto w-full max-w-xs rounded bg-card p-5 text-center"><div className="mb-4 flex items-center justify-center gap-2"><img src={kivoraIcon} alt="" className="h-7 w-7 object-contain"/><strong>Kivora</strong><Loader2 size={20} className="animate-spin text-primary"/></div><p className="text-base font-medium">Checking your order</p><p className="mt-2 text-sm text-muted-foreground">Please keep this page open while we confirm your request.</p></div><p className="mt-auto pb-5 text-center text-sm text-muted-foreground">Kivora will never ask you to share your MoMo PIN or password. <Link to="/help" target="_blank" rel="noopener noreferrer" className="reference-checkout-link">Contact support</Link></p></div>}
       {momoStage && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-background p-4" role="dialog" aria-modal="true" aria-label="Mobile Money payment">
           <div className="max-h-[95dvh] w-full max-w-md overflow-y-auto overscroll-contain bg-card p-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -816,7 +817,7 @@ function Checkout() {
               <div className="space-y-4">
                 <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/15 text-primary"><Smartphone size={22} /></div><div><p className="text-base font-bold">Verify your MoMo number</p><p className="text-xs text-muted-foreground">One-time step for {momoPhone}</p></div></div>
                 <p className="text-sm text-muted-foreground">{momoMsg || "Enter the code sent to your phone by SMS."}</p>
-                <Input inputMode="numeric" autoFocus maxLength={10} placeholder="Enter code" value={momoOtp} onChange={(e) => setMomoOtp(e.target.value.replace(/\D/g, ""))} autoComplete="one-time-code" aria-label="Mobile Money verification code" className="h-12 text-center text-lg tracking-[0.25em]" />
+                <Input inputMode="numeric" autoFocus maxLength={10} placeholder="Enter code here" value={momoOtp} onChange={(e) => setMomoOtp(e.target.value.replace(/\D/g, ""))} autoComplete="one-time-code" aria-label="Mobile Money verification code" className="h-12 text-center text-lg tracking-[0.25em]" />
                 <Button onClick={submitOtp} disabled={otpBusy || momoOtp.length < 4} className="h-12 w-full rounded-lg bg-primary text-base font-bold text-primary-foreground">{otpBusy ? <Loader2 size={18} className="animate-spin" /> : "Verify & continue"}</Button>
                 <Button variant="ghost" disabled={otpBusy} onClick={() => {if(momoOrder)void router.navigate({to:"/payment/callback",search:{ref:"",provider:"moolre",order:momoOrder}});}} className="w-full">Check order status instead</Button>
               </div>
@@ -848,17 +849,17 @@ function Checkout() {
         </div>
       )}
 
-      <header className="sticky top-0 z-30 border-b border-border bg-card">
+      <header className="reference-checkout-header sticky top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-4">
           <button type="button" aria-label="Go back" className="grid h-12 w-10 shrink-0 place-items-center" onClick={()=>{if(mobileStep==="payment"){setLeavePayment(true);return;}if(mobileStep==="review")goStep("details");else if(mobileStep==="details")goStep("delivery");else void router.navigate({to:"/cart",search:{mode}});}}><ArrowLeft size={25}/></button>
-          <div className="min-w-0 flex-1"><h1 className="text-xl font-bold leading-tight sm:text-2xl">{mobileStep==="delivery"?"Select delivery method":mobileStep==="details"?(deliveryType==="pickup"?"Collection details":"Delivery details"):mobileStep==="review"?"Review order":"Payment"}</h1><p className="mt-1 text-sm text-muted-foreground">Step {["delivery","details","review","payment"].indexOf(mobileStep)+1} of 4</p></div>
-          <ShieldCheck size={24} className="shrink-0 text-primary"/>
+          <div className="min-w-0 flex-1"><h1 className="text-xl font-bold leading-tight sm:text-2xl">{mobileStep==="delivery"?"Select delivery method":mobileStep==="details"?(deliveryType==="pickup"?"Collection details":"Delivery details"):mobileStep==="review"?"Place your order":"Checkout"}</h1><p className="mt-1 hidden text-sm text-muted-foreground md:block">Step {["delivery","details","review","payment"].indexOf(mobileStep)+1} of 4</p></div>
+          <ShieldCheck size={24} className="hidden shrink-0 text-primary md:block"/>
         </div>
-        <div className="mx-auto flex max-w-xl gap-1 px-4 pb-3" aria-label="Checkout progress">{["delivery","details","review","payment"].map((step,i)=><div key={step} className={cn("h-1 flex-1 rounded-full",i<=["delivery","details","review","payment"].indexOf(mobileStep)?"bg-primary":"bg-muted")}/>)}</div>
+        <div className="mx-auto hidden max-w-xl gap-1 px-4 pb-3 md:flex" aria-label="Checkout progress">{["delivery","details","review","payment"].map((step,i)=><div key={step} className={cn("h-1 flex-1 rounded-full",i<=["delivery","details","review","payment"].indexOf(mobileStep)?"bg-primary":"bg-muted")}/>)}</div>
       </header>
-      {leavePayment&&<div role="dialog" aria-modal="true" aria-labelledby="leave-payment-title" className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-5"><section className="w-full max-w-sm space-y-5 rounded-lg bg-card p-6"><h2 id="leave-payment-title" className="text-xl font-bold">Leave payment page?</h2><p className="text-base text-muted-foreground">Your cart will be kept. You can review your order and choose a payment method again.</p><div className="flex justify-end gap-3"><Button variant="ghost" onClick={()=>setLeavePayment(false)}>Stay</Button><Button onClick={()=>{setLeavePayment(false);goStep("review");}}>Continue</Button></div></section></div>}
+      {leavePayment&&<div role="dialog" aria-modal="true" aria-labelledby="leave-payment-title" className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-5"><section className="reference-payment-leave w-full max-w-sm space-y-5 rounded bg-card p-6"><h2 id="leave-payment-title" className="text-xl font-medium">Are you sure you want to leave this payment page?</h2><p className="text-base">Your cart will be kept. You can review your order and choose a payment method again.</p><div className="flex justify-end gap-3"><Button variant="ghost" className="text-muted-foreground" onClick={()=>setLeavePayment(false)}>CANCEL</Button><Button variant="ghost" className="text-primary" onClick={()=>{setLeavePayment(false);goStep("review");}}>CONTINUE</Button></div></section></div>}
 
-      <div className="mx-auto min-w-0 max-w-5xl px-3 py-3 sm:px-6 md:py-4">
+      <div className="reference-checkout-content mx-auto min-w-0 max-w-5xl px-3 py-3 sm:px-6 md:py-4">
         {mobileStep==="delivery"&&pickupAccount&&activeInstantGroup&&<section className="mb-3 space-y-2 rounded-xl border border-primary/30 bg-card p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">You have an unfinished order</h2>{instantStatus.data?.total!=null&&<strong>{formatGHC(instantStatus.data.total)}</strong>}</div><p className="text-sm text-muted-foreground">{legacyBlocksCheckout?"Your earlier payment needs confirmation. Do not pay again. You can leave checkout and return later.":"Your previous pickup payment is awaiting review. Do not pay for the same purchase again. You may check its status separately."}</p><Button type="button" className="w-full" onClick={()=>setFocusedInstant({account:pickupAccount,group:activeInstantGroup})}>Manage existing order</Button></section>}
         {ownProduct&&<div role="alert" className="mb-3 rounded-lg border border-border bg-card p-3 text-sm font-semibold">You cannot purchase products from your own shop. <Link to="/cart" search={{mode}} className="text-primary underline">Review cart</Link></div>}
         {(cartIssue||deliveryIssue||addressError)&&<div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-sm"><span>{cartIssue??deliveryIssue??"Could not load delivery addresses"}</span>{cartIssue?<Link to="/cart" search={{mode}} className="min-h-11 inline-flex items-center text-primary font-semibold">Review cart</Link>:addressError?<button type="button" onClick={()=>void retryAddresses()} className="min-h-11 font-semibold text-primary">Retry addresses</button>:<button type="button" onClick={()=>window.location.reload()} className="min-h-11 font-semibold text-primary">Refresh</button>}</div>}
@@ -866,15 +867,15 @@ function Checkout() {
           {/* ============ LEFT COLUMN – Form ============ */}
           <div className="min-w-0 space-y-4">
             {/* Delivery methods remain available before an address is saved. */}
-            <section id="delivery-section" className={cn("min-w-0 overflow-hidden rounded-lg bg-card", mobileStep !== "delivery" && "hidden")}>
+            <section id="delivery-section" className={cn("reference-delivery-choice min-w-0 overflow-hidden rounded-lg bg-card", mobileStep !== "delivery" && "hidden")}>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Truck size={18} className="text-primary" /></div>
                 <div><h2 className="text-sm font-semibold">How would you like to receive it?</h2><p className="text-xs text-muted-foreground">Choose delivery or pickup</p></div>
               </div>
-              <div className="grid min-w-0 grid-cols-2 gap-0 border-b border-border">
+              <div className="reference-delivery-tabs grid min-w-0 grid-cols-2 gap-0 border-b border-border">
                 {([
-                  { v: "door", icon: Truck, title: "Door delivery", sub: selected ? deliveryDateLabel : "Choose your address", fee: shipping },
-                  { v: "pickup", icon: Store, title: "Shop pickup", sub: stations.length ? `${stations.length} available` : cartSellerIds.length>1?"One seller per direct pickup":"Not available", fee: null },
+                  { v: "pickup", icon: Store, title: "Shop Pickup", sub: stations.length ? `${stations.length} available` : cartSellerIds.length>1?"One seller per direct pickup":"Not available", fee: null },
+                  { v: "door", icon: Truck, title: "Door Delivery", sub: selected ? deliveryDateLabel : "Choose your address", fee: shipping },
                 ] as const).map((o) => {
                   const on = !partnerMode && deliveryType === o.v;
                   return (
@@ -889,13 +890,13 @@ function Checkout() {
                 })}
                 {instantStatus.data?.enabled===true&&!isFoodOrder&&!foodPending&&!foodError&&cartSellerIds.length>0&&cart.every(c=>!!c.product.sellerId)&&<button type="button" aria-pressed={partnerMode} disabled={paying||!!momoOrder||!!momoStage} onClick={()=>{setPartnerMode(true);setPickupStation("");setMobileStep("delivery");}} className={cn("relative col-span-full flex min-h-20 flex-col items-start gap-1 rounded-lg border-2 p-3 text-left",partnerMode?"border-primary bg-primary-soft":"border-border hover:border-primary/40")}><MapPin size={20} className="text-primary"/><span className="text-sm font-semibold">Kivora Pickup Station</span><span className="text-[11px] text-muted-foreground">Collect at an approved partner station · choose by shop below</span>{partnerMode&&<Check size={16} className="absolute right-3 top-3 text-primary"/>}</button>}
               </div>
-              <div className="p-4">
+              <div className="reference-delivery-options p-4">
                 {partnerMode ? <div className="space-y-2 text-sm">{partnerLocation?<p>Partnered pickup stations in <strong>{partnerLocation.region}</strong>. Choose your preferred collection point. Charges are confirmed by quotation.</p>:<><p>Select or save your delivery address first to find pickup stations in your location.</p><Button type="button" variant="outline" onClick={()=>document.getElementById("address-section")?.scrollIntoView({block:"start"})}>Choose delivery address</Button></>}</div> : deliveryType === "door" ? (
                   <div className="flex gap-3 text-sm"><Truck className="shrink-0 text-primary" size={22} /><div><p className="font-semibold">Delivered to your address</p><p className="mt-1 text-xs text-muted-foreground">{selected ? zone.label+" · "+deliveryDateLabel : "Choose your address to confirm delivery"}</p></div></div>
                 ) : stations.length === 0 ? (
                   <div className="py-5 text-center"><Store size={48} strokeWidth={1.2} className="mx-auto text-muted-foreground" /><p className="mt-3 text-sm font-semibold">Shop pickup unavailable</p><p className="mx-auto mt-2 max-w-xs text-xs text-muted-foreground">This seller does not currently offer shop pickup.</p><Button variant="outline" className="mt-4" onClick={() => setDeliveryType("door")}><Truck size={16} />Use Door Delivery</Button></div>
                 ) : (
-                  <div className="space-y-2">{stations.map((station) => <div key={station.id}><Button key={station.id} variant="outline" aria-pressed={pickupStation === station.label} onClick={() => setPickupStation(station.label)} className={cn("h-auto w-full justify-between whitespace-normal px-3 py-3 text-left", pickupStation === station.label && "border-primary bg-primary-soft")}><span className="min-w-0"><span className="block text-sm font-semibold">{station.label}</span><span className="block text-xs text-muted-foreground">{station.shop} · {station.region}</span></span><span className="shrink-0 text-sm">{formatGHC(station.fee)}</span></Button>{station.point?<details className="mt-3"><summary className="cursor-pointer py-2 text-base font-semibold text-primary">View shop on map</summary><PickupMap key={station.point.lat+","+station.point.lng} point={station.point}/></details>:<p className="mt-1 text-xs text-muted-foreground">Map pin not provided by this seller.</p>}</div>)}</div>
+                  <div className="space-y-2">{stations.map((station) => <div key={station.id}><Button key={station.id} variant="outline" aria-pressed={pickupStation === station.label} onClick={() => setPickupStation(station.label)} className={cn("reference-pickup-option h-auto w-full justify-between whitespace-normal px-3 py-3 text-left", pickupStation === station.label && "border-primary bg-primary-soft")}><span className="reference-radio shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{station.label}</span><span className="block text-xs text-muted-foreground">{station.shop} · {station.region}</span></span><span className="shrink-0 text-sm">{formatGHC(station.fee)}</span></Button>{station.point?<details className="mt-3"><summary className="cursor-pointer py-2 text-base font-semibold reference-checkout-link">View shop on map</summary><PickupMap key={station.point.lat+","+station.point.lng} point={station.point}/></details>:<p className="mt-1 text-xs text-muted-foreground">Map pin not provided by this seller.</p>}</div>)}</div>
                 )}
               </div>
             </section>
@@ -947,7 +948,7 @@ function Checkout() {
             {/* ---- Delivery Address ---- */}
             <section
               id="address-section"
-              className={cn("min-w-0 overflow-hidden rounded-lg bg-card", mobileStep !== "details" && "hidden")}
+              className={cn("reference-address-section min-w-0 overflow-hidden rounded-lg bg-card", mobileStep !== "details" && "hidden")}
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
@@ -1118,7 +1119,7 @@ function Checkout() {
                       type="button"
                       onClick={submitNewAddress}
                       disabled={saveAddress.isPending}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground py-3 text-sm font-semibold text-background transition hover:opacity-90 disabled:opacity-60"
+                      className="flex w-full items-center justify-center gap-2 rounded bg-primary py-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
                     >
                       {saveAddress.isPending ? (
                         <>
@@ -1134,16 +1135,31 @@ function Checkout() {
             </section>
 
             {/* ---- Payment Method ---- */}
-            {mobileStep === "payment" && <button type="button" onClick={() => { setLeavePayment(true); }} className="mb-1 inline-flex min-h-11 items-center gap-2 text-base font-semibold text-primary"><ArrowLeft size={16}/> Review order</button>}
-            {mobileStep==="payment"&&<section className="rounded-lg bg-card p-5 text-left"><p className="text-base text-muted-foreground">Amount {paymentMethod==="cod"?(collectionMode?"due at collection":"due on delivery"):"to pay"}</p><p className="mt-2 text-3xl font-bold text-primary">{formatGHC(amountDue)}</p></section>}
-            {mobileStep === "review" && selected && <section className="min-w-0 rounded-lg border border-border bg-card p-3 sm:p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1"><h2 className="flex items-center gap-2 text-sm font-semibold"><MapPin size={17} className="shrink-0 text-primary"/> {deliveryType === "pickup" ? "Pickup details" : "Deliver to"}</h2><p className="mt-2 break-words text-sm font-semibold">{selected.full_name}</p><p className="mt-1 break-words text-xs text-muted-foreground">{deliveryType === "pickup" ? pickupStation : `${selected.address}, ${selected.city}, ${selected.region}`}</p><p className="mt-1 break-words text-xs text-muted-foreground">{selected.phone}</p></div><button type="button" onClick={() => { goStep("details"); }} className="min-h-11 shrink-0 text-xs font-semibold text-primary">Edit</button></div></section>}
-            <section className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "payment" && "hidden")}>
+            {mobileStep==="review"&&<div className="reference-review-top">
+              <div className="reference-checkout-terms bg-card px-4 py-3 text-sm">If you proceed, you are accepting our <Link to="/terms" target="_blank" rel="noopener noreferrer" className="reference-checkout-link">Terms &amp; Conditions</Link>.</div>
+              <section className="reference-review-summary bg-card">
+                <h2 className="border-b border-border px-4 py-2 text-sm font-medium text-muted-foreground">Order summary</h2>
+                <div className="space-y-2 px-4 py-3 text-base">
+                  <div className="flex justify-between gap-2"><span>Item's total ({itemCount})</span><strong className="font-medium">{formatGHC(itemsTotal)}</strong></div>
+                  <div className="flex justify-between gap-2"><span>Shipping fees{!feesConfirmed?" (est.)":""}</span><strong className="font-medium">{formatGHC(shipping)}</strong></div>
+                  {discount>0&&<div className="flex justify-between gap-2 text-success-ink"><span>Coupon</span><span>−{formatGHC(discount)}</span></div>}
+                  {appliedStoreCredit>0&&<div className="flex justify-between gap-2 text-success-ink"><span>Store credit</span><span>−{formatGHC(appliedStoreCredit)}</span></div>}
+                  <div className="flex justify-between gap-2 border-t border-border pt-2 font-semibold"><span>{feesConfirmed?"Total":"Estimated total"}</span><span className="text-lg">{formatGHC(amountDue)}</span></div>
+                </div>
+              </section>
+            </div>}
+            {mobileStep==="payment"&&<div className="reference-payment-intro">
+              <div className="flex items-center gap-2 bg-card px-5 py-4"><img src={kivoraIcon} alt="" className="h-8 w-8 object-contain"/><strong className="text-xl">Kivora</strong><span className="ml-auto text-xs text-muted-foreground">Secure payment · Moolre</span></div>
+              <div className="flex items-center justify-between px-4 py-3 text-sm font-medium text-muted-foreground"><span>ORDER SUMMARY</span><button type="button" onClick={()=>setLeavePayment(true)} className="reference-checkout-link">SEE DETAILS &gt;</button></div>
+              <section className="reference-payment-total mx-3 flex items-center justify-between gap-2 rounded bg-card px-4 py-5"><span className="text-sm font-medium">{paymentMethod==="cod"?(collectionMode?"DUE AT COLLECTION":"DUE ON DELIVERY"):"TOTAL TO PAY"}</span><strong className="reference-checkout-link text-lg">{formatGHC(amountDue)}</strong></section>
+            </div>}
+            <section className={cn("reference-payment-methods min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "payment" && "hidden")}>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   <CreditCard size={18} className="text-primary" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold tracking-normal">Choose how to pay</h2>
+                  <h2 className="text-lg font-semibold tracking-normal">Choose a payment method</h2>
                   <p className="text-xs text-muted-foreground">Choose a trusted way to complete your order</p>
                 </div>
               </div>
@@ -1151,8 +1167,8 @@ function Checkout() {
               <div className="min-w-0 space-y-4 p-4 sm:p-5">
                 <div className="hidden"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white"><ShieldCheck size={23} className="text-success" /></div><div className="min-w-0"><p className="text-sm font-semibold">Protected payment process</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Your payment request is handled by Moolre. You approve it securely on your own phone.</p></div></div>
                 {/* Mobile Money (Moolre) */}
-                <div className={cn("rounded-lg border-2 transition", paymentMethod === "online" ? "border-primary bg-primary/5" : "border-border")}>
-                  <button type="button" aria-pressed={paymentMethod === "online"} onClick={() => { setPaymentMethod("online"); if (!momoPhone && selected?.phone) { setMomoPhone(selected.phone); setMomoNet(guessNet(selected.phone)); } }} className="flex w-full items-start gap-3.5 px-4 py-3.5 text-left">
+                <div className={cn("reference-payment-option rounded-lg border-2 transition", paymentMethod === "online" ? "border-primary bg-primary/5" : "border-border")}>
+                  <button type="button" aria-pressed={paymentMethod === "online"} onClick={() => { setPaymentMethod("online"); if (!momoPhone && selected?.phone) { setMomoPhone(selected.phone); setMomoNet(guessNet(selected.phone)); } }} className="reference-payment-radio flex w-full items-start gap-3.5 px-4 py-3.5 text-left">
                     <div className={cn("mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", paymentMethod === "online" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}><Smartphone size={20} /></div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1166,7 +1182,7 @@ function Checkout() {
                     <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">
                       <div className="grid min-w-0 grid-cols-1 gap-2">
                         {MOMO_NETS.map((n) => (
-                          <button key={n.id} type="button" aria-pressed={momoNet === n.id} onClick={() => setMomoNet(n.id)} className={cn("flex min-h-14 min-w-0 flex-row items-center justify-start gap-2 rounded-lg border-2 px-2 py-2 text-base font-semibold transition", momoNet === n.id ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40")}>
+                          <button key={n.id} type="button" aria-pressed={momoNet === n.id} onClick={() => setMomoNet(n.id)} className={cn("reference-network-choice flex min-h-14 min-w-0 flex-row items-center justify-start gap-2 rounded-lg border-2 px-2 py-2 text-base font-semibold transition", momoNet === n.id ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40")}>
                             <NetworkLogo network={n.id} />
                             <span className="min-w-0 break-words text-foreground">{n.label}</span>
                             {momoNet === n.id && <span className="text-[9px] font-bold uppercase tracking-wide text-primary">Selected</span>}
@@ -1197,7 +1213,7 @@ function Checkout() {
                   disabled={!codAllowed}
                   aria-pressed={paymentMethod === "cod"}
                   className={cn(
-                    "relative flex h-auto w-full justify-start items-start gap-3.5 whitespace-normal rounded-lg border-2 px-4 py-3.5 text-left transition",
+                    "reference-payment-radio reference-payment-option relative flex h-auto w-full justify-start items-start gap-3.5 whitespace-normal rounded-lg border-2 px-4 py-3.5 text-left transition",
                     !codAllowed
                       ? "cursor-not-allowed border-border opacity-50"
                       : paymentMethod === "cod"
@@ -1255,7 +1271,7 @@ function Checkout() {
             </section>
 
             {/* ---- Coupon ---- */}
-            <section className={cn("min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "review" && "hidden")}>
+            <section className={cn("reference-checkout-coupon min-w-0 overflow-hidden rounded-lg border border-border bg-card", mobileStep !== "review" && "hidden")}>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4 md:px-5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   <TicketPercent size={18} className="text-primary" />
@@ -1299,7 +1315,7 @@ function Checkout() {
                       type="button"
                       onClick={applyCoupon}
                       disabled={checkingCoupon || !couponInput.trim()}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2.5 text-base font-semibold text-primary transition disabled:opacity-50"
                     >
                       {checkingCoupon && <Loader2 size={14} className="animate-spin" />}
                       Apply
@@ -1310,22 +1326,22 @@ function Checkout() {
             </section>
 
             {/* Mobile-only order summary (appears above sticky bar) */}
-            {!partnerMode&&mobileStep==="review"&&<section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
-              <div className="p-4">
-                {renderOrderSummary()}
-              </div>
-            </section>}
+            {!partnerMode&&mobileStep==="review"&&<>
+              <section className="reference-review-method bg-card"><div className="flex items-center justify-between border-b border-border px-4 py-2"><h2 className="text-sm font-medium text-muted-foreground">Payment Method</h2><button type="button" className="text-base font-medium text-primary" onClick={advanceToPayment}>Change</button></div><div className="flex items-center gap-2 px-4 py-3"><Smartphone size={22} className="text-primary"/><span className="font-medium">Choose payment method on next screen</span></div></section>
+              {selected&&<section className="reference-review-method bg-card"><div className="flex items-center justify-between border-b border-border px-4 py-2"><h2 className="text-sm font-medium text-muted-foreground">Delivery</h2><button type="button" onClick={()=>goStep("delivery")} className="text-base font-medium text-primary">Change</button></div><div className="space-y-2 px-4 py-3"><div className="flex items-start gap-2">{deliveryType==="pickup"?<Store size={22} className="shrink-0 text-primary"/>:<Truck size={22} className="shrink-0 text-primary"/>}<div><p className="font-medium">{deliveryType==="pickup"?"Seller Shop Pickup":"Door Delivery"} <span className="reference-shopping-discount">{formatGHC(shipping)}</span></p>{deliveryType==="door"&&<p className="text-sm">Estimated delivery: <strong>{deliveryDateLabel}</strong></p>}</div></div><div className="flex gap-2 rounded border border-border p-2"><MapPin size={20} className="shrink-0 text-muted-foreground"/><div className="min-w-0 break-words text-sm"><p className="font-medium">{deliveryType==="pickup"?pickupStation:selected.full_name}</p><p className="text-muted-foreground">{deliveryType==="pickup"?selected.full_name:selected.address}</p><p className="text-muted-foreground">{deliveryType==="pickup"?stations.find(s=>s.label===pickupStation)?.region:selected.city+", "+selected.region}</p><p className="text-muted-foreground">{selected.phone}</p><button type="button" onClick={()=>goStep("details")} className="reference-checkout-link mt-1">Edit contact details</button></div></div></div></section>}
+              <details className="reference-shipment-summary bg-card" open={storeCreditBalance>0||undefined}><summary className="cursor-pointer px-4 py-3 text-sm font-medium">Shipment details · {itemCount} item{itemCount===1?"":"s"}{storeCreditBalance>0?" · Store credit":""}</summary><div className="border-t border-border p-4">{renderOrderSummary()}</div></details>
+            </>}
           </div>
 
         </div>
       </div>
 
-      {!partnerMode&&<div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+      {!partnerMode&&<div className="reference-checkout-footer fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-xl px-4 py-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{(mobileStep === "delivery" || mobileStep==="details") ? "Estimated amount" : "Amount due"} ({itemCount} items)</span><span className="text-lg font-bold">{formatGHC(amountDue)}</span></div>
-          {mobileStep === "delivery" ? <Button className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={selectDelivery}>Continue<ChevronRight size={16} /></Button> : mobileStep==="details" ? <Button className="h-14 w-full text-base font-bold" disabled={saveAddress.isPending} onClick={continueToPayment}>Review order<ChevronRight size={16}/></Button> : mobileStep==="review" ? <Button className="h-12 w-full text-base font-bold" disabled={!!deliveryBlocker||checkingCoupon} onClick={advanceToPayment}>Continue to payment<ChevronRight size={16}/></Button> : <>
+          {mobileStep === "delivery" ? <Button className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold" disabled={partnerMode || paying || saveAddress.isPending} onClick={selectDelivery}>{deliveryType==="pickup"?"Select Shop Pickup":"Select Door Delivery"}</Button> : mobileStep==="details" ? <Button className="h-14 w-full text-base font-bold" disabled={saveAddress.isPending} onClick={continueToPayment}>Review order</Button> : mobileStep==="review" ? <Button className="h-12 w-full text-base font-bold" disabled={!!deliveryBlocker||checkingCoupon} onClick={advanceToPayment}>Continue to Payment</Button> : <>
             {blocker && <p className="mb-2 text-xs text-danger-ink">{blocker}</p>}
-            <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · "+cashLabel) : amountDue <= 0 ? "Confirm order · Store credit" : `Pay ${formatGHC(amountDue)} with MoMo`}</>}</Button>
+            <Button onClick={pay} disabled={paying || !!blocker || !!momoOrder || !!momoStage} className="min-h-14 h-auto w-full whitespace-normal rounded-lg px-3 py-3 text-base font-bold">{paying ? <><Loader2 size={18} className="animate-spin" />Processing…</> : <><Lock size={16} />{paymentMethod === "cod" ? (amountDue <= 0 ? "Confirm Order · Store Credit" : "Confirm order · "+cashLabel) : amountDue <= 0 ? "Confirm order · Store credit" : `PAY NOW: ${formatGHC(amountDue)}`}</>}</Button>
           </>}
         </div>
       </div>}
@@ -1419,7 +1435,7 @@ function AddressCard({
   return (
     <div
       className={cn(
-        "rounded-lg border-2 transition",
+        "reference-address-card rounded-lg border-2 transition",
         selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/30",
       )}
     >
@@ -1494,7 +1510,7 @@ function Field({
     error ? "border-destructive" : "border-border",
   );
   return (
-    <div>
+    <div className="reference-address-field">
       <label htmlFor={id} className="mb-2 block text-sm font-medium text-foreground">{label}</label>
       {textarea ? (
         <textarea
