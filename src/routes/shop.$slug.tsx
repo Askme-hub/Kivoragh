@@ -199,8 +199,8 @@ function StorePage() {
     store.verification_status === "verified";
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl px-3 pb-8 pt-3 sm:px-6 sm:pt-5">
-      <div className="mb-3 flex items-center gap-3">
+    <div className="reference-legacy-page mx-auto w-full min-w-0 max-w-6xl px-3 pb-8 pt-3 sm:px-6 sm:pt-5">
+      <div className="mb-3 hidden items-center gap-3 md:flex">
         <button type="button" aria-label="Go back" onClick={() => { if (router.history.canGoBack()) router.history.back(); else void router.navigate({ to: "/" }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={20}/></button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">Seller storefront</span>
       </div>
