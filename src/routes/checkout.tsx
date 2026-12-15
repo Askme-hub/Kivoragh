@@ -86,16 +86,17 @@ const MOMO_NETS: { id: MomoNet; label: string }[] = [
   { id: "AT", label: "AT Money" },
 ];
 
+// Brand artwork cropped from the supplied network reference; no custom wordmarks.
+const NETWORK_LOGOS: Record<MomoNet, string> = {
+  MTN: "/assets/payment-mtn.svg",
+  TELECEL: "/assets/payment-telecel.svg",
+  AT: "/assets/payment-at.svg",
+};
+
 function NetworkLogo({ network }: { network: MomoNet }) {
-  if (network === "MTN") return (
-    <span className="flex h-9 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#ffcc00]"><img src="/assets/mtn-momo-logo.jpg" alt="MTN MoMo" className="h-full w-full object-contain" /></span>
-  );
-  if (network === "TELECEL") return (
-    <span className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-[#e21d36] text-[11px] font-black tracking-tight text-white">telecel</span>
-  );
   return (
-    <span className="flex h-9 w-12 items-center justify-center rounded-lg bg-white text-[19px] font-black italic tracking-tighter">
-      <span className="text-[#ed1c24]">A</span><span className="text-[#1769aa]">T</span>
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-black/5 bg-white">
+      <img src={NETWORK_LOGOS[network]} alt="" width={64} height={64} className="h-full w-full object-contain" />
     </span>
   );
 }
