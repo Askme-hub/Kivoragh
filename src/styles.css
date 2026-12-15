@@ -1670,3 +1670,11 @@ html.dark[data-portal="pickup"] {
   .reference-settings-overview > section { border-radius: 0; }
   .reference-settings-overview h2 { min-height: 32px; }
 }
+
+/* App-first storefront: website footer is only for regular desktop browser tabs. */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
+  .storefront-browser-footer { display: none !important; }
+}
+@media (max-width: 767px) {
+  .storefront-browser-footer { display: none !important; }
+}
