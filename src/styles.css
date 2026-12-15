@@ -1794,3 +1794,76 @@ html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030
   :is(.reference-catalogue,.reference-shop) .product-card > div:nth-child(2) > a { font-size: 16px; line-height: 1.4; min-height: 2.8em; font-weight: 400; }
   :is(.reference-catalogue,.reference-shop) .product-card > div:nth-child(2) > p { font-size: 20px; font-weight: 700; }
 }
+
+/* Homepage post-banner essentials — compact editorial quick actions, no saturated blocks. */
+.marketplace-products .home-quick-links {
+  padding: 14px;
+  background: var(--card);
+  border-radius: 12px;
+  font-family: var(--font-sans);
+  color: var(--foreground);
+}
+.home-quick-links-heading { margin-bottom: 12px; }
+.home-quick-links-heading h2 { font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: normal; }
+.home-quick-links-heading p { margin-top: 4px; color: var(--muted-foreground); font-size: 13px; line-height: 1.35; }
+.home-quick-links-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.home-quick-card {
+  --quick-accent: #a84b08;
+  --quick-icon: #ffe4c8;
+  --quick-surface: #fff7ee;
+  --quick-border: #f3e5d5;
+  display: flex;
+  min-width: 0;
+  min-height: 84px;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--quick-border);
+  border-radius: 9px;
+  background: var(--quick-surface);
+  color: var(--foreground);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.home-quick-card[data-tone="delivery"] { --quick-accent: #126752; --quick-icon: #d7eee6; --quick-surface: #f2f8f5; --quick-border: #e0ede6; }
+.home-quick-card[data-tone="support"] { --quick-accent: #365a86; --quick-icon: #dee9f7; --quick-surface: #f3f6fb; --quick-border: #e2e8f1; }
+.home-quick-card[data-tone="food"] { --quick-accent: #956018; --quick-icon: #f8e6b9; --quick-surface: #fffaef; --quick-border: #f1e8d3; }
+.home-quick-icon { display: grid; width: 46px; height: 46px; flex-shrink: 0; place-items: center; border-radius: 13px; background: var(--quick-icon); color: var(--quick-accent); }
+.home-quick-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+.home-quick-copy strong { font-size: 15px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.home-quick-copy > span { color: var(--muted-foreground); font-size: 12px; font-weight: 400; line-height: 1.25; overflow-wrap: anywhere; }
+.home-quick-arrow { color: var(--quick-accent); flex-shrink: 0; }
+.home-quick-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (hover: hover) { .home-quick-card:hover { border-color: var(--quick-accent); } }
+.home-quick-card:active { background: var(--quick-icon); }
+.dark .home-quick-card { --quick-surface: var(--muted); --quick-border: var(--border); }
+.dark .home-quick-copy > span { color: var(--muted-foreground); }
+.dark .home-quick-arrow { color: var(--muted-foreground); }
+@media (max-width: 767px) {
+  .marketplace-products .home-quick-links { padding: 12px; }
+  .marketplace-products .home-quick-links-heading h2 { font-size: 18px; }
+  .home-quick-links-heading { margin-bottom: 10px; }
+  .home-quick-card { min-height: 80px; padding: 9px; gap: 8px; }
+  .home-quick-icon { width: 40px; height: 40px; border-radius: 11px; }
+  .home-quick-icon svg { width: 24px; height: 24px; }
+  .home-quick-copy strong { font-size: 14px; }
+  .home-quick-copy > span { font-size: 11px; }
+  .home-quick-arrow { display: none; }
+}
+@media (max-width: 350px) {
+  .marketplace-products .home-quick-links { padding: 9px; }
+  .home-quick-card { padding: 7px; gap: 6px; }
+  .home-quick-icon { width: 34px; height: 34px; border-radius: 9px; }
+  .home-quick-icon svg { width: 21px; height: 21px; }
+  .home-quick-copy strong { font-size: 13px; }
+}
+@media (min-width: 768px) {
+  .home-quick-links-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+}
+@media (min-width: 1024px) {
+  .marketplace-products .home-quick-links { padding: 18px; }
+  .home-quick-card { min-height: 96px; padding: 14px; gap: 12px; }
+  .home-quick-icon { width: 52px; height: 52px; }
+  .home-quick-copy strong { font-size: 16px; }
+  .home-quick-copy > span { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .home-quick-card { transition: none; } }
