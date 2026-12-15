@@ -39,24 +39,24 @@ function RecentlyViewed() {
   });
 
   return (
-    <div className="pb-10">
+    <div className="reference-account-screen mx-auto max-w-5xl pb-10">
       <PageHeader title="Recently Viewed" />
-      <div className="max-w-5xl mx-auto p-4">
+      <div className="max-w-5xl mx-auto p-3">
         {ids && ids.length > 0 && (
           <div className="mb-3 flex justify-end">
-            <button onClick={() => { clearRecentlyViewed(); setIds([]); }} className="text-xs font-semibold text-primary">Clear history</button>
+            <button onClick={() => { clearRecentlyViewed(); setIds([]); }} className="min-h-11 px-2 text-sm font-medium text-primary">Clear history</button>
           </div>
         )}
         {ids && ids.length === 0 && (
           <div className="py-16 text-center">
             <p className="text-sm text-muted-foreground">Products you open will show up here.</p>
-            <Link to="/" className="mt-4 inline-block rounded-xl bg-primary px-6 py-3 font-bold text-primary-foreground">Start shopping</Link>
+            <Link to="/" className="mt-4 inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-3 font-medium text-primary-foreground">Start shopping</Link>
           </div>
         )}
-        {isLoading && ids && ids.length > 0 && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {isLoading && ids && ids.length > 0 && <div role="status" aria-label="Loading recently viewed products" className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">{Array.from({length:4},(_,i)=><div key={i} className="h-56 animate-pulse rounded-lg bg-card"/> )}</div>}
         {ids&&ids.length>0&&!isLoading&&isError&&<button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Could not load history. Retry</button>}
         {ids&&ids.length>0&&!isLoading&&!isError&&!data.length&&<p className="py-8 text-sm text-muted-foreground">None of your recently viewed products are available right now.</p>}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
           {data.map((p) => <ProductCard key={p.id} product={p} />)}
         </div>
       </div>
