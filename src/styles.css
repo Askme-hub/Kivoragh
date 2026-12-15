@@ -93,8 +93,8 @@
   --color-marketplace-band-foreground: var(--marketplace-band-foreground);
   --color-product-backdrop: var(--product-backdrop);
 
-  --font-sans: "Figtree", system-ui, sans-serif;
-  --font-display: "Outfit", "Figtree", system-ui, sans-serif;
+  --font-sans: "Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 /* =========================================
@@ -892,13 +892,7 @@
   --card-foreground: #292929;
   --muted-foreground: #626262;
   --radius: 0.5rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  --font-display: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
 }
 .dark .storefront-shell {
   --background: #171717;
@@ -927,8 +921,8 @@
   animation: none;
   content: none;
 }
-.storefront-shell .animate-pulse {
-  animation: none;
+@media (prefers-reduced-motion: reduce) {
+  .storefront-shell .animate-pulse { animation: none; }
 }
 @media (max-width: 767px) {
   .storefront-shell [class*="backdrop-blur"] {
@@ -1121,7 +1115,7 @@ html.dark[data-portal="pickup"] {
 @media (max-width: 767px) {
   .storefront-shell:has(.marketplace-products) {
     background: var(--card);
-    font-family: "Ubuntu", "Figtree", system-ui, sans-serif;
+    font-family: var(--font-sans);
   }
   .storefront-shell:has(.marketplace-products) > header {
     background: var(--card);
@@ -1152,7 +1146,7 @@ html.dark[data-portal="pickup"] {
     overflow: hidden;
   }
   .marketplace-products h2 {
-    font-family: "Ubuntu", "Figtree", system-ui, sans-serif;
+    font-family: var(--font-sans);
     font-size: 25px;
     font-weight: 800;
     letter-spacing: 0;
@@ -1243,7 +1237,7 @@ html.dark[data-portal="pickup"] {
   .marketplace-products .product-card {
     border-radius: 12px; border: 1px solid var(--border); box-shadow: none;
     color: var(--card-foreground); background: var(--card);
-    font-family: "Ubuntu", "Figtree", system-ui, sans-serif;
+    font-family: var(--font-sans);
   }
   .marketplace-products .product-card:hover { transform: none; box-shadow: none; }
   .marketplace-products .product-card-image { aspect-ratio: 1; background: #fff; border-bottom: 1px solid var(--border); }
@@ -1302,7 +1296,7 @@ html.dark[data-portal="pickup"] {
 /* Mobile reference pass: use the reference proportions at a 360px viewport. */
 @media (max-width: 767px) {
   .storefront-shell:has(.marketplace-products) {
-    --home-reference-font: "Ubuntu", "Figtree", system-ui, sans-serif;
+    --home-reference-font: var(--font-sans);
     font-family: var(--home-reference-font);
   }
   .storefront-shell:has(.marketplace-products) > header > div { min-height: 64px; padding: 8px; }
@@ -1374,7 +1368,7 @@ html.dark[data-portal="pickup"] {
 }
 @media (max-width: 767px) {
   .reference-mobile-header, .reference-category-browser, .reference-cart, .reference-wishlist, .mobile-bottom-nav {
-    font-family: "Ubuntu", "Figtree", system-ui, sans-serif;
+    font-family: var(--font-sans);
   }
   .reference-mobile-header > div { min-height: 64px; padding: 8px; gap: 8px; }
   .reference-mobile-header a[aria-label="Search on Kivora"] { height: 48px; padding: 0 17px; gap: 14px; }
@@ -1435,7 +1429,7 @@ html.dark[data-portal="pickup"] {
 .reference-product-link { color: #326db3; }
 .dark .reference-product-link { color: #91bcff; }
 @media (max-width: 767px) {
-  .reference-account, .reference-product { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+  .reference-account, .reference-product { font-family: var(--font-sans); }
   html:not(.dark) .reference-account, html:not(.dark) .reference-product { background: #f0f0f0; color: #303030; }
   .reference-account { margin: 0; }
   .reference-account-profile { padding: 18px 16px 0; }
@@ -1503,7 +1497,7 @@ html.dark[data-portal="pickup"] {
 .reference-checkout-link { color: #326db3; }
 .dark .reference-checkout-link { color: #91bcff; }
 @media (max-width: 767px) {
-  .reference-checkout { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+  .reference-checkout { font-family: var(--font-sans); }
   html:not(.dark) .reference-checkout { background: #f0f0f0; color: #303030; }
   html:not(.dark) .reference-checkout-payment, html:not(.dark) .reference-payment-processing { background: #f4f5fa; }
   .reference-checkout-header > div:first-child { padding: 8px 12px; min-height: 64px; gap: 10px; }
@@ -1570,7 +1564,7 @@ html.dark[data-portal="pickup"] {
   .reference-payment-leave h2 { font-size: 20px; font-weight: 400; line-height: 1.2; }
   .reference-payment-leave p { font-size: 18px; line-height: 1.25; }
   .reference-payment-leave button { font-size: 14px; font-weight: 400; }
-  .reference-payment-processing { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+  .reference-payment-processing { font-family: var(--font-sans); }
   .reference-payment-processing > div { margin-top: 8px; box-shadow: 0 2px 8px #00000008; }
 }
 
@@ -1590,7 +1584,7 @@ html.dark[data-portal="pickup"] {
 .reference-status-step.success .reference-status-marker { background: #67ac24; }
 .reference-status-step.closed .reference-status-marker { background: #747477; }
 @media (max-width: 767px) {
-  .reference-orders, .reference-order-detail, .reference-item-status { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; min-height: calc(100dvh - 64px - env(safe-area-inset-top)); }
+  .reference-orders, .reference-order-detail, .reference-item-status { font-family: var(--font-sans); min-height: calc(100dvh - 64px - env(safe-area-inset-top)); }
   html:not(.dark) :is(.reference-orders,.reference-order-detail,.reference-item-status) { background: #f0f0f0; color: #303030; }
   .reference-orders-title { min-height: 48px; margin: 0; padding: 10px 16px; background: var(--card); }
   .reference-orders-title h1 { font-size: 24px; line-height: 1.2; font-weight: 700; }
@@ -1634,7 +1628,7 @@ html.dark[data-portal="pickup"] {
 }
 
 /* Customer account secondary pages: consistent reference typography and proportions. */
-.reference-account-screen { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+.reference-account-screen { font-family: var(--font-sans); }
 .reference-account-primary { box-shadow: 0 3px 6px #0002; }
 .reference-push-switch { display: flex; align-items: center; flex-shrink: 0; width: 52px; height: 26px; border-radius: 999px; padding: 3px; background: #a6a6a6; transition: background .15s; }
 .reference-push-switch.is-on { background: var(--primary); justify-content: flex-end; }
@@ -1686,9 +1680,9 @@ html:not(.dark) .reference-payment-result { background: #f4f5f7; }
 .reference-payment-result button:focus-visible, .reference-payment-result a:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 
 /* App-style customer and seller messaging. Keep keyboard viewport sizing on mobile. */
-.reference-messages { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+.reference-messages { font-family: var(--font-sans); }
 .reference-messages-layout > div { min-height: 0; }
-.reference-chat-thread { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+.reference-chat-thread { font-family: var(--font-sans); }
 .reference-chat-header { min-height: 64px; }
 .reference-chat-history { background: var(--muted); }
 html:not(.dark) .reference-chat-history { background: #f3f3f3; }
@@ -1710,4 +1704,59 @@ html:not(.dark) .reference-chat-history { background: #f3f3f3; }
   .reference-messages-layout { min-height: 380px; }
   .reference-chat-thread { height: 100% !important; position: relative; }
   .reference-messages-layout > div { border-radius: 12px; }
+}
+
+/* Shared Kivora design standard — one type system across all routes and portals. */
+html { font-family: var(--font-sans); }
+body { font-synthesis: none; }
+button, input, textarea, select, optgroup { font-family: inherit; }
+.font-display { font-family: var(--font-display); }
+.storefront-shell { --home-reference-font: var(--font-sans); --input: var(--border); }
+html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030; --card-foreground: #303030; --muted: #efefef; }
+.storefront-shell .font-extrabold, .storefront-shell .font-black { font-weight: 700; }
+.storefront-shell :is(h1,h2,h3) { letter-spacing: normal; }
+.storefront-shell .btn-hot { background-image: none; background-color: var(--primary); border-radius: 5px; box-shadow: 0 2px 5px #0002; font-weight: 500; letter-spacing: normal; }
+.storefront-shell .gradient-primary { background-image: none; background-color: var(--primary); }
+.storefront-shell .reference-page-header { background: var(--card); }
+.reference-info-page { line-height: 1.5; }
+.reference-info-section { background: var(--card); border-radius: 6px; }
+.reference-info-section a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.reference-legacy-page { min-width: 0; }
+.storefront-shell .reference-legacy-page :is(section,article,div)[class*="rounded-2xl"][class*="bg-card"],
+.storefront-shell .reference-legacy-page :is(section,article,div)[class*="rounded-3xl"][class*="bg-card"] { border-radius: 8px; box-shadow: none; }
+.storefront-shell .reference-legacy-page :is(button,a)[class*="bg-primary"][class*="rounded-xl"] { border-radius: 5px; }
+.storefront-shell .reference-legacy-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select)[class*="border"] { border-radius: 5px; }
+.storefront-shell .product-card { font-family: var(--font-sans); border-radius: 10px; box-shadow: none; }
+.storefront-shell .product-card > div:nth-child(2) > a { font-weight: 400; }
+.storefront-shell .product-card > div:nth-child(2) > p { font-weight: 700; }
+.storefront-shell .product-card .line-through + span { background: #147b40; color: white; font-weight: 700; }
+.storefront-shell .reference-empty-state > div:first-child { border-radius: 999px; background: var(--card); }
+.storefront-shell .reference-empty-state > a { border-radius: 5px; min-height: 48px; }
+@media (max-width: 767px) {
+  .reference-page-header { min-height: 48px; }
+  .reference-page-header h1 { font-size: 24px; line-height: 1.2; font-weight: 700; }
+  .storefront-shell:has(> .reference-mobile-header) .reference-page-header button[aria-label="Back"] { display: none; }
+  .reference-info-page { padding: 0 0 24px; }
+  .reference-info-page > h1 { min-height: 48px; padding: 10px 16px; background: var(--card); font-size: 24px; line-height: 1.2; }
+  .reference-info-page > p { margin: 8px 0 0; padding: 12px 16px; background: var(--card); font-size: 15px; }
+  .reference-info-page > div { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .reference-info-page > div > section { margin: 0; padding: 16px; border: 0; border-radius: 4px; }
+  .reference-info-section h2 { font-size: 17px; font-weight: 500; }
+  .reference-info-section > div { font-size: 15px; }
+  .storefront-shell .reference-legacy-page { padding-inline: 12px; }
+  .storefront-shell .reference-auth-page { background: var(--card); min-height: 100dvh; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .storefront-shell .reference-auth-page h1 { font-size: 24px; font-weight: 700; }
+  .storefront-shell .reference-auth-page input:not([type=checkbox]):not([type=radio]) { font-size: 16px; min-height: 48px; border-radius: 5px; }
+  .storefront-shell .reference-auth-page button[type="submit"] { min-height: 48px; font-size: 16px; }
+  .storefront-shell .product-card > div:nth-child(2) { padding: 8px; gap: 4px; }
+  .storefront-shell .product-card > div:nth-child(2) > a { font-size: 16px; line-height: 1.4; min-height: 2.8em; }
+  .storefront-shell .product-card > div:nth-child(2) > p { font-size: 19px; line-height: 1.25; letter-spacing: 0; }
+  .storefront-shell .product-card .line-through, .storefront-shell .product-card .line-through + span { font-size: 13px; }
+  .storefront-shell .product-card-add { width: 40px; height: 40px; box-shadow: none; }
+  .storefront-shell .product-card-wishlist { width: 36px; height: 36px; }
+  .storefront-shell .product-card-image { aspect-ratio: 1; }
+  .reference-search-page input[type="search"] { font-size: 16px; }
+  .reference-food-hero { border-radius: 12px; }
+  .reference-food-hero h1 { font-size: 24px; }
+  .reference-food-hero p { font-size: 14px; }
 }
