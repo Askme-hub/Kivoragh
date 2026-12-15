@@ -2,7 +2,7 @@ import { PortalLanding, usePortal } from "@/components/PortalLanding";
 import { useSiteContent, telHref } from "@/lib/site-content";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, ArrowRight, Phone, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Phone, UtensilsCrossed, Truck, Headphones, Clock3, ShoppingBag } from "lucide-react";
 import { HomeProductCard } from "@/components/HomeProductCard";
 import { BannerSlider } from "@/components/BannerSlider";
 import { useProductPreview, useProductsByIds } from "@/lib/products";
@@ -10,6 +10,8 @@ import { useCategories, DEFAULT_CATEGORY_IMAGES, type Category } from "@/lib/cat
 import { useBanners } from "@/lib/banners";
 import { useActiveFlashSale, flashPriceMap } from "@/lib/flash-sales";
 import type { Product } from "@/lib/store";
+import { getRecentSearches } from "@/lib/search-history";
+import { useSearchPages } from "@/lib/catalogue-search";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -75,8 +77,9 @@ function Heading({
         to="/categories"
         search={category ? { c: category } : title === "New arrivals" ? { view: "products" } : {}}
         className="section-link"
+        aria-label={"See all " + title}
       >
-        See all <ChevronRight size={17} />
+        <span className="hidden sm:inline md:inline">See all</span> <ArrowRight size={20} />
       </Link>
     </div>
   );
@@ -149,14 +152,15 @@ function FlashSection() {
       ? "--:--:--"
       : [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60]
           .map((n) => String(n).padStart(2, "0"))
-          .join(":");
+          .map((n, i) => `${n}${["h", "m", "s"][i]}`)
+          .join(" : ");
   return (
     <section className="marketplace-flash-section overflow-hidden rounded-3xl bg-flash text-flash-foreground">
       <div className="flash-heading-row">
         <div>
           <p className="flash-kicker">Limited-time deals</p>
           <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-            {sale.title || "Flash sales"}
+            {sale.title || "Flash Sales"}
           </h2>
         </div>
         <Link
@@ -169,7 +173,8 @@ function FlashSection() {
         </Link>
       </div>
       <div className="flash-timer">
-        <span className="flash-timer-label">Ends in</span>
+        <Clock3 size={16} aria-hidden="true" />
+        <span className="flash-timer-label sr-only">Ends in</span>
         <span className="tabular-nums">{countdown}</span>
       </div>
       {isPending ? (
@@ -249,6 +254,77 @@ function MarketplaceHome() {
       ) : (
         banners.length > 0 && <BannerSlider banners={banners} />
       )}
+      <section className="home-essentials" aria-label="Your essentials">
+        <div className="section-heading px-0">
+          <h2 className="text-xl font-extrabold sm:text-2xl">Your essentials all in one place</h2>
+        </div>
+        <div className="home-essentials-rail grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Link to="/categories" search={{ view: "products" }} className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#e9780b] p-3 font-bold text-white">
+            <span>Shop Kivora</span>
+            <ShoppingBag size={44} strokeWidth={1.6} className="self-center" />
+            <span className="self-center text-xs">Explore products</span>
+          </Link>
+          <Link to="/shipping" className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#177b69] p-3 font-bold text-white">
+            <span>Delivery options</span>
+            <Truck size={44} strokeWidth={1.6} className="self-center" />
+            <span className="self-center text-xs">Door or shop pickup</span>
+          </Link>
+          {site.phone_primary ? (
+            <a href={telHref(site.phone_primary)} className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#be4e77] p-3 font-bold text-white">
+              <span>Call to order</span>
+              <Phone size={44} strokeWidth={1.6} className="self-center" />
+              <span className="self-center text-xs">Speak to us</span>
+            </a>
+          ) : (
+            <Link to="/help" className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#be4e77] p-3 font-bold text-white">
+              <span>Shopping help</span>
+              <Headphones size={44} strokeWidth={1.6} className="self-center" />
+              <span className="self-center text-xs">Get support</span>
+            </Link>
+          )}
+          <Link to="/food" className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#a04b12] p-3 font-bold text-white">
+            <span>Kivora Food</span>
+            <UtensilsCrossed size={44} strokeWidth={1.6} className="self-center" />
+            <span className="self-center text-xs">Order local food</span>
+          </Link>
+        </div>
+      </section>
+
+      <FlashSection />
+      <SearchRecommendations />
+
+      <section className="marketplace-section home-new-arrivals overflow-hidden">
+        <Heading title="New arrivals" subtitle="Fresh finds from Kivora sellers" />
+        {isLoading ? (
+          <div className="grid grid-cols-2 gap-3 px-3 pb-4 sm:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="skeleton-shimmer aspect-[3/4] rounded-2xl bg-muted" />
+            ))}
+          </div>
+        ) : productsError && !products.length ? (
+          <p className="px-3 pb-4 text-sm">
+            Unable to load products.{" "}
+            <button
+              type="button"
+              onClick={() => void retryProducts()}
+              className="min-h-11 font-bold text-primary"
+            >
+              Try again
+            </button>
+          </p>
+        ) : !products.length ? (
+          <p className="px-3 pb-4 text-sm text-muted-foreground">
+            No available products right now. Check back soon.
+          </p>
+        ) : (
+          <div className="home-product-grid grid grid-cols-2 gap-3 px-3 pb-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {products.map((p) => (
+              <HomeProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        )}
+      </section>
+
       <Link
         to="/food"
         className="home-food-banner group relative isolate flex min-h-44 items-center overflow-hidden sm:min-h-56"
@@ -328,83 +404,6 @@ function MarketplaceHome() {
         )}
       </section>
 
-      <section className="home-essentials">
-        <div className="section-heading px-0">
-          <div>
-            <p className="section-eyebrow">Kivora makes it easier</p>
-            <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-              Your essentials in one place
-            </h2>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Link to="/food" className="home-essential-card home-essential-feature group">
-            <div className="aspect-[1.75/1] overflow-hidden bg-product-backdrop">
-              <Photo
-                key={groceries}
-                src={groceries}
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-            </div>
-            <div className="flex min-h-12 items-center justify-between gap-1 p-3 text-sm font-bold">
-              Explore food & groceries <ChevronRight size={16} className="shrink-0 text-primary" />
-            </div>
-          </Link>
-          <Link to="/shipping" className="home-essential-card flex flex-col justify-center p-4">
-            <span className="mb-3 grid h-10 w-10 place-items-center rounded-full bg-[#d6f2e9] text-[#117454]">
-              <ArrowRight size={18} />
-            </span>
-            <p className="text-base font-bold">Delivery options</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Find out how to receive your orders.
-            </p>
-            <span className="mt-3 text-xs font-bold text-primary">
-              Learn more <ArrowRight size={13} className="inline" />
-            </span>
-          </Link>
-          <Link
-            to="/help"
-            className="home-essential-card col-span-2 flex min-h-14 items-center justify-between px-4 py-3 text-sm font-semibold sm:col-span-1"
-          >
-            Shopping help <ChevronRight size={17} className="text-primary" />
-          </Link>
-        </div>
-      </section>
-
-      <FlashSection />
-
-      <section className="marketplace-section overflow-hidden">
-        <Heading title="New arrivals" subtitle="Fresh finds from Kivora sellers" />
-        {isLoading ? (
-          <div className="grid grid-cols-2 gap-3 px-3 pb-4 sm:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="skeleton-shimmer aspect-[3/4] rounded-2xl bg-muted" />
-            ))}
-          </div>
-        ) : productsError && !products.length ? (
-          <p className="px-3 pb-4 text-sm">
-            Unable to load products.{" "}
-            <button
-              type="button"
-              onClick={() => void retryProducts()}
-              className="min-h-11 font-bold text-primary"
-            >
-              Try again
-            </button>
-          </p>
-        ) : !products.length ? (
-          <p className="px-3 pb-4 text-sm text-muted-foreground">
-            No available products right now. Check back soon.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 px-3 pb-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {products.map((p) => (
-              <HomeProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        )}
-      </section>
-
       {categories.slice(0, categoryLimit).map((c) => (
         <CategoryPreview key={c.id} category={c} />
       ))}
@@ -418,6 +417,50 @@ function MarketplaceHome() {
         </button>
       )}
     </div>
+  );
+}
+
+/** Existing device-local search history and the regular live catalogue, with no new backend. */
+function SearchRecommendations() {
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const refresh = () => setTerm(getRecentSearches()[0] ?? "");
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  const results = useSearchPages(term, "newest", true);
+  const matches = results.data?.pages[0]?.items ?? [];
+  const category = matches[0]?.category;
+  const related = useProductPreview(category, 12, !!category);
+  const matchingIds = new Set(matches.map((p) => p.id));
+  const recommended = category ? (related.data ?? []).filter((p) => !matchingIds.has(p.id)).slice(0, 8) : [];
+  if (!term || (!results.isPending && !matches.length)) return null;
+  return (
+    <>
+      <section className="marketplace-category-band home-search-band overflow-hidden">
+        <div className="section-heading">
+          <div className="min-w-0">
+            <h2 className="text-xl font-extrabold sm:text-2xl">Based on your search</h2>
+            <p className="mt-1 break-words text-sm">{term}</p>
+          </div>
+          <Link to="/search" search={{ q: term }} className="section-link" aria-label={"See all results for " + term}>
+            <ArrowRight size={20} />
+          </Link>
+        </div>
+        {results.isPending ? <SkeletonRail /> : <ProductRail items={matches.slice(0, 8)} />}
+      </section>
+      {recommended.length > 0 && (
+        <section className="marketplace-category-band home-recommended overflow-hidden">
+          <Heading title="Recommended for you" category={category} />
+          <ProductRail items={recommended} />
+        </section>
+      )}
+    </>
   );
 }
 
