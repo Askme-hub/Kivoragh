@@ -169,11 +169,11 @@ function RootComponent() {
   const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
   const portal=usePortal();
   const workspace = !!portal || path === "/portal" || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
-  const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
+  const showFooter = !workspace && !isMobileFocusRoute(path) && path !== "/cart";
 
   const followedSellersView=useRouterState({select:state=>state.location.pathname.replace(/\/$/,"")==="/account"&&new URLSearchParams(state.location.searchStr).get("view")==="followed"});
   const mobileNav = !workspace && !isMobileFocusRoute(path) && !followedSellersView;
-  const mobileFooter = !["/","/categories","/wishlist","/account","/food"].includes(path) && !path.startsWith("/products/");
+
   const paymentFlow = path === "/checkout" || path.startsWith("/payment/");
 
   useEffect(() => {
@@ -194,11 +194,11 @@ function RootComponent() {
       <div className={workspace ? "min-h-screen flex flex-col bg-background" : "storefront-shell min-h-dvh flex flex-col bg-background"}>
         {!workspace && <StorefrontMobileHeader />}
         {!workspace && !paymentFlow && <TopNav />}
-        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${mobileNav && path !== "/cart" && !(showFooter && mobileFooter) ? "pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
+        <main className={workspace ? "flex-1 w-full max-w-[1440px] mx-auto md:p-3" : `flex-1 min-w-0 w-full md:max-w-7xl mx-auto md:px-4 ${mobileNav && path !== "/cart" ? "pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
           <Outlet />
         </main>
         {portal && ["/","/portal","/staff-invite","/login"].includes(path) && <div className="mx-auto w-full max-w-md px-5 pb-6"><PortalInstallButton portal={portal}/></div>}
-        {showFooter && <div className={mobileFooter ? "contents" : "hidden md:contents"}><Footer /></div>}
+        {showFooter && !followedSellersView && <div className="storefront-browser-footer hidden md:block"><Footer /></div>}
         {mobileNav && <MobileBottomNav />}
         {!workspace && !paymentFlow && <div className="hidden md:contents"><WhatsAppSupport /></div>}
       </div>
