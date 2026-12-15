@@ -1,6 +1,6 @@
 import { useAuth } from "@/hooks/use-auth";
 import { memo, useState } from "react";
-import { type Product, formatGHC, useShop } from "@/lib/store";
+import { type Product, useShop } from "@/lib/store";
 import { Heart, Star, Minus, Plus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -30,15 +30,12 @@ function ProductPhoto({ src, name, eager }: { src: string; name: string; eager: 
 export const ProductCard = memo(function ProductCard({
   product,
   eager = false,
-  home = false,
 }: {
   product: Product;
   eager?: boolean;
   home?: boolean;
 }) {
-  const displayPrice = (value: number) => home
-    ? `GH₵ ${value.toLocaleString("en-GH", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).replace(/,/g, " ")}`
-    : formatGHC(value);
+  const displayPrice = (value: number) => `GH₵ ${value.toLocaleString("en-GH", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).replace(/,/g, " ")}`;
   const { user } = useAuth();
   const own = !!user && product.sellerId === user.id;
   const qty = useShop((s) => s.cart.find((c) => c.product.id === product.id)?.qty ?? 0);
