@@ -1678,3 +1678,9 @@ html.dark[data-portal="pickup"] {
 @media (max-width: 767px) {
   .storefront-browser-footer { display: none !important; }
 }
+
+/* Transaction results use their own app header; ordinary order details keep the storefront header. */
+.storefront-shell:has(.reference-payment-result) > header { display: none; }
+.storefront-shell:has(.reference-payment-result) > main { max-width: none; padding-inline: 0; }
+html:not(.dark) .reference-payment-result { background: #f4f5f7; }
+.reference-payment-result button:focus-visible, .reference-payment-result a:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
