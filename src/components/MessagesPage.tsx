@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { MessageCircle, Search } from "lucide-react";
+import { ArrowLeft, MessageCircle, Search, X, RefreshCw, ChevronRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useConversations, type Conversation } from "@/lib/messages";
 import { ChatThread, ChatAvatar } from "@/components/ChatThread";
 import { EmptyState } from "@/components/EmptyState";
@@ -14,7 +15,7 @@ export function MessagesPage({
   initialConversationId?: string;
   sellerWorkspace?:boolean;
 }) {
-  const { data: conversations, isLoading,isError,refetch } = useConversations(userId);
+  const { data: conversations, isLoading,isError,isFetching,refetch } = useConversations(userId);
   const [activeId, setActiveId] = useState<string | null>(initialConversationId ?? null);
   const [q, setQ] = useState("");
   const [unreadOnly,setUnreadOnly]=useState(false);
@@ -41,11 +42,12 @@ export function MessagesPage({
   }, [conversations, q,unreadOnly]);
 
   const isSellerView = sellerWorkspace || (conversations ?? []).some((c) => c.seller_id === userId);
+  const unreadCount=(conversations??[]).filter(c=>(c.unread??0)>0).length;
 
   return (
-    <div className={cn("w-full max-w-full overflow-x-hidden bg-background",sellerWorkspace?"min-h-0":"min-h-screen")}>
+    <div className={cn("reference-messages w-full max-w-full overflow-x-hidden bg-background",sellerWorkspace?"min-h-0":"reference-customer-messages min-h-dvh")}>
       <div className={cn("mx-auto md:px-4 md:py-4",sellerWorkspace?"max-w-7xl":"max-w-5xl")}>
-        <div className="grid grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] md:gap-3 md:h-[calc(100dvh-6rem)]">
+        <div className="reference-messages-layout grid grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] md:gap-3 md:h-[calc(100dvh-9rem)]">
           {/* Conversation list */}
           <div
             className={cn(
@@ -53,27 +55,25 @@ export function MessagesPage({
               active ? "hidden md:flex" : "flex",
             )}
           >
-            <div className="sticky top-0 z-10 border-b border-border bg-card/95 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur md:rounded-t-2xl md:pt-4">
-              <h1 className="text-xl font-extrabold text-foreground">{sellerWorkspace?"Customer messages":"Messages"}</h1>
-              <p className="text-xs text-muted-foreground">
-                Chats with your {isSellerView ? "customers and sellers" : "sellers"}
-              </p>
+            <div className="reference-message-list-header sticky top-0 z-10 border-b border-border bg-card px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] md:rounded-t-xl md:pt-4">
+              <div className="flex items-center gap-2">{!sellerWorkspace&&<Link to="/account" aria-label="Back to account" className="grid h-10 w-8 shrink-0 place-items-center md:hidden"><ArrowLeft size={23}/></Link>}<div className="min-w-0 flex-1"><h1 className="text-2xl font-bold leading-tight">{sellerWorkspace?"Customer messages":"Messages"}</h1><p className="mt-1 text-xs text-muted-foreground">Chat with your {isSellerView?"customers and sellers":"sellers"}</p></div><button type="button" aria-label="Refresh conversations" disabled={isFetching} onClick={()=>void refetch()} className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground"><RefreshCw size={19} className={isFetching?"animate-spin":""}/></button></div>
               <div className="relative mt-3">
                 <Search
-                  size={15}
+                  size={20}
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
                 <input
                   aria-label="Search conversations" value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Search chats"
-                  className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary"
+                  className="min-h-12 w-full rounded-full border border-transparent bg-muted py-2 pl-10 pr-11 text-base text-foreground outline-none focus:border-primary"
                 />
+                {q&&<button type="button" aria-label="Clear chat search" onClick={()=>setQ("")} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center text-muted-foreground"><X size={17}/></button>}
               </div>
-              {sellerWorkspace&&<div className="mt-3 flex gap-2">{[false,true].map(v=><button key={String(v)} type="button" aria-pressed={unreadOnly===v} onClick={()=>setUnreadOnly(v)} className={cn("min-h-11 flex-1 rounded-lg px-2 text-xs font-semibold",unreadOnly===v?"bg-primary text-primary-foreground":"bg-muted text-muted-foreground")}>{v?"Unread ("+(conversations??[]).filter(c=>(c.unread??0)>0).length+")":"All chats"}</button>)}</div>}
+              {<div className="mt-3 flex gap-2">{[false,true].map(v=><button key={String(v)} type="button" aria-pressed={unreadOnly===v} onClick={()=>setUnreadOnly(v)} className={cn("min-h-10 flex-1 rounded-full px-2 text-sm font-medium",unreadOnly===v?"bg-primary/10 text-primary":"bg-muted text-muted-foreground")}>{v?"Unread ("+unreadCount+")":"All chats"}</button>)}</div>}
             </div>
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-card">
               {isLoading ? (
                 <div className="space-y-1 p-2">
                   {Array.from({ length: 6 }).map((_, i) => (
@@ -97,7 +97,7 @@ export function MessagesPage({
                   }
                 />
               ) : (
-                <div className="divide-y divide-border/60">
+                <div className="reference-conversation-list divide-y divide-border/60">
                   {filtered.map((c) => (
                     <ConversationRow
                       key={c.id}
@@ -120,6 +120,7 @@ export function MessagesPage({
           >
             {active ? (
               <ChatThread
+                key={userId+":"+active.id}
                 conversation={active}
                 userId={userId}
                 onBack={() => setActiveId(null)}
@@ -179,16 +180,16 @@ function ConversationRow({
       type="button"
       onClick={onClick} aria-pressed={active}
       className={cn(
-        "flex w-full items-center gap-3 px-4 py-3 text-left transition",
+        "reference-conversation-row flex w-full items-center gap-3 px-4 py-3.5 text-left transition",
         active ? "bg-primary/8" : "hover:bg-muted/50 active:bg-muted",
       )}
     >
-      <ChatAvatar name={name} className="h-12 w-12 text-base" />
+      <ChatAvatar name={name} className="h-14 w-14 text-lg" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <p
             className={cn(
-              "truncate text-[15px] text-foreground",
+              "truncate text-base text-foreground",
               unread > 0 ? "font-extrabold" : "font-semibold",
             )}
           >
@@ -206,7 +207,7 @@ function ConversationRow({
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p
             className={cn(
-              "truncate text-[13px]",
+              "truncate text-sm",
               unread > 0 ? "font-medium text-foreground" : "text-muted-foreground",
             )}
           >
@@ -218,12 +219,13 @@ function ConversationRow({
             {c.last_body ?? "No messages yet"}
           </p>
           {unread > 0 && (
-            <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full gradient-primary px-1.5 text-[11px] font-bold text-primary-foreground">
+            <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">
               {unread > 99 ? "99+" : unread}
             </span>
           )}
         </div>
       </div>
+      <ChevronRight size={16} className="shrink-0 text-muted-foreground/60"/>
     </button>
   );
 }
