@@ -1838,6 +1838,7 @@ html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030
 .dark .home-quick-card { --quick-surface: var(--muted); --quick-border: var(--border); }
 .dark .home-quick-copy > span { color: var(--muted-foreground); }
 .dark .home-quick-arrow { color: var(--muted-foreground); }
+.dark .home-quick-card:active { background: var(--card); }
 @media (max-width: 767px) {
   .marketplace-products .home-quick-links { padding: 12px; }
   .marketplace-products .home-quick-links-heading h2 { font-size: 18px; }
@@ -1856,7 +1857,7 @@ html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030
   .home-quick-icon svg { width: 21px; height: 21px; }
   .home-quick-copy strong { font-size: 13px; }
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .home-quick-links-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
 }
 @media (min-width: 1024px) {
