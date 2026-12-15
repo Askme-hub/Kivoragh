@@ -4,6 +4,7 @@ import { Check, Clock, ChevronLeft } from "lucide-react";
 import { customerOrderStatus, orderDate, orderStatusLabel, orderStatusTone } from "@/lib/order-presentation";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/orders/status/$id")({
   component: ItemStatus,
@@ -13,12 +14,14 @@ export const Route = createFileRoute("/orders/status/$id")({
 const descriptions:Record<string,string>={pending_payment:"Payment is pending. Complete payment only if the order is still awaiting payment.",placed:"Your order has been received.",pending_confirmation:"Your order details are being checked.",waiting_to_be_shipped:"Your package is being prepared for shipment.",shipped:"Your package is on its way.",available_for_pickup:"Your order is ready for collection at the recorded location.",delivered:"Your item/order has been delivered.",cancelled:"This order was cancelled.",cancelled_payment_failed:"This order was cancelled and payment was unsuccessful.",refunded:"A refund has been recorded for this order. Check your payment account or contact support if you need help.",returned:"The order has been marked returned.",accepted:"The seller accepted your food order.",preparing:"Your food order is being prepared.",ready_for_pickup:"Your food is ready for pickup.",out_for_delivery:"Your order is on its way.",completed:"Your food order has been completed."};
 function ItemStatus() {
   const { id } = Route.useParams();
+  const {user,loading:authLoading}=useAuth();
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["order-history", id],
+    queryKey: ["order-history", id, user?.id],
+    enabled:!!user?.id,
     queryFn: async () => {
       const {data:auth,error:authError}=await supabase.auth.getUser();
-      if(authError||!auth.user)throw Error("Sign in to view this order.");
+      if(authError||!auth.user||auth.user.id!==user?.id)throw Error("Sign in to view this order.");
       const {data:order,error:orderError}=await supabase.from("orders").select("id,status,payment_status,refund_status,refunded_at,cancelled_at").eq("id",id).eq("user_id",auth.user.id).single();
       if(orderError||!order)throw Error("Order unavailable.");
       const {data,error}=await supabase.from("order_status_history").select("status,created_at").eq("order_id",id).order("created_at",{ascending:true});
@@ -27,12 +30,17 @@ function ItemStatus() {
       const append=(status:string,created_at:string|null)=>{if(created_at&&!history.some(h=>h.status===status))history.push({status,created_at});};
       if(order.status==="cancelled")append(customerOrderStatus({...order,refund_status:null}),order.cancelled_at);
       if(order.refund_status==="refunded")append("refunded",order.refunded_at);
-      return {history:history.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)),current:customerOrderStatus(order)};
+      const {data:food,error:foodError}=await (supabase as any).from("food_order_details").select("status,created_at,accepted_at,preparing_at,ready_at,dispatched_at,completed_at").eq("order_id",id).maybeSingle();
+      if(foodError)throw foodError;
+      if(food){for(const [status,at] of Object.entries({placed:food.created_at,accepted:food.accepted_at,preparing:food.preparing_at,ready_for_pickup:food.ready_at,out_for_delivery:food.dispatched_at,completed:food.completed_at})){if(typeof at==="string")append(status,at);}}
+      const display=["cancelled","pending_payment","returned","refunded"].includes(order.status)?order.status:(food?.status??order.status);
+      return {history:history.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)),current:customerOrderStatus(order,display)};
     },
     refetchInterval: 15000,
   });
 
-  if (isLoading) {
+  if (!authLoading&&!user) return <main className="p-6 text-center"><PageHeader title="Item Status"/><p>Sign in to view your order history.</p><Link to="/login" className="mt-3 inline-flex min-h-11 items-center text-primary">Log in</Link></main>;
+  if (isLoading||authLoading) {
     return (
       <div>
         <PageHeader title="Status History" />
