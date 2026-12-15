@@ -74,7 +74,7 @@ function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen px-6 pt-4 pb-10 flex flex-col max-w-md mx-auto">
+    <div className="reference-auth-page min-h-screen px-6 pt-4 pb-10 flex flex-col max-w-md mx-auto">
       <button onClick={() => portal?void router.navigate({to:"/login"}):router.history.back()} aria-label="Back" className="w-8 h-8 flex items-center text-foreground"><ArrowLeft size={22} /></button>
       <h1 className="mt-6 text-2xl font-bold text-foreground">Forgot password?</h1>
       <p className="mt-1 text-sm text-muted-foreground">
