@@ -2,7 +2,7 @@ import { PortalLanding, usePortal } from "@/components/PortalLanding";
 import { useSiteContent, telHref } from "@/lib/site-content";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Phone, UtensilsCrossed, Truck, Headphones, Clock3, ShoppingBag } from "lucide-react";
+import { ArrowRight, ArrowUp, Phone, UtensilsCrossed, Truck, Headphones, Clock3, ShoppingBag } from "lucide-react";
 import { HomeProductCard } from "@/components/HomeProductCard";
 import { BannerSlider } from "@/components/BannerSlider";
 import { useProductPreview, useProductsByIds } from "@/lib/products";
@@ -79,7 +79,7 @@ function Heading({
         className="section-link"
         aria-label={"See all " + title}
       >
-        <span className="hidden sm:inline md:inline">See all</span> <ArrowRight size={20} />
+        <span className="hidden md:inline">See all</span> <ArrowRight size={20} />
       </Link>
     </div>
   );
@@ -416,7 +416,29 @@ function MarketplaceHome() {
           Explore more categories
         </button>
       )}
+      <HomeScrollToTop />
     </div>
+  );
+}
+
+function HomeScrollToTop() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const update = () => setVisible(window.scrollY > 650);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  if (!visible) return null;
+  return (
+    <button
+      type="button"
+      aria-label="Scroll to top"
+      onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+      className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-30 grid h-14 w-14 place-items-center rounded-full border border-border bg-card text-foreground shadow-lg md:hidden"
+    >
+      <ArrowUp size={25} />
+    </button>
   );
 }
 
