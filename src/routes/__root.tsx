@@ -171,7 +171,8 @@ function RootComponent() {
   const workspace = !!portal || path === "/portal" || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
   const showFooter = !workspace && !["/login", "/cart", "/checkout", "/search", "/forgot-password", "/reset-password"].includes(path) && !path.startsWith("/payment/");
 
-  const mobileNav = !workspace && !isMobileFocusRoute(path);
+  const followedSellersView=useRouterState({select:state=>state.location.pathname.replace(/\/$/,"")==="/account"&&new URLSearchParams(state.location.searchStr).get("view")==="followed"});
+  const mobileNav = !workspace && !isMobileFocusRoute(path) && !followedSellersView;
   const mobileFooter = !["/","/categories","/wishlist","/account","/food"].includes(path) && !path.startsWith("/products/");
   const paymentFlow = path === "/checkout" || path.startsWith("/payment/");
 
