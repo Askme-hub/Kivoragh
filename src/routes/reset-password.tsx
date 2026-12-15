@@ -34,7 +34,7 @@ function ResetPassword() {
     router.navigate({ to: "/login" });
   };
   return (
-    <div className="min-h-screen px-6 pt-16 max-w-md mx-auto">
+    <div className="reference-auth-page min-h-screen px-6 pt-16 max-w-md mx-auto">
       <h1 className="text-2xl font-bold text-foreground">Choose a new password</h1>
       <form onSubmit={submit} className="mt-6 flex flex-col gap-3">
         <input type="password" required minLength={8} autoComplete="new-password" placeholder="New password (min 8 characters)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border-2 border-border bg-background text-foreground focus:border-primary rounded-md px-4 py-3.5 outline-none" />
