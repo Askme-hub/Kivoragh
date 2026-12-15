@@ -12,18 +12,18 @@ const tabs = [
 ] as const;
 
 /** Home-specific silhouettes to match the mobile reference without changing navigation behavior. */
-function ReferenceHomeIcon() {
+function ReferenceHomeIcon({active}:{active:boolean}) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-      <path fill="currentColor" d="M12 2 1 11h4v10h5v-7h4v7h5V11h4L12 2Z" />
+      <path fill={active?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="miter" d="M12 2 1 11h4v10h5v-7h4v7h5V11h4L12 2Z" />
     </svg>
   );
 }
-function ReferenceCategoriesIcon() {
+function ReferenceCategoriesIcon({active}:{active:boolean}) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-      <rect x="3.5" y="3" width="17" height="18" rx=".7" />
-      <path d="M7.5 7.5h1M12 7.5h5M7.5 12h1M12 12h5M7.5 16.5h1M12 16.5h5" />
+      <rect x="3.5" y="3" width="17" height="18" rx=".7" fill={active?"currentColor":"none"}/>
+      <path d="M7.5 7.5h1M12 7.5h5M7.5 12h1M12 12h5M7.5 16.5h1M12 16.5h5" stroke={active?"var(--card)":"currentColor"}/>
     </svg>
   );
 }
@@ -65,7 +65,7 @@ export function MobileBottomNav() {
               className={`mobile-bottom-tab relative flex min-h-[68px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11px] font-medium active:bg-muted ${active ? "is-active text-primary font-bold" : "text-foreground"}`}
             >
               <span className="relative flex h-7 w-10 items-center justify-center">
-                {path === "/" && tab.to === "/" ? <ReferenceHomeIcon /> : path === "/" && tab.to === "/categories" ? <ReferenceCategoriesIcon /> : path === "/" && tab.to === "/account" ? <ReferenceAccountIcon /> : <Icon size={24} strokeWidth={active ? 2.5 : 2} />}
+                {tab.to === "/" ? <ReferenceHomeIcon active={active}/> : tab.to === "/categories" ? <ReferenceCategoriesIcon active={active}/> : tab.to === "/account" ? <ReferenceAccountIcon /> : <Icon size={24} fill={active?"currentColor":"none"} strokeWidth={active ? 2.5 : 2} />}
                 {"cart" in tab && mounted && count > 0 && (
                   <span className="absolute right-0 top-0 flex h-[17px] min-w-[17px] -translate-y-0.5 translate-x-1 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9px] font-bold text-primary-foreground">
                     {count > 99 ? "99+" : count}
