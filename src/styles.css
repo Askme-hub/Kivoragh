@@ -1632,3 +1632,41 @@ html.dark[data-portal="pickup"] {
   .reference-status-step time { font-size: 14px; }
   .reference-status-step:last-child { min-height: 0; }
 }
+
+/* Customer account secondary pages: consistent reference typography and proportions. */
+.reference-account-screen { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+.reference-account-primary { box-shadow: 0 3px 6px #0002; }
+.reference-push-switch { display: flex; align-items: center; flex-shrink: 0; width: 52px; height: 26px; border-radius: 999px; padding: 3px; background: #a6a6a6; transition: background .15s; }
+.reference-push-switch.is-on { background: var(--primary); justify-content: flex-end; }
+.reference-push-switch > span { width: 20px; height: 20px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #0002; }
+.reference-push-switch:disabled { opacity: .55; }
+.reference-settings-overview h2 { padding: 8px 16px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font-size: 14px; font-weight: 400; }
+.reference-setting-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 16px; min-height: 48px; font-size: 16px; }
+.reference-setting-row > span { font-size: 14px; font-weight: 500; color: var(--muted-foreground); }
+@media (max-width: 767px) {
+  .reference-account-screen { min-height: calc(100dvh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  html:not(.dark) .reference-account-screen { background: #f0f0f0; color: #303030; }
+  .reference-account-screen-title { min-height: 48px; padding: 10px 16px; font-size: 24px; font-weight: 700; line-height: 1.2; }
+  .reference-account-screen-title h1 { font-size: 24px; font-weight: 700; }
+  .reference-account-empty { padding: 24px 16px 10px; }
+  .reference-account-empty h2 { margin-top: 17px; font-size: 19px; font-weight: 500; line-height: 1.15; }
+  .reference-account-empty p { margin-top: 17px; font-size: 16px; line-height: 1.15; }
+  .reference-account-empty .reference-account-primary { margin-top: 24px; }
+  .reference-account-tabs { padding-top: 6px; box-shadow: 0 2px 3px #0001; }
+  .reference-account-tabs button { min-height: 42px; font-size: 16px; }
+  .reference-account-tabs + .reference-account-empty { padding-top: 24px; }
+  .reference-follow-card { border-radius: 4px; }
+  .reference-follow-card > a { min-height: 48px; }
+  .reference-follow-card button { border-radius: 4px; min-height: 34px; font-size: 15px; }
+  .reference-follow-card button svg { display: none; }
+  .reference-follow-card > div:nth-child(2) > div > span { font-size: 16px; }
+  .reference-review-page { background: var(--card) !important; }
+  .reference-review-form { min-height: calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .reference-review-form input, .reference-review-form textarea { border-color: #a0a0a0; border-radius: 0; }
+  .reference-review-form input::placeholder, .reference-review-form textarea::placeholder { color: #999; opacity: 1; }
+  .reference-review-form input:focus, .reference-review-form textarea:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .reference-settings-content { padding: 8px 0 24px; }
+  .reference-settings-content > :not(.reference-settings-overview) { margin-inline: 12px; }
+  .reference-settings-overview > section { border-radius: 0; }
+  .reference-settings-overview h2 { min-height: 32px; }
+}
