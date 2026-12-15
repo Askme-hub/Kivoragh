@@ -1,7 +1,8 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, CheckCircle2, CircleHelp, Loader2, PackageCheck, RefreshCw, ShieldCheck, ShoppingBag, XCircle } from "lucide-react";
+import { PackageCheck, RefreshCw } from "lucide-react";
+import { PaymentResultScreen, ResultRow } from "@/components/PaymentResultScreen";
 import { verifyPaystackPayment } from "@/lib/paystack.functions";
 import { checkMoolrePayment } from "@/lib/moolre.functions";
 // Payment status pages may be reopened after the customer has added unrelated items.
@@ -109,99 +110,16 @@ function PaymentCallback() {
     };
   }, [provider, order, ref, verifyMoolre, verifyPaystack, retry]);
 
-  const goToOrder = () => {
-    if (orderId) router.navigate({ to: "/orders/$id", params: { id: orderId }, search: { placed: undefined } });
-  };
-  const goToCheckout = () => router.navigate({ to: "/orders" });
-
-  return (
-    <main className="flex min-h-[100svh] items-center justify-center bg-background px-4 py-8">
-      <div className="relative w-full max-w-lg">
-        <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><ShoppingBag size={21} /></span>
-          <span className="text-2xl font-black tracking-tight text-foreground">Kivora</span>
-        </div>
-
-        <section className="overflow-hidden rounded-2xl border border-border bg-card">
-          <div className="p-7 text-center sm:p-10">
-            {state === "loading" && (
-              <>
-                <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <Loader2 size={38} className="animate-spin" />
-                </div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Secure payment</p>
-                <h1 className="text-2xl font-extrabold tracking-tight">Confirming your payment</h1>
-                <p className="mx-auto mt-3 max-w-sm text-base leading-7 text-muted-foreground">{message}</p>
-                <div className="mx-auto mt-7 flex max-w-xs items-center justify-center gap-2 rounded-xl bg-muted/70 px-4 py-3 text-xs font-medium text-muted-foreground">
-                  <ShieldCheck size={16} className="text-success" /> You can check your order later
-                </div>
-                <button onClick={()=>router.navigate({to:"/orders"})} className="mt-4 min-h-12 w-full text-base font-semibold text-primary">Leave and view my orders</button>
-              </>
-            )}
-
-            {state === "paid" && (
-              <>
-                <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-success/10 text-success ring-8 ring-success/5">
-                  <CheckCircle2 size={54} strokeWidth={1.8} />
-                </div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-success">Payment confirmed</p>
-                <h1 className="text-3xl font-extrabold tracking-tight">Payment successful</h1>
-                <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{message}</p>
-                {orderId && <p className="mt-5 rounded-xl bg-muted/70 px-4 py-3 text-xs text-muted-foreground">Order reference <span className="font-bold text-foreground">{orderId.slice(0, 8).toUpperCase()}</span></p>}
-                <div className="mt-7 space-y-3">
-                  <button onClick={goToOrder} disabled={!orderId} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-50">
-                    <PackageCheck size={18} /> View my order
-                  </button>
-                  <button onClick={() => router.navigate({ to: "/" })} className="h-11 w-full rounded-xl border border-border bg-background text-sm font-semibold text-foreground transition hover:bg-muted">Continue shopping</button>
-                </div>
-              </>
-            )}
-
-            {state === "review" && (
-              <>
-                <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-warning-soft text-warning-ink">
-                  <CircleHelp size={48} strokeWidth={1.8} />
-                </div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-warning-ink">Payment under review</p>
-                <h1 className="text-2xl font-extrabold tracking-tight">Check your payment status</h1>
-                <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{message}</p>
-                <p className="mt-4 text-sm font-semibold">Do not submit another payment until this is resolved.</p>
-                <div className="mt-7 space-y-3">
-                  <button onClick={()=>setRetry(n=>n+1)} className="h-12 w-full rounded-xl border border-border text-base font-semibold"><RefreshCw size={17} className="mr-2 inline"/> Check again</button>
-                  {orderId && <button onClick={goToOrder} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground"><PackageCheck size={18} /> View my order</button>}
-                  <button onClick={() => router.navigate({ to: "/" })} className="h-11 w-full rounded-xl border border-border bg-background text-sm font-semibold">Back to Kivora</button>
-                </div>
-              </>
-            )}
-            {state === "failed" && (
-              <>
-                <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-destructive/10 text-destructive ring-8 ring-destructive/5">
-                  <XCircle size={54} strokeWidth={1.8} />
-                </div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-destructive">Payment not confirmed</p>
-                <h1 className="text-3xl font-extrabold tracking-tight">Payment not completed</h1>
-                <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{message}</p>
-                <div className="mt-6 flex items-start gap-2 rounded-xl border border-border bg-muted/50 p-3 text-left text-xs leading-5 text-muted-foreground">
-                  <CircleHelp size={16} className="mt-0.5 shrink-0" />
-                  If money was deducted, please do not pay again until you check your Mobile Money transaction history or contact Kivora support.
-                </div>
-                <div className="mt-7 space-y-3">
-                  <button onClick={goToCheckout} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground shadow-sm transition hover:bg-primary/90">
-                    <RefreshCw size={17} /> View orders
-                  </button>
-                  <button onClick={() => router.navigate({ to: "/" })} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm font-semibold text-foreground transition hover:bg-muted">
-                    <ArrowLeft size={16} /> Back to Kivora
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-          <div className="flex items-center justify-center gap-2 border-t border-border bg-muted/40 px-5 py-4 text-[11px] font-medium text-muted-foreground">
-            <ShieldCheck size={14} className="text-success" /> Secure checkout · Your payment is verified before order confirmation
-          </div>
-        </section>
-        <p className="mt-5 text-center text-[11px] text-muted-foreground">Need help? Contact Kivora support and share your order reference.</p>
-      </div>
-    </main>
-  );
+  const openOrder = () => orderId
+    ? router.navigate({to:"/orders/$id",params:{id:orderId},search:{placed:undefined}})
+    : router.navigate({to:"/orders"});
+  return <PaymentResultScreen kind={state} message={message}
+    summary={state!=="loading"&&orderId?<ResultRow label="Order reference">{orderId.slice(0,8).toUpperCase()}</ResultRow>:undefined}
+    notice={state==="failed"||state==="review"?<><p className="font-bold">Was money deducted?</p><p className="mt-1 text-muted-foreground">Do not submit another payment until you check your Mobile Money transaction history and confirm the status of your original order. Contact Kivora support if you need help.</p></>:state==="loading"?<p className="text-muted-foreground">We are checking the payment with the provider. You can also leave this page and check your order later.</p>:undefined}>
+    {state==="loading"?<button type="button" onClick={openOrder} className="min-h-12 w-full rounded-md border border-border bg-card text-base font-medium">Leave and view my order{orderId?"":"s"}</button>:<>
+      <button type="button" onClick={openOrder} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-base font-bold text-primary-foreground"><PackageCheck size={20}/>{orderId?"View order details":"View my orders"}</button>
+      {(state==="failed"||state==="review")&&<button type="button" onClick={()=>setRetry(n=>n+1)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-border bg-card text-base font-medium"><RefreshCw size={18}/> Check payment status again</button>}
+      <button type="button" onClick={()=>router.navigate({to:"/"})} className="min-h-12 w-full rounded-md border border-border bg-card text-base font-medium">{state==="paid"?"Continue shopping":"Back to Kivora"}</button>
+    </>}
+  </PaymentResultScreen>;
 }
