@@ -6,7 +6,7 @@ import kivoraIcon from "@/assets/kivora-icon.png";
 
 const searchRoutes=new Set(["/","/categories","/wishlist","/account","/food"]);
 const accountDetailRoutes=new Set(["/inbox","/my-reviews","/vouchers","/settings"]);
-const fullScreenRoutes=new Set(["/login","/search","/checkout","/forgot-password","/reset-password"]);
+const fullScreenRoutes=new Set(["/login","/search","/checkout","/messages","/forgot-password","/reset-password"]);
 export function isMobileFocusRoute(path:string){
   return accountDetailRoutes.has(path)||fullScreenRoutes.has(path)||path.startsWith("/payment/")||path.startsWith("/products/")||path==="/orders"||path.startsWith("/orders/");
 }
