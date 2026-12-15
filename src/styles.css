@@ -1708,7 +1708,6 @@ html:not(.dark) .reference-chat-history { background: #f3f3f3; }
 
 /* Shared Kivora design standard — one type system across all routes and portals. */
 html { font-family: var(--font-sans); }
-body { font-synthesis: none; }
 button, input, textarea, select, optgroup { font-family: inherit; }
 .font-display { font-family: var(--font-display); }
 .storefront-shell { --home-reference-font: var(--font-sans); --input: var(--border); }
@@ -1716,7 +1715,7 @@ html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030
 .storefront-shell .font-extrabold, .storefront-shell .font-black { font-weight: 700; }
 .storefront-shell :is(h1,h2,h3) { letter-spacing: normal; }
 .storefront-shell .btn-hot { background-image: none; background-color: var(--primary); border-radius: 5px; box-shadow: 0 2px 5px #0002; font-weight: 500; letter-spacing: normal; }
-.storefront-shell .gradient-primary { background-image: none; background-color: var(--primary); }
+.storefront-shell :is(button,a).gradient-primary { background-image: none; background-color: var(--primary); }
 .storefront-shell .reference-page-header { background: var(--card); }
 .reference-info-page { line-height: 1.5; }
 .reference-info-section { background: var(--card); border-radius: 6px; }
@@ -1726,16 +1725,16 @@ html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030
 .storefront-shell .reference-legacy-page :is(section,article,div)[class*="rounded-3xl"][class*="bg-card"] { border-radius: 8px; box-shadow: none; }
 .storefront-shell .reference-legacy-page :is(button,a)[class*="bg-primary"][class*="rounded-xl"] { border-radius: 5px; }
 .storefront-shell .reference-legacy-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select)[class*="border"] { border-radius: 5px; }
-.storefront-shell .product-card { font-family: var(--font-sans); border-radius: 10px; box-shadow: none; }
-.storefront-shell .product-card > div:nth-child(2) > a { font-weight: 400; }
-.storefront-shell .product-card > div:nth-child(2) > p { font-weight: 700; }
-.storefront-shell .product-card .line-through + span { background: #147b40; color: white; font-weight: 700; }
+:where(.storefront-shell) .product-card { font-family: var(--font-sans); border-radius: 10px; box-shadow: none; }
+:where(.storefront-shell) .product-card > div:nth-child(2) > a { font-weight: 400; }
+:where(.storefront-shell) .product-card > div:nth-child(2) > p { font-weight: 700; }
+:where(.storefront-shell) .product-card .line-through + span { background: #147b40; color: white; font-weight: 700; }
 .storefront-shell .reference-empty-state > div:first-child { border-radius: 999px; background: var(--card); }
 .storefront-shell .reference-empty-state > a { border-radius: 5px; min-height: 48px; }
 @media (max-width: 767px) {
   .reference-page-header { min-height: 48px; }
   .reference-page-header h1 { font-size: 24px; line-height: 1.2; font-weight: 700; }
-  .storefront-shell:has(> .reference-mobile-header) .reference-page-header button[aria-label="Back"] { display: none; }
+  .storefront-shell:has(> .reference-mobile-header button[aria-label="Go back"]) .reference-page-header button[aria-label="Back"] { display: none; }
   .reference-info-page { padding: 0 0 24px; }
   .reference-info-page > h1 { min-height: 48px; padding: 10px 16px; background: var(--card); font-size: 24px; line-height: 1.2; }
   .reference-info-page > p { margin: 8px 0 0; padding: 12px 16px; background: var(--card); font-size: 15px; }
@@ -1748,13 +1747,13 @@ html:not(.dark) .storefront-shell { --background: #f0f0f0; --foreground: #303030
   .storefront-shell .reference-auth-page h1 { font-size: 24px; font-weight: 700; }
   .storefront-shell .reference-auth-page input:not([type=checkbox]):not([type=radio]) { font-size: 16px; min-height: 48px; border-radius: 5px; }
   .storefront-shell .reference-auth-page button[type="submit"] { min-height: 48px; font-size: 16px; }
-  .storefront-shell .product-card > div:nth-child(2) { padding: 8px; gap: 4px; }
-  .storefront-shell .product-card > div:nth-child(2) > a { font-size: 16px; line-height: 1.4; min-height: 2.8em; }
-  .storefront-shell .product-card > div:nth-child(2) > p { font-size: 19px; line-height: 1.25; letter-spacing: 0; }
-  .storefront-shell .product-card .line-through, .storefront-shell .product-card .line-through + span { font-size: 13px; }
-  .storefront-shell .product-card-add { width: 40px; height: 40px; box-shadow: none; }
-  .storefront-shell .product-card-wishlist { width: 36px; height: 36px; }
-  .storefront-shell .product-card-image { aspect-ratio: 1; }
+  :where(.storefront-shell) .product-card > div:nth-child(2) { padding: 8px; gap: 4px; }
+  :where(.storefront-shell) .product-card > div:nth-child(2) > a { font-size: 16px; line-height: 1.4; min-height: 2.8em; }
+  :where(.storefront-shell) .product-card > div:nth-child(2) > p { font-size: 19px; line-height: 1.25; letter-spacing: 0; }
+  :where(.storefront-shell) .product-card .line-through, :where(.storefront-shell) .product-card .line-through + span { font-size: 13px; }
+  :where(.storefront-shell) .product-card-add { width: 40px; height: 40px; box-shadow: none; }
+  :where(.storefront-shell) .product-card-wishlist { width: 36px; height: 36px; }
+  :where(.storefront-shell) .product-card-image { aspect-ratio: 1; }
   .reference-search-page input[type="search"] { font-size: 16px; }
   .reference-food-hero { border-radius: 12px; }
   .reference-food-hero h1 { font-size: 24px; }
