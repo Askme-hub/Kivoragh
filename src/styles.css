@@ -1430,3 +1430,71 @@ html.dark[data-portal="pickup"] {
   .mobile-bottom-tab > span:first-child { height: 26px; }
   .mobile-bottom-tab svg { width: 21px; height: 21px; }
 }
+
+/* Reference account and product detail screens. */
+.reference-product-link { color: #326db3; }
+.dark .reference-product-link { color: #91bcff; }
+@media (max-width: 767px) {
+  .reference-account, .reference-product { font-family: "Ubuntu", "Figtree", system-ui, sans-serif; }
+  html:not(.dark) .reference-account, html:not(.dark) .reference-product { background: #f0f0f0; color: #303030; }
+  .reference-account { margin: 0; }
+  .reference-account-profile { padding: 18px 16px 0; }
+  .reference-account-profile h1 { font-size: 19px; line-height: 1.2; font-weight: 700; }
+  .reference-account-profile h1 + p { font-size: 15px; margin-top: 2px; }
+  .reference-account-credit { margin-top: 18px; gap: 14px; min-height: 35px; padding-bottom: 4px; color: #326db3; font-size: 15px; font-weight: 700; }
+  .reference-account-credit svg:first-child { width: 21px; height: 21px; }
+  .reference-account-credit svg:last-child { display: none; }
+  .reference-account-support { padding: 9px 8px; gap: 8px; }
+  .reference-account-support > a { min-height: 48px; border-radius: 4px; font-size: 15px; font-weight: 500; }
+  .reference-account > section > h2 { padding: 10px 16px 7px; font-size: 14px; font-weight: 500; }
+  .reference-account-row { min-height: 48px; gap: 24px; padding: 7px 16px; font-size: 16px; font-weight: 400; }
+  .reference-account-row > span:first-child { width: 24px; }
+  .reference-account-row svg { width: 20px; height: 20px; }
+  .reference-account-row svg:last-child { color: var(--foreground); }
+  .dark .reference-account-credit { color: #91bcff; }
+  .reference-product-gallery { background: #f0f0f0; }
+  .dark .reference-product-gallery { background: var(--background); }
+  .reference-gallery-rail { gap: 8px; padding: 8px; }
+  .reference-gallery-slide { width: calc(87% - 3px); background: #fff; border-radius: 6px; }
+  .reference-gallery-slide:only-child { width: 100%; }
+  .reference-product-info { margin-top: 0; }
+  .reference-product-overview { padding: 8px 16px 4px; }
+  .reference-product-overview h1 { font-size: 18px; line-height: 1.52; font-weight: 400; }
+  .reference-product-price { margin-top: 14px; }
+  .reference-product-price > span:first-child { font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .reference-product-price > span:nth-child(2) { font-size: 16px; }
+  .reference-product-overview > div:nth-last-child(3) { font-size: 14px; line-height: 1.4; }
+  .reference-product-wishlist { color: var(--primary); }
+  .reference-product-wishlist svg { width: 24px; height: 24px; }
+  .reference-product-buybar { padding-inline: 16px; }
+  .reference-product-buybar button, .reference-product-buybar a { border-radius: 4px; }
+  .reference-product-description { padding: 0 16px 12px; }
+  .reference-product-description h2 { border-bottom: 1px solid var(--border); margin: 0 -16px 8px; padding: 10px 16px; font-size: 16px; font-weight: 400; }
+  .reference-product-description p { font-size: 14px; line-height: 1.45; }
+  .reference-delivery h2 { font-size: 16px; font-weight: 400; padding: 9px 16px; }
+  .reference-delivery label { font-size: 19px; font-weight: 500; }
+  .reference-delivery select { background: var(--card); border: 1px solid #a0a0a0; border-radius: 4px; min-height: 52px; font-size: 18px; }
+  .reference-delivery h3 { font-size: 16px; font-weight: 500; }
+  .reference-delivery a { color: #326db3; font-weight: 400; font-size: 14px; }
+  .reference-delivery p { font-size: 14px; line-height: 1.35; }
+  .reference-delivery svg { color: var(--foreground); }
+  .reference-product-reviews { padding: 0 16px 8px; }
+  .reference-review-heading { flex-direction: column; align-items: flex-start; gap: 1px; margin: 0 -16px; padding: 9px 16px; border-bottom: 1px solid var(--border); }
+  .reference-review-heading h2 { font-size: 16px; font-weight: 400; }
+  .reference-review-heading > span { font-size: 14px; font-weight: 400; }
+  .reference-review-score { color: #a9780b; border: 1px solid #f2d995; border-radius: 2px; padding: 0 6px; font-weight: 700; }
+  .reference-product-reviews article { padding-block: 8px; }
+  .reference-product-reviews article p { font-size: 14px; line-height: 1.35; margin-top: 6px; }
+  .reference-product-reviews article > div:last-child { margin-top: 8px; font-size: 14px; }
+  .reference-seller { padding: 10px 16px; }
+  .reference-seller > p:first-child { font-weight: 400; font-size: 16px; }
+  .reference-seller-products { margin-inline: -16px; border-inline: 0; }
+  .reference-seller-chat { text-align: center; padding-block: 8px; }
+  .reference-related .product-card { box-shadow: none; border-radius: 4px; }
+  .marketplace-products .home-category-promo { background: #faf2e7; color: #d47a18; }
+  .marketplace-products .home-category-promo .section-link { background: #d47a18; color: #fff; }
+  .marketplace-products .home-category-promo:nth-of-type(even) { background: #f68b1e; color: #fff; }
+  .marketplace-products .home-category-promo:nth-of-type(even) .section-link { background: #fff; color: #d47a18; }
+  .dark .marketplace-products .home-category-promo { background: var(--card); color: var(--foreground); }
+  .dark .reference-delivery a { color: #91bcff; }
+}
