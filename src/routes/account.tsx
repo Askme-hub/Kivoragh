@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { MessageCircle, Phone, HelpCircle, Package, Mail, Star, Ticket, Heart, Store, History, LayoutGrid, ChevronRight, Wallet, Shield, Settings, Gift, UserRound, MapPin, LogOut, Pencil, type LucideIcon } from "lucide-react";
+import { MessageCircle, Phone, HelpCircle, Info, Package, Mail, MessageSquareText, Ticket, Heart, Store, History, LayoutGrid, ChevronRight, Wallet, Shield, Settings, Gift, UserRound, MapPin, LogOut, Pencil, type LucideIcon } from "lucide-react";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -70,28 +70,28 @@ function Account() {
 
   const name = profile?.display_name || user.user_metadata?.display_name || user.email?.split("@")[0] || "Kivora shopper";
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-2 bg-muted/40 pb-8 sm:mt-4">
-      <section className="bg-card px-4 py-5 sm:px-6">
+    <div className="reference-account mx-auto w-full min-w-0 max-w-3xl space-y-2 bg-muted/40 pb-8 sm:mt-4">
+      <section className="reference-account-profile bg-card px-4 py-5 sm:px-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0"><h1 className="break-words text-xl font-bold sm:text-2xl">Welcome {name}!</h1><p className="mt-1 break-all text-base text-primary">{user.email || profile?.email || ""}</p></div>
-          <Link to="/settings" aria-label="Edit profile" className="grid h-11 w-11 shrink-0 place-items-center text-muted-foreground"><Pencil size={20}/></Link>
+          <Link to="/settings" aria-label="Edit profile" className="hidden h-11 w-11 shrink-0 place-items-center text-muted-foreground md:grid"><Pencil size={20}/></Link>
         </div>
-        <Link to="/referrals" className="mt-5 flex min-h-12 items-center gap-3 text-base font-semibold text-primary"><Wallet size={25} className="shrink-0"/><span className="min-w-0 flex-1 break-words">Store credit balance: <span aria-live="polite">{credit.isPending?"Checking…":credit.isError?"Unavailable":money(credit.data??0)}</span></span><ChevronRight size={18}/></Link>
+        <Link to="/referrals" className="reference-account-credit mt-5 flex min-h-12 items-center gap-3 text-base font-semibold text-primary"><Wallet size={25} className="shrink-0"/><span className="min-w-0 flex-1 break-words">Kivora store credit balance: <span aria-live="polite">{credit.isPending?"Checking…":credit.isError?"Unavailable":money(credit.data??0)}</span></span><ChevronRight size={18}/></Link>
         {credit.isError&&<button type="button" onClick={()=>void credit.refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry balance</button>}
       </section>
-      <div className="grid grid-cols-2 gap-2 px-3 py-3 sm:px-4">
-        <Link to="/help" className="flex min-h-14 items-center justify-center gap-2 rounded-md bg-primary px-2 text-base font-semibold text-primary-foreground"><HelpCircle size={22} className="shrink-0"/> Support</Link>
+      <div className="reference-account-support grid grid-cols-2 gap-2 px-3 py-3 sm:px-4">
+        <Link to="/help" className="flex min-h-14 items-center justify-center gap-2 rounded-md bg-primary px-2 text-base font-semibold text-primary-foreground"><MessageSquareText size={22} className="shrink-0"/> Contact Support</Link>
         {site.whatsapp ? <a href={`https://wa.me/${waNumber(site.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center justify-center gap-2 rounded-md border border-green-600 bg-card px-2 text-base font-semibold text-green-600"><MessageCircle size={22} className="shrink-0"/> WhatsApp</a> : site.phone_primary ? <a href={telHref(site.phone_primary)} className="flex min-h-14 items-center justify-center gap-2 rounded-md border border-border bg-card px-2 font-semibold"><Phone size={22}/> Call support</a> : <Link to="/inbox" className="flex min-h-14 items-center justify-center gap-2 rounded-md border border-border bg-card px-2 font-semibold"><Mail size={22}/> Inbox</Link>}
       </div>
       <section className="bg-card">
-        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">Need assistance?</h2>
-        <AccountRow icon={HelpCircle} label="Help & support" to="/help"/>
+        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">Need Assistance?</h2>
+        <AccountRow icon={Info} label="Help & Support" to="/help"/>
       </section>
       <section className="bg-card">
-        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">My Kivora account</h2>
+        <h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">My Kivora Account</h2>
         <AccountRow icon={Package} label="Orders" to="/orders"/>
         <AccountRow icon={Mail} label="Inbox" to="/inbox"/>
-        <AccountRow icon={Star} label="Ratings & reviews" to="/my-reviews"/>
+        <AccountRow icon={MessageSquareText} label="Ratings & Reviews" to="/my-reviews"/>
         <AccountRow icon={Ticket} label="Vouchers" to="/vouchers"/>
         <AccountRow icon={Heart} label="Wishlist" to="/wishlist"/>
         <FollowedShops userId={user.id}/>
@@ -128,9 +128,9 @@ function FollowedShops({userId}:{userId:string}){
     if(shops.error)throw shops.error;
     return (shops.data??[]) as {user_id:string;shop_name:string;slug:string|null;logo_url:string|null}[];
   }});
-  return <div><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-16 w-full items-center gap-4 px-4 text-left text-base"><Store size={23}/><span className="flex-1">Followed sellers</span><ChevronRight size={19} className={open?"rotate-90":""}/></button>{open&&<div className="space-y-2 border-t border-border bg-muted/30 p-4">{q.isPending?<p className="text-sm">Loading followed sellers…</p>:q.isError?<button type="button" className="text-primary" onClick={()=>void q.refetch()}>Retry followed sellers</button>:!q.data?.length?<p className="text-sm text-muted-foreground">No followed shops available yet.</p>:q.data.map(shop=><div key={shop.user_id} className="flex items-center gap-3 rounded-md bg-card p-3">{shop.logo_url?<img src={shop.logo_url} alt="" className="h-10 w-10 rounded object-cover"/>:<Store size={23}/>}<span className="min-w-0 flex-1 break-words">{shop.shop_name}</span>{shop.slug&&<Link to="/shop/$slug" params={{slug:shop.slug}} className="text-sm font-semibold text-primary">Visit</Link>}</div>)}</div>}</div>;
+  return <div><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="reference-account-row flex min-h-16 w-full items-center gap-4 px-4 text-left text-base"><Store size={23}/><span className="flex-1">Followed sellers</span><ChevronRight size={19} className={open?"rotate-90":""}/></button>{open&&<div className="space-y-2 border-t border-border bg-muted/30 p-4">{q.isPending?<p className="text-sm">Loading followed sellers…</p>:q.isError?<button type="button" className="text-primary" onClick={()=>void q.refetch()}>Retry followed sellers</button>:!q.data?.length?<p className="text-sm text-muted-foreground">No followed shops available yet.</p>:q.data.map(shop=><div key={shop.user_id} className="flex items-center gap-3 rounded-md bg-card p-3">{shop.logo_url?<img src={shop.logo_url} alt="" className="h-10 w-10 rounded object-cover"/>:<Store size={23}/>}<span className="min-w-0 flex-1 break-words">{shop.shop_name}</span>{shop.slug&&<Link to="/shop/$slug" params={{slug:shop.slug}} className="text-sm font-semibold text-primary">Visit</Link>}</div>)}</div>}</div>;
 }
 
 function AccountRow({icon: Icon,label,to,hash}: Shortcut & {hash?: string}) {
-  return <Link to={to} hash={hash} className="flex min-h-16 min-w-0 items-center gap-4 px-4 py-2 text-base font-medium hover:text-primary"><span className="grid h-7 w-7 shrink-0 place-items-center text-foreground"><Icon size={23}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
+  return <Link to={to} hash={hash} className="reference-account-row flex min-h-16 min-w-0 items-center gap-4 px-4 py-2 text-base font-medium hover:text-primary"><span className="grid h-7 w-7 shrink-0 place-items-center text-foreground"><Icon size={23}/></span><span className="min-w-0 flex-1 break-words">{label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>;
 }
