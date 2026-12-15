@@ -48,7 +48,7 @@ export function SellerFollow({ sellerId }: { sellerId: string }) {
       }
     },
     onSettled: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: countKey }), qc.invalidateQueries({ queryKey: ownKey })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: countKey }), qc.invalidateQueries({ queryKey: ownKey }), qc.invalidateQueries({queryKey:["account-followed-shops",user?.id]})]);
     },
     onError: () => toast.error("Could not update follow. Please try again."),
   });
