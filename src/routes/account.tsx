@@ -3,6 +3,7 @@ import { MessageCircle, Phone, HelpCircle, Info, Package, Mail, MessageSquareTex
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { AppDrawer } from "@/components/AppDrawer";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { formatGHC } from "@/lib/store";
 import { useProfile } from "@/lib/profile";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/account")({
 
 
 
-type AccountLink = "/referrals" | "/my-reviews" | "/vouchers" | "/recently-viewed" | "/help" | "/wishlist" | "/orders" | "/inbox" | "/categories" | "/seller" | "/settings";
+type AccountLink = "/messages" | "/referrals" | "/my-reviews" | "/vouchers" | "/recently-viewed" | "/help" | "/wishlist" | "/orders" | "/inbox" | "/categories" | "/seller" | "/settings";
 type Shortcut = { icon: LucideIcon; label: string; to: AccountLink };
 
 const money = formatGHC;
@@ -63,6 +64,7 @@ function Account() {
         <Link to="/categories" className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-primary">Continue shopping</Link>
       </div>
       <section className="rounded-lg border border-border bg-card px-3 divide-y divide-border"><AccountRow icon={Heart} label="Wishlist" to="/wishlist"/><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><a href="https://seller.kivoragh.shop/seller" className="flex min-h-12 items-center gap-3 text-sm font-medium"><Store size={20}/><span className="flex-1">Sell on Kivora</span><ChevronRight size={16}/></a></section>
+      <div className="flex items-center justify-between md:hidden"><span className="text-sm">More options & appearance</span><AppDrawer/></div>
       <InstallAppButton/>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
@@ -95,6 +97,7 @@ function Account() {
         <AccountRow icon={Ticket} label="Vouchers" to="/vouchers"/>
         <AccountRow icon={Heart} label="Wishlist" to="/wishlist"/>
         <FollowedShops userId={user.id}/>
+        <AccountRow icon={MessageCircle} label="Messages" to="/messages"/>
         <AccountRow icon={History} label="Recently viewed" to="/recently-viewed"/>
         <AccountRow icon={Gift} label="Invite & earn" to="/referrals"/>
       </section>
@@ -110,7 +113,7 @@ function Account() {
         <Link to="/staff-invite" className="flex min-h-16 items-center gap-4 px-4 text-base"><Store size={23}/><span className="flex-1">My store memberships</span><ChevronRight size={19}/></Link>
         {isAdmin&&<a href="https://admin.kivoragh.shop/admin" className="flex min-h-16 items-center gap-4 px-4 text-base"><Shield size={23}/><span className="flex-1">Open Admin Panel</span><ChevronRight size={19}/></a>}
       </section>
-      <div className="space-y-3 px-4 py-3"><InstallAppButton/><button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-border bg-card font-semibold text-destructive disabled:opacity-50"><LogOut size={18}/>{signingOut?"Signing out…":"Log out"}</button></div>
+      <div className="space-y-3 px-4 py-3"><div className="flex items-center justify-between md:hidden"><span className="text-sm">More options & appearance</span><AppDrawer/></div><InstallAppButton/><button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-border bg-card font-semibold text-destructive disabled:opacity-50"><LogOut size={18}/>{signingOut?"Signing out…":"Log out"}</button></div>
       <div className="flex flex-wrap justify-center gap-4 px-4 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
     </div>
   );
