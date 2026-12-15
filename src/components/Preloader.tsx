@@ -1,30 +1,36 @@
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import kivoraIcon from "@/assets/kivora-icon.png";
 
-/** Brief hydration splash. Product and route skeletons handle subsequent data loading. */
-export function Preloader() {
-  const [phase, setPhase] = useState<"show" | "fade" | "gone">("show");
+/** Mobile storefront launch only. Route and product skeletons handle later loading. */
+export function Preloader({ enabled = true }: { enabled?: boolean }) {
+  const [phase, setPhase] = useState<"show" | "fade" | "gone">(enabled ? "show" : "gone");
 
   useEffect(() => {
+    if (phase === "gone") return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fade = window.setTimeout(() => setPhase(reduced ? "gone" : "fade"), reduced ? 0 : 350);
-    const remove = window.setTimeout(() => setPhase("gone"), reduced ? 0 : 550);
+    const fade = window.setTimeout(() => setPhase(reduced ? "gone" : "fade"), reduced ? 0 : 550);
+    const remove = window.setTimeout(() => setPhase("gone"), reduced ? 0 : 750);
     return () => { window.clearTimeout(fade); window.clearTimeout(remove); };
+    // The splash is a one-time launch effect, not a route-change effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (phase === "gone") return null;
+  if (!enabled || phase === "gone") return null;
   return (
-    <div aria-hidden="true" className={`kivora-startup-splash pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-background px-6 transition-opacity duration-200 motion-reduce:transition-none ${phase === "fade" ? "opacity-0" : "opacity-100"}`}>
-      <div className="flex w-full max-w-xs flex-col items-center text-center">
-        <div className="grid h-20 w-20 place-items-center rounded-3xl border border-border bg-card shadow-soft sm:h-24 sm:w-24">
-          <img src={kivoraIcon} alt="" className="h-16 w-16 rounded-2xl object-contain sm:h-20 sm:w-20"/>
+    <div
+      aria-hidden="true"
+      className={`kivora-startup-splash pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-[#ff7a00] px-6 text-white transition-opacity duration-200 motion-reduce:transition-none md:hidden [html[data-portal]_&]:hidden ${phase === "fade" ? "opacity-0" : "opacity-100"}`}
+    >
+      <div className="flex flex-col items-center text-center">
+        <div className="grid size-[104px] place-items-center rounded-full bg-white min-[400px]:size-[116px]">
+          <svg viewBox="40 32 185 198" className="h-[76%] w-[76%]" fill="none" aria-hidden="true">
+            <path d="M80 82H183Q194 82 196 95L211 202Q214 222 194 222H66Q46 222 49 202L65 95Q67 82 80 82Z" fill="#ff7a00" />
+            <path d="M98 96V77A32 32 0 0 1 162 77V96" stroke="white" strokeWidth="16" strokeLinecap="round" />
+            <path d="M98 96V77A32 32 0 0 1 162 77V96" stroke="#ff7a00" strokeWidth="12" strokeLinecap="round" />
+            <path d="M96 128L114 113V188L96 205V128ZM118 145L151 119H174L135 154L175 210H151L118 172V145Z" fill="white" />
+          </svg>
         </div>
-        <p className="mt-4 font-display text-4xl font-bold tracking-tight text-foreground">Kivora<span className="text-primary">.</span></p>
-        <p className="mt-1 text-sm text-muted-foreground">Everything you need.</p>
-        <div className="mt-6 h-1 w-24 overflow-hidden rounded-full bg-primary/15">
-          <div className="h-full w-1/3 rounded-full bg-primary motion-safe:animate-[kivora-load_1s_ease-in-out_infinite] motion-reduce:w-full"/>
-        </div>
+        <p className="mt-4 font-display text-[34px] font-bold leading-none tracking-tight min-[400px]:text-[38px]">KIVORA</p>
       </div>
     </div>
   );
