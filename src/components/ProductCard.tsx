@@ -30,10 +30,15 @@ function ProductPhoto({ src, name, eager }: { src: string; name: string; eager: 
 export const ProductCard = memo(function ProductCard({
   product,
   eager = false,
+  home = false,
 }: {
   product: Product;
   eager?: boolean;
+  home?: boolean;
 }) {
+  const displayPrice = (value: number) => home
+    ? `GH₵ ${value.toLocaleString("en-GH", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).replace(/,/g, " ")}`
+    : formatGHC(value);
   const { user } = useAuth();
   const own = !!user && product.sellerId === user.id;
   const qty = useShop((s) => s.cart.find((c) => c.product.id === product.id)?.qty ?? 0);
@@ -114,11 +119,11 @@ export const ProductCard = memo(function ProductCard({
           {product.name}
         </Link>
         <p className="break-words text-lg font-extrabold leading-snug tabular-nums sm:text-xl">
-          {formatGHC(product.price)}
+          {displayPrice(product.price)}
         </p>
         {old !== undefined && (
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className="text-xs text-muted-foreground line-through">{formatGHC(old)}</span>
+            <span className="text-xs text-muted-foreground line-through">{displayPrice(old)}</span>
             {discount > 0 && (
               <span className="rounded-md bg-success-soft px-1.5 py-0.5 text-xs font-extrabold text-success-ink">
                 -{discount}%
