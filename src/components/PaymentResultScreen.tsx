@@ -7,7 +7,7 @@ type ResultKind="paid"|"placed"|"failed"|"review"|"loading";
 const theme={
   paid:{title:"Payment successful!",label:"PAYMENT CONFIRMED",icon:Check,ink:"text-[#16834b] dark:text-[#74dba0]",surface:"bg-[#e6f5ec] dark:bg-[#18392a]",circle:"bg-[#16834b] text-white"},
   placed:{title:"Order placed successfully!",label:"ORDER CONFIRMED",icon:Check,ink:"text-[#16834b] dark:text-[#74dba0]",surface:"bg-[#e6f5ec] dark:bg-[#18392a]",circle:"bg-[#16834b] text-white"},
-  failed:{title:"Payment not completed",label:"PAYMENT UNSUCCESSFUL",icon:X,ink:"text-destructive",surface:"bg-destructive/10",circle:"bg-destructive text-destructive-foreground"},
+  failed:{title:"Payment not completed",label:"PAYMENT NOT CONFIRMED",icon:X,ink:"text-destructive",surface:"bg-destructive/10",circle:"bg-destructive text-destructive-foreground"},
   review:{title:"Payment awaiting confirmation",label:"VERIFICATION REQUIRED",icon:Clock3,ink:"text-warning-ink",surface:"bg-warning-soft",circle:"bg-[#b77915] text-white"},
   loading:{title:"Confirming your payment",label:"SECURE VERIFICATION",icon:Loader2,ink:"text-primary",surface:"bg-primary/10",circle:"bg-primary text-primary-foreground"},
 };
