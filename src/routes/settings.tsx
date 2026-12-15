@@ -15,6 +15,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
+  validateSearch:(search:Record<string,unknown>):{view?:"notifications"}=>({view:search.view==="notifications"?"notifications":undefined}),
   head: () => ({
     meta: [
       { title: "Account Settings – Kivora Ghana" },
@@ -32,6 +33,7 @@ const inputCls =
 
 function SettingsPage() {
   const { user, loading } = useAuth();
+  const {view}=Route.useSearch();
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
 
@@ -48,23 +50,39 @@ function SettingsPage() {
     );
   }
 
+  if(view==="notifications")return <main className="reference-account-screen mx-auto max-w-2xl"><h1 className="reference-account-screen-title bg-card px-4 py-3 text-2xl font-bold">Notification Preferences</h1><div className="space-y-3 p-2 pt-3"><section className="rounded-lg bg-card p-4"><h2 className="border-b border-border pb-2 text-base text-muted-foreground">Necessary (only for basic app use)</h2><PushToggle reference/><p className="mt-2 text-sm leading-relaxed text-muted-foreground">• Get order status updates<br/>• Know when your order is on its way<br/>• Receive message alerts on this device</p></section><section className="rounded-lg bg-card p-4"><h2 className="border-b border-border pb-2 text-base text-muted-foreground">Optional (personalization, newsletters, tips)</h2><div className="py-3 text-base">Personalization &amp; Marketing</div><p className="text-sm text-muted-foreground">Separate marketing notification controls are not available yet. <Link to="/privacy" className="text-primary">Privacy policy</Link></p></section></div></main>;
   return (
-    <div className="pb-10">
+    <div className="reference-account-screen reference-settings pb-10">
       <div className="mx-auto hidden max-w-2xl items-center gap-3 px-3 pt-4 md:flex sm:px-6"><Link to="/account" aria-label="Back to account" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-card"><ArrowLeft size={20}/></Link><div className="min-w-0"><h1 className="font-display text-2xl font-bold">Account settings</h1><p className="text-xs text-muted-foreground">Manage your profile and preferences</p></div></div>
-      <div key={user.id} className="mx-auto max-w-2xl space-y-3 px-3 py-3 sm:px-6">
+      <div key={user.id} className="reference-settings-content mx-auto max-w-2xl space-y-3 px-3 py-3 sm:px-6">
+        <SettingsOverview/>
         <nav aria-label="Settings sections" className="divide-y divide-border rounded-lg border border-border bg-card px-3">
-          {[["profile","Profile"],["delivery-addresses","Delivery addresses"],["password","Password"],["notifications","Notifications"],["appearance","Appearance"]].map(([id,label])=><a key={id} href={"#"+id} className="flex min-h-12 items-center justify-between text-sm font-medium">{label}<ChevronRight size={16} className="text-muted-foreground"/></a>)}
+          {[["profile","Profile"],["delivery-addresses","Delivery addresses"],["password","Password"],["appearance","Appearance"]].map(([id,label])=><a key={id} href={"#"+id} className="flex min-h-12 items-center justify-between text-sm font-medium">{label}<ChevronRight size={16} className="text-muted-foreground"/></a>)}
         </nav>
         <ProfileCard userId={user.id} email={user.email ?? ""} />
         <SavedAddresses userId={user.id}/>
         <PasswordCard />
-        <div id="notifications" className="scroll-mt-24"><PushToggle compact/></div>
+        <div id="notifications" className="scroll-mt-24"><Link to="/settings" search={{view:"notifications"}} className="flex min-h-12 items-center justify-between rounded bg-card px-3 text-sm font-medium">Notification Preferences<ChevronRight size={16}/></Link></div>
         <AppearanceCard />
         <InstallAppButton/>
         <DangerCard />
       </div>
     </div>
   );
+}
+
+function SettingsOverview(){
+  const [cache,setCache]=useState<number|null>(null);
+  const [busy,setBusy]=useState(false);
+  const names=["static-assets","public-catalogue-images-v2"];
+  const count=async()=>{if(typeof caches==="undefined")return;try{const existing=await caches.keys();const counts=await Promise.all(names.filter(n=>existing.includes(n)).map(async n=>(await (await caches.open(n)).keys()).length));setCache(counts.reduce((a,b)=>a+b,0));}catch{setCache(null);}};
+  useEffect(()=>{void count();},[]);
+  const clear=async()=>{if(busy||typeof caches==="undefined")return;setBusy(true);try{await Promise.all(names.map(n=>caches.delete(n)));await count();toast.success("Public asset cache cleared");}catch{toast.error("Could not clear cache");}finally{setBusy(false);}};
+  return <div className="reference-settings-overview space-y-2">
+    <section className="bg-card"><h2>About Kivora</h2><Link to="/help" className="reference-setting-row">Help Center<ChevronRight size={18}/></Link></section>
+    <section className="bg-card"><h2>Settings</h2><Link to="/settings" search={{view:"notifications"}} className="reference-setting-row">Push Notifications<ChevronRight size={18}/></Link><div className="reference-setting-row">Country <span>GHANA</span></div><div className="reference-setting-row">Language <span>ENGLISH</span></div></section>
+    <section className="bg-card"><h2>App Info</h2><div className="reference-setting-row">App edition <span>WEB / PWA</span></div><div className="reference-setting-row"><div>Public asset cache<p className="text-xs text-muted-foreground">{cache===null?"Size unavailable":cache+" cached resources"}</p></div><button type="button" disabled={busy||cache===null} onClick={()=>void clear()} className="min-h-11 text-sm font-medium text-muted-foreground disabled:opacity-50">{busy?"CLEARING…":"CLEAR"}</button></div></section>
+  </div>;
 }
 
 function Card({ title, subtitle, children, id }: { title: string; subtitle?: string; children: React.ReactNode; id?: string }) {
