@@ -3,6 +3,9 @@ import { MessageCircle, Phone, HelpCircle, Info, Package, Mail, MessageSquareTex
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { ReferenceAccountEmpty } from "@/components/ReferenceAccountEmpty";
+import { SellerFollow } from "@/components/SellerFollow";
+import { useStoreProducts } from "@/lib/stores";
 import { AppDrawer } from "@/components/AppDrawer";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { formatGHC } from "@/lib/store";
@@ -14,6 +17,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/account")({
   component: Account,
+  validateSearch:(search:Record<string,unknown>):{view?:"followed"}=>({view:search.view==="followed"?"followed":undefined}),
   head: () => ({ meta: [{ title: "My Account – Kivora Ghana" }, { name: "description", content: "Manage your Kivora profile, store credit, referrals, orders and account settings." }, { property: "og:title", content: "My Account – Kivora Ghana" }, { property: "og:description", content: "Your Kivora profile, orders, store credit and referrals in one place." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
 });
 
@@ -26,6 +30,7 @@ const money = formatGHC;
 
 function Account() {
   const router = useRouter();
+  const {view}=Route.useSearch();
   const { user, loading } = useAuth();
   const { data: isAdmin } = useIsAdmin(user);
   const { data: isSeller } = useIsSeller(user);
@@ -70,6 +75,7 @@ function Account() {
     </div>
   );
 
+  if(view==="followed")return <FollowedShops key={user.id} userId={user.id}/>;
   const name = profile?.display_name || user.user_metadata?.display_name || user.email?.split("@")[0] || "Kivora shopper";
   return (
     <div className="reference-account mx-auto w-full min-w-0 max-w-3xl space-y-2 bg-muted/40 pb-8 sm:mt-4">
@@ -96,7 +102,7 @@ function Account() {
         <AccountRow icon={MessageSquareText} label="Ratings & Reviews" to="/my-reviews"/>
         <AccountRow icon={Ticket} label="Vouchers" to="/vouchers"/>
         <AccountRow icon={Heart} label="Wishlist" to="/wishlist"/>
-        <FollowedShops userId={user.id}/>
+        <Link to="/account" search={{view:"followed"}} className="reference-account-row flex min-h-16 items-center gap-4 px-4 text-base"><Store size={23}/><span className="flex-1">Followed Sellers</span><ChevronRight size={19}/></Link>
         <AccountRow icon={MessageCircle} label="Messages" to="/messages"/>
         <AccountRow icon={History} label="Recently viewed" to="/recently-viewed"/>
         <AccountRow icon={Gift} label="Invite & earn" to="/referrals"/>
@@ -119,19 +125,34 @@ function Account() {
   );
 }
 
+type FollowShop={user_id:string;shop_name:string;slug:string|null;logo_url:string|null};
 function FollowedShops({userId}:{userId:string}){
-  const [open,setOpen]=useState(false);
-  const q=useQuery({queryKey:["account-followed-shops",userId],enabled:open,queryFn:async()=>{
+  const q=useQuery({queryKey:["account-followed-shops",userId],queryFn:async()=>{
     const db=supabase as any;
     const {data,error}=await db.from("seller_follows").select("seller_id").eq("follower_id",userId).order("created_at",{ascending:false});
     if(error)throw error;
     const ids=(data??[]).map((r:{seller_id:string})=>r.seller_id);
-    if(!ids.length)return [];
-    const shops=await db.from("seller_profiles").select("user_id,shop_name,slug,logo_url").in("user_id",ids).eq("status","approved");
-    if(shops.error)throw shops.error;
-    return (shops.data??[]) as {user_id:string;shop_name:string;slug:string|null;logo_url:string|null}[];
+    const followed=ids.length?await db.from("seller_profiles").select("user_id,shop_name,slug,logo_url").in("user_id",ids).eq("status","approved"):{data:[],error:null};
+    if(followed.error)throw followed.error;
+    const suggested=await db.from("seller_profiles").select("user_id,shop_name,slug,logo_url").eq("status","approved").order("created_at",{ascending:false}).limit(24);
+    return {followed:(followed.data??[]) as FollowShop[],suggested:((suggested.data??[]) as FollowShop[]).filter(s=>s.user_id!==userId&&!ids.includes(s.user_id)).slice(0,6),suggestionsError:!!suggested.error};
   }});
-  return <div><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="reference-account-row flex min-h-16 w-full items-center gap-4 px-4 text-left text-base"><Store size={23}/><span className="flex-1">Followed sellers</span><ChevronRight size={19} className={open?"rotate-90":""}/></button>{open&&<div className="space-y-2 border-t border-border bg-muted/30 p-4">{q.isPending?<p className="text-sm">Loading followed sellers…</p>:q.isError?<button type="button" className="text-primary" onClick={()=>void q.refetch()}>Retry followed sellers</button>:!q.data?.length?<p className="text-sm text-muted-foreground">No followed shops available yet.</p>:q.data.map(shop=><div key={shop.user_id} className="flex items-center gap-3 rounded-md bg-card p-3">{shop.logo_url?<img src={shop.logo_url} alt="" className="h-10 w-10 rounded object-cover"/>:<Store size={23}/>}<span className="min-w-0 flex-1 break-words">{shop.shop_name}</span>{shop.slug&&<Link to="/shop/$slug" params={{slug:shop.slug}} className="text-sm font-semibold text-primary">Visit</Link>}</div>)}</div>}</div>;
+  return <main className="reference-account-screen mx-auto max-w-3xl pb-8"><h1 className="reference-account-screen-title bg-card px-4 py-3 text-2xl font-bold">Followed Sellers</h1>
+    {q.isPending?<div role="status" className="p-4"><div className="h-36 animate-pulse rounded bg-muted"/></div>:q.isError?<div className="p-4 text-center"><p>Unable to load followed sellers.</p><button type="button" onClick={()=>void q.refetch()} className="min-h-11 text-primary">Try again</button></div>:<>
+      {q.data.followed.length?q.data.followed.map(shop=><FollowShopCard key={shop.user_id} shop={shop}/>):<ReferenceAccountEmpty kind="seller" title="You don't follow any seller !" description="All your followed sellers will be displayed here" action="Start Shopping"/>}
+      <h2 className="px-2 pb-2 pt-8 text-sm font-medium text-muted-foreground">Suggested sellers for you</h2>
+      {q.data.suggestionsError?<button type="button" onClick={()=>void q.refetch()} className="min-h-11 px-4 text-primary">Could not load suggestions. Retry</button>:q.data.suggested.length?q.data.suggested.map(shop=><FollowShopCard key={shop.user_id} shop={shop}/>):<p className="px-4 text-sm text-muted-foreground">No additional sellers available right now.</p>}
+    </>}
+  </main>;
+}
+function FollowShopCard({shop}:{shop:FollowShop}){
+  const products=useStoreProducts(shop.user_id);
+  const items=(products.data??[]).slice(0,3);
+  const heading=<><span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-muted">{shop.logo_url?<img src={shop.logo_url} alt="" className="h-full w-full object-cover"/>:<Store size={20}/>}</span><span className="min-w-0 flex-1 break-words text-lg font-medium">{shop.shop_name}</span><ChevronRight size={17}/></>;
+  return <section className="reference-follow-card mb-2 rounded bg-card px-2">{shop.slug?<Link to="/shop/$slug" params={{slug:shop.slug}} className="flex items-center gap-2 border-b border-border p-2">{heading}</Link>:<div className="flex items-center gap-2 border-b border-border p-2">{heading}</div>}
+    <div className="border-b border-border px-2 py-3"><SellerFollow sellerId={shop.user_id}/></div>
+    {products.isPending?<div className="m-3 h-16 animate-pulse rounded bg-muted"/>:products.isError?<button type="button" onClick={()=>void products.refetch()} className="min-h-11 px-3 text-sm text-primary">Retry products</button>:items.length?<div className="grid grid-cols-3 gap-2 py-3">{items.map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="min-w-0 text-center"><div className="aspect-square overflow-hidden">{p.image&&<img src={p.image} alt="" loading="lazy" className="h-full w-full object-contain"/>}</div><p className="truncate text-xs">{p.name}</p><p className="text-sm font-medium">{money(p.price)}</p></Link>)}</div>:<p className="px-4 py-5 text-center text-base leading-snug">No highlighted products yet, visit the seller page to see more</p>}
+  </section>;
 }
 
 function AccountRow({icon: Icon,label,to,hash}: Shortcut & {hash?: string}) {
