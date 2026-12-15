@@ -1121,7 +1121,7 @@ html.dark[data-portal="pickup"] {
 @media (max-width: 767px) {
   .storefront-shell:has(.marketplace-products) {
     background: var(--card);
-    font-family: "Figtree", system-ui, sans-serif;
+    font-family: "Ubuntu", "Figtree", system-ui, sans-serif;
   }
   .storefront-shell:has(.marketplace-products) > header {
     background: var(--card);
@@ -1152,7 +1152,7 @@ html.dark[data-portal="pickup"] {
     overflow: hidden;
   }
   .marketplace-products h2 {
-    font-family: "Figtree", system-ui, sans-serif;
+    font-family: "Ubuntu", "Figtree", system-ui, sans-serif;
     font-size: 25px;
     font-weight: 800;
     letter-spacing: 0;
@@ -1243,7 +1243,7 @@ html.dark[data-portal="pickup"] {
   .marketplace-products .product-card {
     border-radius: 12px; border: 1px solid var(--border); box-shadow: none;
     color: var(--card-foreground); background: var(--card);
-    font-family: "Figtree", system-ui, sans-serif;
+    font-family: "Ubuntu", "Figtree", system-ui, sans-serif;
   }
   .marketplace-products .product-card:hover { transform: none; box-shadow: none; }
   .marketplace-products .product-card-image { aspect-ratio: 1; background: #fff; border-bottom: 1px solid var(--border); }
@@ -1297,4 +1297,72 @@ html.dark[data-portal="pickup"] {
   .marketplace-products .home-banner-carousel > div:first-child { scroll-padding-right: 12px; }
   .marketplace-products .home-banner-frame > div:last-child:not(:first-child) { padding: 6px 8px; }
   .marketplace-products .product-card > div:nth-child(2) > p { overflow-wrap: anywhere; }
+}
+
+/* Mobile reference pass: use the reference proportions at a 360px viewport. */
+@media (max-width: 767px) {
+  .storefront-shell:has(.marketplace-products) {
+    --home-reference-font: "Ubuntu", "Figtree", system-ui, sans-serif;
+    font-family: var(--home-reference-font);
+  }
+  .storefront-shell:has(.marketplace-products) > header > div { min-height: 64px; padding: 8px; }
+  .storefront-shell:has(.marketplace-products) > header a[aria-label="Search on Kivora"] {
+    height: 48px; padding: 0 17px; gap: 14px; font-family: var(--home-reference-font);
+  }
+  .storefront-shell:has(.marketplace-products) > header a[aria-label="Search on Kivora"] svg {
+    width: 20px; height: 20px; stroke-width: 2.5;
+  }
+  .storefront-shell:has(.marketplace-products) > header a[aria-label="Search on Kivora"] span {
+    font-size: 18px; font-weight: 400; letter-spacing: .01em;
+  }
+  html:not(.dark) .storefront-shell:has(.marketplace-products) > header a[aria-label="Search on Kivora"] {
+    background: #f0f0f0; color: #303030;
+  }
+  .marketplace-products { gap: 12px; padding: 12px 12px 20px; font-family: var(--home-reference-font); }
+  .marketplace-products > * { margin-block: 0 !important; }
+  .marketplace-products .marketplace-category-section,
+  .marketplace-products .home-food-banner { display: none; }
+  .marketplace-products h2 { font-family: var(--home-reference-font); font-weight: 700; }
+  .marketplace-products .home-order-strip { font-weight: 700; font-size: 20px; }
+  .marketplace-products .home-order-strip strong { font-weight: 700; }
+  .marketplace-products .home-essentials { background: #faf2e7; }
+  .marketplace-products .home-essentials h2 { color: #d47a18; font-size: 20px; }
+  .marketplace-products .home-essential-card { flex-basis: 35%; min-width: 110px; max-width: 160px; }
+  .marketplace-products .home-essential-tile { font-weight: 700; }
+  .marketplace-products .home-new-arrivals { background: #f68b1e; }
+  .marketplace-products .marketplace-flash-section { background: #bd1d43; }
+  .marketplace-products .marketplace-category-band { background: #515153; }
+  .marketplace-products .home-recommended { background: #faf2e7; color: #d47a18; }
+  .marketplace-products .home-recommended .section-link { background: #d47a18; }
+  .marketplace-products .section-heading, .marketplace-products .flash-heading-row {
+    gap: 8px; padding: 13px 12px 9px;
+  }
+  .marketplace-products .section-link, .marketplace-products .flash-see-all { flex-shrink: 0; height: 28px; min-height: 28px; }
+  .marketplace-products .product-rail { gap: 8px; padding: 0 0 12px 12px; }
+  .marketplace-products .product-rail > div { width: calc(50% + 3px); }
+  .marketplace-products .product-rail > div:last-child { margin-right: 12px; }
+  .marketplace-products .product-card {
+    font-family: var(--home-reference-font); border-radius: 12px; border-color: var(--border); box-shadow: none;
+  }
+  .marketplace-products .product-card-wishlist { display: none; }
+  .marketplace-products .product-card-add { height: 40px; width: 40px; top: 9px; right: 9px; background: #303030; }
+  .marketplace-products .product-card-add svg { width: 24px; height: 24px; stroke-width: 2.5; }
+  .marketplace-products .product-card > div:nth-child(2) { padding: 7px 7px 8px; gap: 4px; }
+  .marketplace-products .product-card > div:nth-child(2) > a {
+    font-size: 16px; line-height: 1.45; font-weight: 400; min-height: 2.9em;
+  }
+  .marketplace-products .product-card > div:nth-child(2) > p { font-size: 19px; font-weight: 700; letter-spacing: 0; }
+  .marketplace-products .product-card .line-through { font-weight: 400; font-size: 13px; }
+  .marketplace-products .product-card .line-through + span { font-weight: 700; font-size: 13px; background: #147b40; }
+  html:not(.dark) .marketplace-products .product-card > div:nth-child(2) > a { color: #515153; }
+  html:not(.dark) .marketplace-products .product-card > div:nth-child(2) > p { color: #303030; }
+  .storefront-shell:has(.marketplace-products) .mobile-bottom-nav { font-family: var(--home-reference-font); }
+  .storefront-shell:has(.marketplace-products) .mobile-bottom-nav > div { padding-inline: 0; max-width: none; }
+  .storefront-shell:has(.marketplace-products) .mobile-bottom-tab { min-height: 61px; gap: 1px; font-size: 12px; font-weight: 400; }
+  .storefront-shell:has(.marketplace-products) .mobile-bottom-tab.is-active { font-weight: 700; }
+  .storefront-shell:has(.marketplace-products) .mobile-bottom-tab > span:first-child { height: 26px; }
+  .storefront-shell:has(.marketplace-products) .mobile-bottom-tab svg { width: 21px; height: 21px; }
+  .storefront-shell:has(.marketplace-products) .mobile-bottom-tab.is-active svg.lucide-house { fill: none; }
+  .dark .marketplace-products .home-essentials, .dark .marketplace-products .home-recommended { background: var(--card); color: var(--foreground); }
+  .dark .marketplace-products .home-essentials h2 { color: var(--primary); }
 }
