@@ -3,6 +3,7 @@ import {InstantMasterPayment} from "@/components/InstantPickupPayment";
 import { PickupPaymentRecovery } from "@/components/PickupQuotePayment";
 import { PickupCustomerCollection } from "@/components/PickupCustomerCollection";
 import { OrderTracking } from "@/components/OrderTracking";
+import { customerOrderStatus, orderDate, orderMoney, orderStatusLabel, orderStatusTone, recordedStatusDate } from "@/lib/order-presentation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DestinationLink } from "@/components/DestinationLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -320,34 +321,86 @@ function OrderDetails() {
   }
 
   const subtotal = Number(data.total) - Number(data.shipping_fee ?? 0) + Number(data.discount ?? 0);
+  const referenceStatus=customerOrderStatus(data,displayStatus);
+  const statusDate=orderDate(recordedStatusDate(referenceStatus,data)??historyMap.get(displayStatus));
+  const paymentLabels:Record<string,string>={moolre:"Mobile Money (Moolre)",momo:"Mobile Money",mobile_money:"Mobile Money",paystack:"Online payment (Paystack)",cod:"Pay on Delivery",pay_on_collection:"Pay on Collection",store_credit:"Kivora Store Credit",online:"Online payment"};
+  const paymentLabel=paymentLabels[data.payment_method]??data.payment_method.replaceAll("_"," ");
+  const deliveredAt=historyMap.get("delivered");
+  const returnEnd=deliveredAt?new Date(new Date(deliveredAt).getTime()+7*24*3600_000):null;
+  const returnText=referenceStatus==="refunded"?"Refund recorded for this order.":cancelled?"This order was cancelled.":foodOrderDetails?"Food returns are subject to the product eligibility rules.":returnEnd&&Number.isFinite(returnEnd.getTime())&&returnEnd.getTime()<Date.now()?"The standard 7-day return window ended on "+orderDate(returnEnd.toISOString())+".":"Return eligibility depends on the product and delivery status.";
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-4xl px-3 pb-8 pt-4 sm:px-6">
-      <div className="mb-4 flex items-center gap-3"><Link to="/orders" aria-label="Back to orders" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card"><ArrowLeft size={20}/></Link><div className="min-w-0 flex-1"><h1 className="font-display text-2xl font-bold">Order details</h1><p className="text-xs text-muted-foreground">Track your purchase</p></div><button type="button" aria-label="Refresh order" disabled={isFetching} onClick={() => refetch()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card"><RefreshCw size={17} className={isFetching ? "animate-spin" : ""}/></button></div>
+    <div className="reference-order-detail mx-auto w-full min-w-0 max-w-4xl px-3 pb-8 pt-4 sm:px-6">
+      <div className="reference-orders-title mb-4 flex items-center gap-3"><Link to="/orders" aria-label="Back to orders" className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card md:grid"><ArrowLeft size={20}/></Link><div className="min-w-0 flex-1"><h1 className="text-2xl font-bold">Order Details</h1><p className="hidden text-xs text-muted-foreground md:block">Track your purchase</p></div><button type="button" aria-label="Refresh order" disabled={isFetching} onClick={() => refetch()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card"><RefreshCw size={17} className={isFetching ? "animate-spin" : ""}/></button></div>
 
-      {/* Order header card */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-card text-foreground">
-        <div className="px-4 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <div>
-              <p className="text-[10px] text-muted-foreground uppercase">Order number</p>
-              <p className="break-all font-display text-xl font-bold sm:text-2xl">{data.order_number}</p>
+      <section className="reference-order-overview bg-card px-4 py-3">
+        <h2 className="break-all text-base font-medium">Order #{data.order_number}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Placed on: {orderDate(data.created_at)}</p>
+        <p className="text-sm text-muted-foreground">N° of items: {data.item_count}</p>
+        <p className="text-sm text-muted-foreground">Total: {orderMoney(Number(data.total))}</p>
+      </section>
+
+      {/* Order items */}
+      <div className="reference-order-items mt-4 overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-bold">
+          Items in your order
+        </div>
+
+        {data.order_items?.map((it: any) => (
+          <div key={it.id} className="reference-order-item border-b border-border bg-card last:border-b-0">
+            <div className="reference-order-item-state px-4 py-2"><span className={"reference-order-status "+orderStatusTone(referenceStatus)}>{orderStatusLabel(referenceStatus)}</span>{statusDate&&<p className="mt-1 font-medium">On {statusDate}</p>}</div>
+            <div className="reference-order-item-product p-3 flex gap-3">
+              <div className="reference-order-photo w-20 h-20 bg-muted rounded-lg shrink-0 overflow-hidden">
+                {it.image_url ? (
+                  <img
+                    src={it.image_url}
+                    alt={it.name}
+                    loading="lazy"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                    <Package size={24} />
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="line-clamp-2 break-words text-sm font-normal">{it.name}</p>
+                <p className="mt-2 text-sm text-muted-foreground">Qty: {it.qty}</p>
+                <p className="font-bold mt-1 text-sm">
+                  {orderMoney(Number(it.price))}
+                  {it.old_price && (
+                    <span className="line-through text-muted-foreground text-xs ml-2">
+                      {orderMoney(Number(it.old_price))}
+                    </span>
+                  )}
+                </p>
+              </div>
             </div>
-            <StatusBadge status={displayStatus} />
+            <Link to="/orders/status/$id" params={{id:data.id}} className="reference-order-history-link flex min-h-12 items-center justify-center border-y border-border text-base font-medium text-primary">See Status History</Link>
+            {(() => {
+              const live = it.product_id ? stockMap?.[it.product_id] : undefined;
+              const unavailable = !it.product_id || !live || (live.stock ?? 0) <= 0;
+              return (
+                <Button variant="ghost"
+                  disabled={unavailable}
+                  onClick={() => {
+                    if (!live || (live.stock ?? 0) <= 0) return toast.error("Sorry, this item is out of stock.");
+                    const ok = addToCart(live);
+                    if (ok === false) toast.error(`Only ${live.stock} left — you already have the maximum in your cart.`);
+                    else toast.success("Added to cart");
+                  }}
+                  className="m-3 mt-0 w-[calc(100%-1.5rem)] min-h-11 rounded-xl bg-primary-soft text-primary font-bold py-3 flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
+                >
+                  <RefreshCw size={16} /> {unavailable ? "Out of stock" : "Buy Again"}
+                </Button>
+              );
+            })()}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Placed on {new Date(data.created_at).toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {new Date(data.created_at).toLocaleTimeString("en-GB")}
-          </p>
-        </div>
-
-        {/* Status description banner */}
-        <div className={`px-4 py-3 text-sm ${cancelled ? "bg-destructive/5 text-destructive" : "bg-primary-soft/50 text-foreground"}`}>
-          {(displayStatus === foodOrderDetails?.status ? FOOD_STATUS_DESCRIPTIONS[displayStatus] : STATUS_DESCRIPTIONS[displayStatus]) ?? "Check the latest order updates below."}
-        </div>
+        ))}
       </div>
+
+      <div className="reference-order-return mt-2 flex items-start gap-2 bg-card px-4 py-4 text-sm text-muted-foreground"><Package size={20} className="shrink-0"/><p>{returnText} <Link to="/returns" className="reference-order-policy">Access our Return Policy.</Link></p></div>
 
       {groupQuery.data?.grouped && groupQuery.data.master_payment && (() => {
         const master = groupQuery.data.master_payment;
@@ -378,7 +431,7 @@ function OrderDetails() {
       {data.estimated_delivery_date&&!cancelled&&<section className="mt-3 bg-card p-4"><p className="text-sm text-muted-foreground">Original estimated delivery date</p><p className="mt-1 text-xl font-bold">{new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Accra"}).format(new Date(data.estimated_delivery_date+"T00:00:00Z"))}</p><p className="mt-1 text-sm text-muted-foreground">This is the estimate saved when you placed the order.</p></section>}
       {data.payment_method==="pay_on_collection"&&data.payment_status==="pending"&&["placed","processing"].includes(data.status)&&!isFoodOrderDetailsLoading&&!foodDetailsError&&(!foodOrderDetails||foodOrderDetails.status==="ready_for_pickup")&&<CustomerShopCollection key={data.id} orderId={data.id} total={Number(data.total)}/>}
       {/* Delivery progress */}
-      <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="reference-order-live-timeline mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm">Status Timeline</span>
           <Link
@@ -473,101 +526,34 @@ function OrderDetails() {
       {data.delivery_type==="pickup"&&data.payment_method!=="pay_on_collection"&&<PickupPaymentRecovery key={data.id} orderId={data.id} accountId={data.user_id}/>}
       {data.delivery_type==="pickup"&&data.payment_method!=="pay_on_collection"&&<PickupCustomerCollection key={data.id} orderId={data.id} ownerId={data.user_id}/> }
 
-      {/* Delivery / Shipping Card */}
-      <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
-          <MapPin size={16} className="text-primary" />
-          {data.delivery_type === "pickup" ? "Pickup Details" : "Shipping Details"}
-        </div>
-        <div className="px-4 py-4 space-y-3">
-          {/* Delivery method row */}
-          <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-            <div className="w-10 h-10 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
-              {data.delivery_type === "pickup" ? (
-                <Store size={18} className="text-primary" />
-              ) : (
-                <Truck size={18} className="text-primary" />
-              )}
-            </div>
-            <div>
-              <p className="text-sm font-bold">
-                {data.delivery_type === "pickup" ? "Pickup Station" : "Door Delivery"}
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {data.delivery_type === "pickup"
-                  ? "Collect your package at the selected station"
-                  : "Your package will be delivered to your address"}
-              </p>
-            </div>
-          </div>
-
-          {/* Address details */}
-          <div className="space-y-1 break-words text-sm">
-            <p className="font-semibold text-foreground">{data.delivery_name}</p>
-            <p className="text-muted-foreground">{data.delivery_phone}</p>
-            {data.delivery_type === "pickup" && data.pickup_station && (
-              <p className="font-semibold text-primary mt-1 flex items-center gap-1.5">
-                <Store size={14} />
-                {data.pickup_station}
-              </p>
-            )}
-            <p className="text-muted-foreground mt-1">{data.delivery_address}</p>
-            <p className="text-muted-foreground">
-              {data.delivery_city}, {data.delivery_region}
-            </p>
-            <DestinationLink lat={data.destination_latitude} lng={data.destination_longitude} pickup={data.delivery_type==="pickup"}/>
-            {data.delivery_notes && (
-              <p className="text-sm text-muted-foreground italic mt-2 bg-muted/40 p-2 rounded">
-                Note: {data.delivery_notes}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {foodOrderDetails && (
-        <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
-          <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
-            <Clock size={16} className="text-primary" /> Food Order Details
-          </div>
-          <div className="px-4 py-4 space-y-2 text-sm">
-            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Preparation</span><span className="font-semibold">{foodOrderDetails.preparation_minutes} minutes</span></div>
-            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Order timing</span><span className="font-semibold text-right">{foodOrderDetails.requested_for ? new Date(foodOrderDetails.requested_for).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" }) : "As soon as possible"}</span></div>
-            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Food order status</span><span className="font-semibold capitalize">{String(foodOrderDetails.status).replaceAll("_", " ")}</span></div>
-            <p className="text-xs text-muted-foreground">The food seller will prepare your order for the selected time and fulfil it using your chosen pickup or delivery method.</p>
-          </div>
-        </div>
-      )}
-
       {/* Payment summary */}
-      <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="reference-order-payment mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
         <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
-          <CreditCard size={16} className="text-primary" />
-          Payment Summary
+          Payment
         </div>
-        <div className="px-4 py-4 space-y-2 text-sm">
+        <div className="px-4 py-4 space-y-2 text-sm"><div className="border-b border-border pb-2"><h3 className="text-base font-medium">Payment Method</h3><p className="mt-1">{paymentLabel}</p></div><h3 className="text-base font-medium">Payment Details</h3>
           <div className="flex flex-wrap justify-between gap-2">
-            <span className="text-muted-foreground">Subtotal ({data.item_count} items)</span>
-            <span>{formatGHC(subtotal)}</span>
+            <span className="text-muted-foreground">Items total:</span>
+            <span>{orderMoney(subtotal)}</span>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <span className="text-muted-foreground">Shipping Fee</span>
+            <span className="text-muted-foreground">Delivery Fees:</span>
             <span className={Number(data.shipping_fee ?? 0) === 0 ? "text-success font-semibold" : ""}>
-              {Number(data.shipping_fee ?? 0) === 0 ? "FREE" : formatGHC(Number(data.shipping_fee))}
+              {Number(data.shipping_fee ?? 0) === 0 ? "FREE" : orderMoney(Number(data.shipping_fee))}
             </span>
           </div>
           {Number(data.discount ?? 0) > 0 && (
             <div className="flex justify-between text-success">
-              <span>Discount</span>
-              <span className="font-semibold">-{formatGHC(Number(data.discount))}</span>
+              <span>Promotion Discount:</span>
+              <span className="font-semibold">-{orderMoney(Number(data.discount))}</span>
             </div>
           )}
           <div className="pt-2 mt-2 border-t border-border flex justify-between items-center">
-            <span className="font-bold">Order Total</span>
-            <span className="font-extrabold text-lg">{formatGHC(Number(data.total))}</span>
+            <span className="font-bold">Total:</span>
+            <span className="font-extrabold text-lg">{orderMoney(Number(data.total))}</span>
           </div>
-          {Number(data.store_credit_applied ?? 0) > 0 && <div className="flex justify-between text-sm text-success"><span>Kivora Store Credit</span><span className="font-semibold">−{formatGHC(Number(data.store_credit_applied))}</span></div>}
-          {data.payment_method === "cod" && Number(data.store_credit_applied ?? 0) > 0 && <div className="flex justify-between font-semibold"><span>Amount due on delivery</span><span>{formatGHC(Math.max(0, Number(data.total) - Number(data.store_credit_applied)))}</span></div>}
+          {Number(data.store_credit_applied ?? 0) > 0 && <div className="flex justify-between text-sm text-success"><span>Kivora Store Credit</span><span className="font-semibold">−{orderMoney(Number(data.store_credit_applied))}</span></div>}
+          {data.payment_method === "cod" && Number(data.store_credit_applied ?? 0) > 0 && <div className="flex justify-between font-semibold"><span>Amount due on delivery</span><span>{orderMoney(Math.max(0, Number(data.total) - Number(data.store_credit_applied)))}</span></div>}
           <div className="pt-1 flex justify-between text-xs">
             <span className="text-muted-foreground">Payment Status</span>
             <span
@@ -585,64 +571,72 @@ function OrderDetails() {
         </div>
       </div>
 
-      {/* Order items */}
-      <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-bold">
-          <Package size={16} />
-          Items in this Order ({data.item_count})
+      {/* Delivery / Shipping Card */}
+      <div className="reference-order-delivery mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
+          Delivery
         </div>
-
-        {data.order_items?.map((it: any) => (
-          <div key={it.id} className="border-b border-border bg-card last:border-b-0">
-            <div className="p-3 flex gap-3">
-              <div className="w-20 h-20 bg-muted rounded-lg shrink-0 overflow-hidden">
-                {it.image_url ? (
-                  <img
-                    src={it.image_url}
-                    alt={it.name}
-                    loading="lazy"
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                    <Package size={24} />
-                  </div>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="line-clamp-2 break-words text-sm font-medium">{it.name}</p>
-                <p className="text-xs text-muted-foreground mt-1">Qty: {it.qty}</p>
-                <p className="font-bold mt-1 text-sm">
-                  {formatGHC(Number(it.price))}
-                  {it.old_price && (
-                    <span className="line-through text-muted-foreground text-xs ml-2">
-                      {formatGHC(Number(it.old_price))}
-                    </span>
-                  )}
-                </p>
-              </div>
+        <div className="px-4 py-4 space-y-3">
+          {/* Delivery method row */}
+          <div className="reference-order-delivery-option flex items-start gap-3 p-3 rounded-lg bg-muted/50">
+            <div className="w-10 h-10 rounded-full bg-primary-soft flex items-center justify-center shrink-0">
+              {data.delivery_type === "pickup" ? (
+                <Store size={18} className="text-primary" />
+              ) : (
+                <Truck size={18} className="text-primary" />
+              )}
             </div>
-            {(() => {
-              const live = it.product_id ? stockMap?.[it.product_id] : undefined;
-              const unavailable = !it.product_id || !live || (live.stock ?? 0) <= 0;
-              return (
-                <Button variant="ghost"
-                  disabled={unavailable}
-                  onClick={() => {
-                    if (!live || (live.stock ?? 0) <= 0) return toast.error("Sorry, this item is out of stock.");
-                    const ok = addToCart(live);
-                    if (ok === false) toast.error(`Only ${live.stock} left — you already have the maximum in your cart.`);
-                    else toast.success("Added to cart");
-                  }}
-                  className="m-3 mt-0 w-[calc(100%-1.5rem)] min-h-11 rounded-xl bg-primary-soft text-primary font-bold py-3 flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
-                >
-                  <RefreshCw size={16} /> {unavailable ? "Out of stock" : "Buy Again"}
-                </Button>
-              );
-            })()}
+            <div>
+              <h3 className="text-base font-medium">Delivery Option</h3>
+              <p className="text-sm">
+                {data.delivery_type === "pickup" ? (data.payment_method==="pay_on_collection"?"Seller Shop Pickup":"Pickup") : "Door Delivery"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {data.delivery_type === "pickup"
+                  ? "Collect your package at the recorded collection location"
+                  : "Your package will be delivered to your address"}
+              </p>
+            </div>
           </div>
-        ))}
+
+          {/* Address details */}
+          <div className="reference-order-address space-y-1 break-words text-sm"><h3 className="text-base font-medium">{data.delivery_type==="pickup"?"Collection details":"Delivery Address"}</h3>
+            <p className="font-semibold text-foreground">{data.delivery_name}</p>
+            <p className="text-muted-foreground">{data.delivery_phone}</p>
+            {data.delivery_type === "pickup" && data.pickup_station && (
+              <p className="font-semibold text-primary mt-1 flex items-center gap-1.5">
+                <Store size={14} />
+                {data.pickup_station}
+              </p>
+            )}
+            <p className="text-muted-foreground mt-1">{data.delivery_type==="pickup"?"Contact address: ":""}{data.delivery_address}</p>
+            <p className="text-muted-foreground">
+              {data.delivery_city}, {data.delivery_region}
+            </p>
+            <DestinationLink lat={data.destination_latitude} lng={data.destination_longitude} pickup={data.delivery_type==="pickup"}/>
+            {data.delivery_notes && (
+              <p className="text-sm text-muted-foreground italic mt-2 bg-muted/40 p-2 rounded">
+                Note: {data.delivery_notes}
+              </p>
+            )}
+          </div>
+          <div className="border-t border-border pt-3"><h3 className="text-base font-medium">Shipping Details</h3><p className="mt-1 text-sm">{data.delivery_type==="pickup"?"Collection at "+(data.pickup_station??"the selected pickup location"):"Door delivery"}</p>{data.estimated_delivery_date&&<p className="text-sm">Original estimated delivery: <strong>{orderDate(data.estimated_delivery_date+"T00:00:00Z")}</strong></p>}</div>
+        </div>
       </div>
+
+      {foodOrderDetails && (
+        <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="px-4 py-3 border-b border-border flex items-center gap-2 font-bold text-sm">
+            <Clock size={16} className="text-primary" /> Food Order Details
+          </div>
+          <div className="px-4 py-4 space-y-2 text-sm">
+            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Preparation</span><span className="font-semibold">{foodOrderDetails.preparation_minutes} minutes</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Order timing</span><span className="font-semibold text-right">{foodOrderDetails.requested_for ? new Date(foodOrderDetails.requested_for).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" }) : "As soon as possible"}</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><span className="text-muted-foreground">Food order status</span><span className="font-semibold capitalize">{String(foodOrderDetails.status).replaceAll("_", " ")}</span></div>
+            <p className="text-xs text-muted-foreground">The food seller will prepare your order for the selected time and fulfil it using your chosen pickup or delivery method.</p>
+          </div>
+        </div>
+      )}
 
       {!isFoodOrderDetailsLoading && !foodDetailsError && groupQuery.isSuccess && !groupQuery.data?.grouped && <CancelBlock order={data} foodStatus={foodOrderDetails?.status ?? null} />}
 
