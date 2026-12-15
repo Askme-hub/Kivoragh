@@ -1,5 +1,6 @@
 import { ClientOnly, createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight, Heart, Minus, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Heart, Minus, Plus, Trash2, Phone } from "lucide-react";
+import { useSiteContent, telHref } from "@/lib/site-content";
 import { PageHeader } from "@/components/PageHeader";
 import { ShoppingItemPhoto } from "@/components/ShoppingItemPhoto";
 import { useShop, formatGHC, cartModeOf, type CartMode, type Product } from "@/lib/store";
@@ -27,6 +28,7 @@ function SellerHeading({sellerId}:{sellerId?:string}){
 const fingerprint=(items:CartItem[])=>JSON.stringify(items.map(({product,qty})=>[product.id,qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 function Cart(){
   const router=useRouter();
+  const site=useSiteContent();
   const allCart=useShop(s=>s.cart);
   const {mode:requestedMode}=Route.useSearch();
   const wishlist=useShop(s=>s.wishlist);
@@ -97,8 +99,61 @@ function Cart(){
     }catch{toast.error("Unable to verify your cart. Check your connection and try again.");}
     finally{lock.current=false;setGoing(false);}
   };
-  const checkoutButton=<button type="button" onClick={()=>void checkout()} disabled={going||!confirmed||unavailable} className="min-h-12 w-full rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{going?"Checking your cart…":"Checkout ("+count+")"}</button>;
-  return <div className={"mx-auto w-full max-w-6xl px-3 pt-3 sm:px-5 "+(cart.length?"pb-[calc(205px+env(safe-area-inset-bottom))] md:pb-6":"pb-[calc(80px+env(safe-area-inset-bottom))] md:pb-6")}>
+  const checkoutButton=<button type="button" onClick={()=>void checkout()} disabled={going||!cart.length||!confirmed||unavailable} className="min-h-12 w-full rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{going?"Checking your cart…":"Checkout ("+count+")"}</button>;
+  const availableSubtotal=confirmed?items.filter(c=>!problem(c)).reduce((sum,c)=>sum+c.product.price*c.qty,0):subtotal;
+  const availableCount=confirmed?items.filter(c=>!problem(c)).reduce((sum,c)=>sum+c.qty,0):count;
+  const bothModes=allCart.some(c=>modeFor(c)==="food")&&allCart.some(c=>modeFor(c)==="marketplace");
+  return <>
+    <div className="reference-cart md:hidden">
+      <header className="reference-cart-header sticky top-0 z-30 flex items-center gap-3 bg-card px-3 pt-[env(safe-area-inset-top)]">
+        <button type="button" aria-label="Go back" onClick={()=>router.history.canGoBack()?router.history.back():void router.navigate({to:"/"})} className="grid h-11 w-7 shrink-0 place-items-center"><ArrowLeft size={23}/></button><h1 className="text-[23px] font-bold">Cart</h1>
+      </header>
+      {bothModes&&<div role="group" aria-label="Shopping basket" className="grid grid-cols-2 gap-1 bg-card p-2">{(["marketplace","food"] as const).map(m=><Link key={m} to="/cart" search={{mode:m}} aria-current={mode===m?"page":undefined} className={"rounded px-2 py-2 text-center text-sm "+(mode===m?"bg-primary text-primary-foreground":"text-muted-foreground")}>{m==="food"?"Food & Groceries":"Marketplace"} ({allCart.filter(c=>modeFor(c)===m).reduce((n,c)=>n+c.qty,0)})</Link>)}</div>}
+      <section className="reference-cart-summary bg-card" aria-label="Cart summary">
+        <h2 className="border-b border-border px-4 py-2 text-sm font-medium text-muted-foreground">CART SUMMARY</h2>
+        <div className="flex items-center justify-between gap-2 px-4 py-2"><span className="text-base font-medium">{confirmed||!cart.length?"Subtotal":"Estimated subtotal"}</span><strong className="text-lg font-medium">{formatGHC(availableSubtotal)}</strong></div>
+      </section>
+      <h2 className="px-4 py-2 text-sm font-medium text-muted-foreground">Cart ({availableCount})</h2>
+      {!cart.length?<div className="bg-card px-4 py-8 text-center"><h3 className="text-lg font-bold">Your cart is empty</h3><Link to="/categories" search={{view:"products"}} className="mt-3 inline-flex min-h-11 items-center rounded bg-primary px-4 font-bold text-primary-foreground">Continue shopping</Link></div>:<>
+        {quote.isError&&<div className="flex items-center justify-between bg-card px-4 py-2 text-xs"><span>Unable to check current prices.</span><button type="button" onClick={()=>void quote.refetch()} className="min-h-11 text-primary">Retry</button></div>}
+        {[...groups].map(([sellerId,rows])=><section key={sellerId??"unknown"} className="bg-card">
+          {(multipleSellers||mode==="food")&&<SellerHeading sellerId={sellerId}/>}
+          <div className="divide-y divide-border">{rows.map(({product:p,qty})=>{
+            const issue=problem({product:p,qty});
+            const original=cart.find(c=>c.product.id===p.id)?.product;
+            return <article key={p.id} className="reference-cart-item px-4 py-3">
+              <div className={"flex min-w-0 gap-3 "+(issue&&confirmed?"opacity-65":"")}>
+                <Link to="/products/$id" params={{id:p.id}} className="reference-cart-photo h-24 w-24 shrink-0 overflow-hidden"><ShoppingItemPhoto key={p.image} src={p.image} alt={p.name}/></Link>
+                <div className="min-w-0 flex-1">
+                  <Link to="/products/$id" params={{id:p.id}} className="line-clamp-2 break-words text-sm leading-tight">{p.name}</Link>
+                  <p className="mt-1 text-lg font-medium">{formatGHC(p.price)}</p>
+                  {p.oldPrice!=null&&p.oldPrice>p.price&&<div className="flex flex-wrap items-center gap-1.5"><span className="text-sm text-muted-foreground line-through">{formatGHC(p.oldPrice)}</span><span className="reference-shopping-discount">-{Math.round((p.oldPrice-p.price)/p.oldPrice*100)}%</span></div>}
+                  {confirmed&&original&&original.price!==p.price&&!issue&&<p className="text-xs text-primary">Price updated</p>}
+                  {!issue&&(p.stock??0)<=5&&<p className="text-xs text-muted-foreground">Only {p.stock} left</p>}
+                </div>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <button type="button" disabled={going} onClick={()=>{remove(p.id);toast.success("Item removed");}} className="min-h-11 px-2 font-bold text-primary">Remove</button>
+                {issue?<span role="status" className="reference-shopping-action rounded bg-[#a2a2a2] px-3 py-2 text-center font-medium text-white">{issue==="Out of stock"||issue==="No longer available"?"Out Of Stock":issue}</span>:<div className="flex items-center gap-2">
+                  <button type="button" disabled={going} onClick={()=>adjust(p.id,-1)} aria-label={"Decrease "+p.name+" quantity"} className="grid h-9 w-9 place-items-center rounded bg-primary text-primary-foreground disabled:opacity-50"><Minus size={17}/></button><span className="text-sm font-medium" aria-live="polite">{qty}</span><button type="button" disabled={going||qty>=(p.stock??0)} onClick={()=>adjust(p.id,1)} aria-label={"Increase "+p.name+" quantity"} className="grid h-9 w-9 place-items-center rounded bg-primary text-primary-foreground disabled:opacity-40"><Plus size={17}/></button>
+                </div>}
+              </div>
+              <button type="button" disabled={going} onClick={()=>save(p)} className="min-h-9 px-2 text-xs text-primary">Save for later</button>
+            </article>;
+          })}</div>
+        </section>)}
+      </>}
+      <section className="reference-cart-checkout my-2 bg-card px-4 py-2">
+        {multipleSellers&&<p role="status" className="mb-2 text-xs font-semibold text-destructive">Check out with one seller at a time. Save or remove items from other shops.</p>}
+        {cart.length>0&&unavailable&&!multipleSellers&&<p role="status" className="mb-2 text-xs text-muted-foreground">{confirmed?"Resolve unavailable items or quantities to continue.":"Verify current prices before checkout."}</p>}
+        <div className="flex items-center gap-4">{site.phone_primary?<a href={telHref(site.phone_primary)} aria-label="Call to order" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-border text-primary"><Phone size={23}/></a>:<Link to="/help" aria-label="Shopping help" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-border text-primary"><Phone size={23}/></Link>}<button type="button" onClick={()=>void checkout()} disabled={going||!cart.length||!confirmed||unavailable} className="reference-shopping-action min-h-12 flex-1 rounded bg-primary px-3 text-base font-bold text-primary-foreground">{going?"Checking your cart…":"Checkout"}</button></div>
+        {cart.length>0&&<p className="mt-2 text-xs text-muted-foreground">Delivery and final prices confirmed at checkout.</p>}
+      </section>
+      {wishlist.length>0&&<section className="reference-cart-wishlist bg-card p-4"><div className="mb-2 flex items-center justify-between"><h2 className="text-base font-medium">Wishlist ({wishlist.length})</h2><Link to="/wishlist" className="text-base font-bold text-primary">See All</Link></div><div className="grid grid-cols-2 gap-3">{wishlist.slice(0,4).map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="min-w-0"><div className="relative aspect-square overflow-hidden"><ShoppingItemPhoto key={p.image} src={p.image} alt={p.name}/></div><p className="line-clamp-1 text-sm">{p.name}</p><p className="text-lg font-medium">{formatGHC(p.price)}</p><span className="mt-2 flex min-h-10 items-center justify-center rounded bg-primary text-sm font-bold text-primary-foreground">View product</span></Link>)}</div></section>}
+      {!wishlist.length&&mode==="marketplace"&&suggestions.length>0&&<section className="bg-card p-4"><h2 className="mb-2 text-base font-medium">More to explore</h2><div className="grid grid-cols-2 gap-2">{suggestions.slice(0,4).map(p=><ProductCard key={p.id} product={p}/>)}</div></section>}
+    </div>
+    <div className="hidden md:block">
+  <div className={"mx-auto w-full max-w-6xl px-3 pt-3 sm:px-5 "+(cart.length?"pb-[calc(205px+env(safe-area-inset-bottom))] md:pb-6":"pb-[calc(80px+env(safe-area-inset-bottom))] md:pb-6")}>
     <div className="mb-3 flex items-center gap-2">
       <button type="button" aria-label="Go back" onClick={()=>router.history.canGoBack()?router.history.back():void router.navigate({to:"/"})} className="grid h-11 w-10 shrink-0 place-items-center"><ArrowLeft size={23}/></button>
       <h1 className="min-w-0 flex-1 text-xl font-bold">Cart ({count})</h1>
@@ -158,5 +213,7 @@ function Cart(){
     {wishlist.length>0&&<Link to="/wishlist" className="mt-3 flex min-h-12 items-center justify-between rounded-lg bg-card px-3 text-sm font-semibold"><span>Saved items ({wishlist.length})</span><ChevronRight size={18} className="text-primary"/></Link>}
     {mode==="marketplace"&&suggestions.length>0&&<section className="mt-4 min-w-0"><h2 className="mb-2 text-lg font-bold">More to explore</h2><div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">{suggestions.map(p=><div key={p.id} className="w-[150px] shrink-0 sm:w-[190px]"><ProductCard product={p}/></div>)}</div></section>}
     {cart.length>0&&<div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-border bg-card px-3 py-2 md:hidden"><div className="mx-auto max-w-xl space-y-2"><div className="flex items-baseline justify-between gap-2"><span className="text-xs text-muted-foreground">{confirmed&&!unavailable?"Subtotal":"Estimated subtotal"} · {count} items</span><span className="text-lg font-bold">{formatGHC(subtotal)}</span></div>{checkoutButton}</div></div>}
-  </div>;
+  </div>
+    </div>
+  </>;
 }
