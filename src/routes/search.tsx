@@ -44,16 +44,16 @@ function SearchPage(){
   };
   const reset=()=>{setValue("");setSuggest(false);void router.navigate({to:"/search",search:{q:""}});input.current?.focus();};
   const run=(e:FormEvent)=>{e.preventDefault();submit(value);};
-  return <div className="min-h-dvh bg-background pb-6">
+  return <div className="reference-search-page min-h-dvh bg-background pb-6">
     <section className="sticky top-0 z-40 border-b border-border bg-card pt-[env(safe-area-inset-top)] md:static md:pt-0">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-2 py-2 sm:px-4">
         <button type="button" aria-label="Go back" onClick={()=>router.history.canGoBack()?router.history.back():void router.navigate({to:"/"})} className="grid h-11 w-9 shrink-0 place-items-center"><ArrowLeft size={22}/></button>
-        <form role="search" onSubmit={run} className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-muted px-3">
+        <form role="search" onSubmit={run} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-3">
           <Search size={19} className="shrink-0 text-muted-foreground"/>
           <input ref={input} type="search" enterKeyHint="search" autoComplete="off" aria-label="Search Kivora products" placeholder="Search on Kivora" maxLength={120} value={value} onChange={e=>{setValue(e.target.value);setSuggest(true);}} onFocus={()=>setSuggest(true)} onKeyDown={e=>{if(e.key==="Escape")setSuggest(false);}} className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"/>
           {value&&<button type="button" aria-label="Clear search" onClick={reset} className="grid h-11 w-9 shrink-0 place-items-center"><X size={18}/></button>}
         </form>
-        <button type="button" onClick={()=>submit(value)} disabled={!searchTerms(value).length} className="min-h-11 shrink-0 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">Search</button>
+        <button type="button" onClick={()=>submit(value)} disabled={!searchTerms(value).length} className="min-h-12 shrink-0 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">Search</button>
       </div>
     </section>
     <div className="mx-auto max-w-6xl space-y-3 px-3 pt-3 sm:px-4">
