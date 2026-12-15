@@ -92,8 +92,8 @@ function FoodDiscoveryPage() {
   const reset = () => { setSearch(""); setFilter("all"); setCategory(""); };
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl px-3 pb-10 pt-4 sm:px-6 sm:pt-6">
-      <section className="relative isolate overflow-hidden rounded-3xl bg-[#26231f] px-4 py-6 text-white sm:px-8 sm:py-9">
+    <div className="reference-legacy-page mx-auto w-full min-w-0 max-w-6xl px-3 pb-10 pt-4 sm:px-6 sm:pt-6">
+      <section className="reference-food-hero relative isolate overflow-hidden rounded-3xl bg-[#26231f] px-4 py-6 text-white sm:px-8 sm:py-9">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 -z-10 h-44 w-44 rounded-full bg-[#ff7a00]/20 sm:h-64 sm:w-64"/>
         <UtensilsCrossed aria-hidden="true" strokeWidth={1} className="pointer-events-none absolute -bottom-2 -right-5 -z-10 h-28 w-28 rotate-[-15deg] text-[#ff9a42]/30 sm:right-6 sm:h-48 sm:w-48"/>
         <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#ffb76c]"><ChefHat size={17}/> Kivora Food & Groceries</div>
