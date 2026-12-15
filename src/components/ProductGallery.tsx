@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 
 export function ProductGallery({ images, alt, overlay }: { images: string[]; alt: string; overlay?: React.ReactNode }) {
   const [index, setIndex] = useState(0);
+  const [open,setOpen]=useState(false);
   const [failed,setFailed]=useState<Record<string,boolean>>({});
   const markFailed=(url:string)=>setFailed(v=>({...v,[url]:true}));
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -36,8 +37,9 @@ export function ProductGallery({ images, alt, overlay }: { images: string[]; alt
   if (!n) return <div className="relative grid aspect-square place-items-center bg-product-backdrop text-muted-foreground"><span className="text-sm">Photo unavailable</span>{overlay}</div>;
 
   return (
-    <Dialog>
-      <div className="relative aspect-square bg-product-backdrop lg:aspect-[4/3]" {...swipe}>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <div className="reference-gallery-rail flex snap-x snap-mandatory gap-2 overflow-x-auto p-2 scrollbar-none md:hidden" aria-label="Product photos">{images.map((img,k)=><button key={img} type="button" aria-label={"Enlarge photo "+(k+1)} onClick={()=>{setIndex(k);setOpen(true);}} className={"reference-gallery-slide aspect-square shrink-0 snap-start overflow-hidden rounded-md bg-card "+(n===1?"w-full":"w-[87%]")}>{failed[img]?<span className="grid h-full place-items-center text-sm text-muted-foreground">Photo unavailable</span>:<img src={img} alt={alt+" – "+(k+1)} width={800} height={800} loading={k===0?"eager":"lazy"} decoding="async" onError={()=>markFailed(img)} className="h-full w-full object-contain"/>}</button>)}</div>
+      <div className="relative hidden aspect-square bg-product-backdrop md:block lg:aspect-[4/3]" {...swipe}>
         <DialogTrigger asChild>
           <button type="button" aria-label="Enlarge product photo" onClick={e => { if (swiped.current) { e.preventDefault(); swiped.current = false; } }} className="h-full w-full">
             {failed[images[i]]?<span className="grid h-full place-items-center text-sm text-muted-foreground">Photo unavailable</span>:<img src={images[i]} alt={alt} width={800} height={800} fetchPriority={i===0?"high":"auto"} decoding="async" onError={()=>markFailed(images[i])} className="h-full w-full object-contain"/>}
@@ -49,7 +51,7 @@ export function ProductGallery({ images, alt, overlay }: { images: string[]; alt
         {overlay}
       </div>
       <div className="hidden md:block">{thumbnails}</div>
-      {n>1&&<div className="flex justify-center gap-1 py-1 md:hidden">{images.map((_,k)=><button key={k} type="button" aria-label={"View photo "+(k+1)} aria-pressed={i===k} onClick={()=>setIndex(k)} className="grid h-9 w-7 place-items-center"><span className={i===k?"h-2 w-5 rounded-full bg-foreground":"h-2 w-2 rounded-full border border-foreground"}/></button>)}</div>}
+
       <DialogContent aria-describedby={undefined} className="max-h-[92dvh] w-[calc(100%-1rem)] max-w-4xl overflow-y-auto rounded-2xl p-3 sm:p-5">
         <DialogTitle className="mr-10 text-sm">{alt} · {i + 1} / {n}</DialogTitle>
         <div className="relative flex h-[min(60dvh,600px)] items-center justify-center rounded-xl bg-product-backdrop" {...swipe}>
