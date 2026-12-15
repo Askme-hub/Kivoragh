@@ -14,10 +14,10 @@ import { Link } from "@tanstack/react-router";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GH", {
-    day: "numeric",
-    month: "short",
+    day: "2-digit",
+    month: "2-digit",
     year: "numeric",
-  });
+  }).replace(/\//g,"-");
 }
 
 export function ProductReviews({ productId }: { productId: string }) {
@@ -36,13 +36,12 @@ export function ProductReviews({ productId }: { productId: string }) {
   const canReview = reviewable?.find((r) => r.product_id === productId);
 
   return (
-    <section className="bg-card p-4 lg:rounded-lg lg:border lg:border-border">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-foreground">Product ratings &amp; reviews</h2>
+    <section className="reference-product-reviews bg-card p-4 lg:rounded-lg lg:border lg:border-border">
+      <div className="reference-review-heading flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-foreground">Product Rating &amp; Reviews</h2>
         {avg !== null && (
           <span className="inline-flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
-            <StarRating value={avg} />
-            {avg.toFixed(1)} · {count} review{count === 1 ? "" : "s"}
+            <span className="reference-review-score">{avg.toFixed(1)}/5</span> ({count} rating{count === 1 ? "" : "s"})
           </span>
         )}
       </div>
@@ -119,7 +118,7 @@ export function ProductReviews({ productId }: { productId: string }) {
                 <span className="text-xs text-muted-foreground">{formatDate(r.created_at)}</span>
               </div>
               {r.body && <p className="mt-3 text-base leading-relaxed text-foreground">{r.body}</p>}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><span>by {r.reviewer_name ?? "Kivora customer"}</span>{r.verified_purchase&&<span className="inline-flex items-center gap-1 text-success"><BadgeCheck size={16}/> Verified purchase</span>}</div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><span>by {r.reviewer_name ?? "Kivora customer"}</span>{r.verified_purchase&&<span className="inline-flex items-center gap-1 text-success"><BadgeCheck size={16}/> Verified Purchase</span>}</div>
               {r.seller_reply && (
                 <div className="mt-2 rounded-xl bg-muted/60 p-3">
                   <p className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
