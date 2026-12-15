@@ -20,7 +20,6 @@ import {
 import { StorefrontMobileHeader, isMobileFocusRoute } from "@/components/StorefrontMobileHeader";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { TopNav } from "@/components/TopNav";
-import { Footer } from "@/components/Footer";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { useLiveStock } from "@/lib/products";
 import { Toaster } from "@/components/ui/sonner";
@@ -169,7 +168,6 @@ function RootComponent() {
   const scannerOnly = path.replace(/\/$/, "") === "/pos-scanner";
   const portal=usePortal();
   const workspace = !!portal || path === "/portal" || path.startsWith("/seller") || path.startsWith("/admin") || ["/staff-invite", "/staff-pos"].includes(path.replace(/\/$/, ""));
-  const showFooter = !workspace && !isMobileFocusRoute(path) && path !== "/cart";
 
   const followedSellersView=useRouterState({select:state=>state.location.pathname.replace(/\/$/,"")==="/account"&&new URLSearchParams(state.location.searchStr).get("view")==="followed"});
   const mobileNav = !workspace && !isMobileFocusRoute(path) && !followedSellersView;
@@ -198,7 +196,6 @@ function RootComponent() {
           <Outlet />
         </main>
         {portal && ["/","/portal","/staff-invite","/login"].includes(path) && <div className="mx-auto w-full max-w-md px-5 pb-6"><PortalInstallButton portal={portal}/></div>}
-        {showFooter && !followedSellersView && <div className="storefront-browser-footer hidden md:block"><Footer /></div>}
         {mobileNav && <MobileBottomNav />}
         {!workspace && !paymentFlow && <div className="hidden md:contents"><WhatsAppSupport /></div>}
       </div>
