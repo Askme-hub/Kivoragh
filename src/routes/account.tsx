@@ -71,7 +71,7 @@ function Account() {
       <section className="rounded-lg border border-border bg-card px-3 divide-y divide-border"><AccountRow icon={Heart} label="Wishlist" to="/wishlist"/><AccountRow icon={HelpCircle} label="Help & support" to="/help"/><a href="https://seller.kivoragh.shop/seller" className="flex min-h-12 items-center gap-3 text-sm font-medium"><Store size={20}/><span className="flex-1">Sell on Kivora</span><ChevronRight size={16}/></a></section>
       <div className="flex items-center justify-between md:hidden"><span className="text-sm">More options & appearance</span><AppDrawer/></div>
       <InstallAppButton/>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
+      <AccountPolicies/>
     </div>
   );
 
@@ -120,7 +120,7 @@ function Account() {
         {isAdmin&&<a href="https://admin.kivoragh.shop/admin" className="flex min-h-16 items-center gap-4 px-4 text-base"><Shield size={23}/><span className="flex-1">Open Admin Panel</span><ChevronRight size={19}/></a>}
       </section>
       <div className="space-y-3 px-4 py-3"><div className="flex items-center justify-between md:hidden"><span className="text-sm">More options & appearance</span><AppDrawer/></div><InstallAppButton/><button type="button" disabled={signingOut} onClick={logout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-border bg-card font-semibold text-destructive disabled:opacity-50"><LogOut size={18}/>{signingOut?"Signing out…":"Log out"}</button></div>
-      <div className="flex flex-wrap justify-center gap-4 px-4 py-3 text-xs text-muted-foreground"><Link to="/terms">Terms & conditions</Link><Link to="/privacy">Privacy policy</Link><Link to="/shipping">Delivery information</Link></div>
+      <AccountPolicies/>
     </div>
   );
 }
@@ -153,6 +153,11 @@ function FollowShopCard({shop}:{shop:FollowShop}){
     <div className="border-b border-border px-2 py-3"><SellerFollow sellerId={shop.user_id}/></div>
     {products.isPending?<div className="m-3 h-16 animate-pulse rounded bg-muted"/>:products.isError?<button type="button" onClick={()=>void products.refetch()} className="min-h-11 px-3 text-sm text-primary">Retry products</button>:items.length?<div className="grid grid-cols-3 gap-2 py-3">{items.map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="min-w-0 text-center"><div className="aspect-square overflow-hidden">{p.image&&<img src={p.image} alt="" loading="lazy" className="h-full w-full object-contain"/>}</div><p className="truncate text-xs">{p.name}</p><p className="text-sm font-medium">{money(p.price)}</p></Link>)}</div>:<p className="px-4 py-5 text-center text-base leading-snug">No highlighted products yet, visit the seller page to see more</p>}
   </section>;
+}
+
+function AccountPolicies(){
+  const policies=[{to:"/shipping",label:"Delivery information"},{to:"/returns",label:"Return policy"},{to:"/terms",label:"Terms & conditions"},{to:"/privacy",label:"Privacy policy"}] as const;
+  return <section className="bg-card"><h2 className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">About Kivora</h2>{policies.map(p=><Link key={p.to} to={p.to} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm"><span>{p.label}</span><ChevronRight size={17} className="shrink-0 text-muted-foreground"/></Link>)}</section>;
 }
 
 function AccountRow({icon: Icon,label,to,hash}: Shortcut & {hash?: string}) {
