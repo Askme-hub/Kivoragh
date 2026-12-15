@@ -134,7 +134,7 @@ function Login() {
   }
 
   return (
-    <div className="min-h-screen px-6 pt-4 pb-10 flex flex-col max-w-md mx-auto">
+    <div className="reference-auth-page min-h-screen px-6 pt-4 pb-10 flex flex-col max-w-md mx-auto">
       {!portal && <button onClick={() => router.history.back()} aria-label="Back" className="w-8 h-8 flex items-center text-foreground">
         <ArrowLeft size={22} />
       </button>}
@@ -208,7 +208,7 @@ function Login() {
         <button
           type="submit"
           disabled={loading || (mode === "signup" && !agree)}
-          className="mt-1 btn-hot py-4 tracking-widest disabled:opacity-60"
+          className="mt-1 btn-hot py-3.5 disabled:opacity-60"
         >
           {loading ? "..." : mode === "login" ? "LOG IN" : "CREATE ACCOUNT"}
         </button>
