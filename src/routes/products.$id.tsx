@@ -16,7 +16,7 @@ import { toPricedProduct, useProductPreview, type PricedProductRow } from "@/lib
 import { validStorefrontPrice, PRICE_REFRESH_MS } from "@/lib/pricing";
 import { useQuery } from "@tanstack/react-query";
 import { ProductCard } from "@/components/ProductCard";
-import { useSellerBadge } from "@/lib/stores";
+import { useSellerBadge, useStoreProducts } from "@/lib/stores";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { MessageSellerButton } from "@/components/MessageSellerButton";
 import { SellerFollow } from "@/components/SellerFollow";
@@ -272,7 +272,7 @@ function ProductDetails() {
 
       {/* Sticky mobile buy bar */}
       <div className="reference-product-buybar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] lg:hidden">
-        <div className="mx-auto flex max-w-xl items-center gap-2"><Link to="/" aria-label="Home" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-primary text-primary"><House size={22}/></Link>{site.phone_primary?<a href={telHref(site.phone_primary)} aria-label="Call to order" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-primary text-primary"><Phone size={22}/></a>:<Link to="/help" aria-label="Help" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-primary text-primary"><Phone size={22}/></Link>}<div className="min-w-0 flex-1">{own?buyBox:cartQty>0?<div className="flex items-center justify-between gap-1"><button type="button" aria-label="Decrease quantity" onClick={()=>updateQty(product.id,(useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??1)-1)} className="grid h-12 w-12 shrink-0 place-items-center rounded bg-primary text-primary-foreground"><Minus size={22}/></button><Link to="/cart" search={{mode:product.productType==="food"?"food":"marketplace"}} aria-label="View cart" className="flex min-h-12 flex-1 items-center justify-center text-base">{cartQty}</Link><button type="button" aria-label="Increase quantity" disabled={cartQty>=data.stock} onClick={add} className="grid h-12 w-12 shrink-0 place-items-center rounded bg-primary text-primary-foreground disabled:opacity-40"><Plus size={22}/></button></div>:<button type="button" disabled={data.stock<=0} onClick={()=>{if(add())toast.success("Added to cart");}} className="min-h-12 w-full rounded bg-primary px-2 text-base font-bold text-primary-foreground disabled:opacity-50">{data.stock<=0?"Out Of Stock":"Add To Cart"}</button>}</div></div>
+        <div className="mx-auto flex max-w-xl items-center gap-2">{!own&&<><Link to="/" aria-label="Home" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-primary text-primary"><House size={22}/></Link>{site.phone_primary?<a href={telHref(site.phone_primary)} aria-label="Call to order" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-primary text-primary"><Phone size={22}/></a>:<Link to="/help" aria-label="Help" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-primary text-primary"><Phone size={22}/></Link>}</>}<div className="min-w-0 flex-1">{own?buyBox:cartQty>0?<div className="flex items-center justify-between gap-1"><button type="button" aria-label="Decrease quantity" onClick={()=>updateQty(product.id,(useShop.getState().cart.find(c=>c.product.id===product.id)?.qty??1)-1)} className="grid h-12 w-12 shrink-0 place-items-center rounded bg-primary text-primary-foreground"><Minus size={22}/></button><Link to="/cart" search={{mode:product.productType==="food"?"food":"marketplace"}} aria-label="View cart" className="flex min-h-12 flex-1 items-center justify-center text-base">{cartQty}</Link><button type="button" aria-label="Increase quantity" disabled={cartQty>=data.stock} onClick={add} className="grid h-12 w-12 shrink-0 place-items-center rounded bg-primary text-primary-foreground disabled:opacity-40"><Plus size={22}/></button></div>:<button type="button" disabled={data.stock<=0} onClick={()=>{if(add())toast.success("Added to cart");}} className="min-h-12 w-full rounded bg-primary px-2 text-base font-bold text-primary-foreground disabled:opacity-50">{data.stock<=0?"Out Of Stock":"Add To Cart"}</button>}</div></div>
       </div>
     </div>
   );
@@ -304,6 +304,8 @@ function DeliveryInformation({sellerId}:{sellerId:string|null}){
 function SellerCard({ sellerId, productId }: { sellerId: string | null; productId?: string }) {
   const { data: seller } = useSellerBadge(sellerId);
   const {data:rating,isError:ratingError,isPending:ratingPending}=useSellerRating(sellerId);
+  const {data:storeItems=[]}=useStoreProducts(sellerId??undefined);
+  const more=storeItems.filter(p=>p.id!==productId&&p.productType!=="food").slice(0,4);
   if (!seller) return null;
   return (
     <div className="reference-seller bg-card p-4 lg:rounded-lg lg:border lg:border-border">
@@ -344,8 +346,9 @@ function SellerCard({ sellerId, productId }: { sellerId: string | null; productI
       </div>
       {sellerId && <div className="mt-4"><SellerFollow sellerId={sellerId}/></div>}
       <div className="mt-4 border-t border-border pt-3"><h3 className="text-base font-semibold">Seller Performance</h3><p className="mt-2 text-sm text-muted-foreground">{ratingPending?"Loading rating…":ratingError?"Rating unavailable":rating?`${rating.avg.toFixed(1)}/5 · ${rating.count} customer reviews`:"No seller reviews yet"}</p></div>
+      {more.length>0&&<div className="reference-seller-products mt-3 grid grid-cols-2 gap-px border border-border bg-border">{more.map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="relative min-w-0 bg-card p-2 text-center"><div className="aspect-square overflow-hidden">{p.image?<img src={p.image} alt={p.name} loading="lazy" className="h-full w-full object-contain"/>:<span className="grid h-full place-items-center text-xs text-muted-foreground">Photo unavailable</span>}</div>{p.oldPrice!=null&&p.oldPrice>p.price&&<span className="reference-shopping-discount absolute right-2 top-2">-{Math.round((p.oldPrice-p.price)/p.oldPrice*100)}%</span>}<p className="mt-1 truncate text-sm">{p.name}</p><p className="mt-1 text-lg font-medium">{formatGHC(p.price)}</p></Link>)}</div>}
       {sellerId && (
-        <div className="mt-3">
+        <div className="reference-seller-chat mt-3">
           <p className="mb-2 text-center text-base">Any questions about this product?</p><MessageSellerButton sellerId={sellerId} productId={productId} label="Chat Now" className="mx-auto flex min-h-11 items-center justify-center gap-2 text-base font-bold text-primary disabled:opacity-50" />
         </div>
       )}
