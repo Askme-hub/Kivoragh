@@ -430,97 +430,6 @@ function OrderDetails() {
 
       {data.estimated_delivery_date&&!cancelled&&<section className="mt-3 bg-card p-4"><p className="text-sm text-muted-foreground">Original estimated delivery date</p><p className="mt-1 text-xl font-bold">{new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Accra"}).format(new Date(data.estimated_delivery_date+"T00:00:00Z"))}</p><p className="mt-1 text-sm text-muted-foreground">This is the estimate saved when you placed the order.</p></section>}
       {data.payment_method==="pay_on_collection"&&data.payment_status==="pending"&&["placed","processing"].includes(data.status)&&!isFoodOrderDetailsLoading&&!foodDetailsError&&(!foodOrderDetails||foodOrderDetails.status==="ready_for_pickup")&&<CustomerShopCollection key={data.id} orderId={data.id} total={Number(data.total)}/>}
-      {/* Delivery progress */}
-      <div className="reference-order-live-timeline mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-          <span className="font-bold text-sm">Status Timeline</span>
-          <Link
-            to="/orders/status/$id"
-            params={{ id: data.id }}
-            className="inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-primary"
-          >
-            Full History <ChevronRight size={14} />
-          </Link>
-        </div>
-        <div className="px-5 py-5 md:px-8">
-          {cancelled ? (
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-destructive/5 border border-destructive/10">
-              <Ban size={22} className="text-destructive shrink-0" />
-              <div>
-                <p className="font-bold text-sm text-destructive">Order Cancelled</p>
-                <p className="text-xs text-muted-foreground mt-0.5">This order was cancelled and will not be processed.</p>
-              </div>
-            </div>
-          ) : (
-            <ol className="relative">
-              {activeStatusFlow.map((s, i) => {
-                const reached = i === currentIdx || historyMap.has(s);
-                const isCurrent = i === currentIdx;
-                const at = historyMap.get(s);
-                const isLastStep = i === activeStatusFlow.length - 1;
-
-                return (
-                  <li key={s} aria-current={isCurrent ? "step" : undefined} className="relative flex min-w-0 gap-3">
-                    {/* Timeline line + icon column */}
-                    <div className="flex flex-col items-center shrink-0">
-                      <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors ${
-                          isCurrent
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : reached
-                            ? "border-success bg-success text-success-foreground"
-                            : "border-border bg-card text-muted-foreground"
-                        }`}
-                      >
-                        {isCurrent ? (STATUS_ICONS[s] ?? <Clock size={16}/>) : reached ? (
-                          <CheckCircle2 size={16} strokeWidth={2.5} />
-                        ) : (
-                          <Circle size={16} />
-                        )}
-                      </div>
-                      {!isLastStep && (
-                        <div
-                          className={`w-0.5 flex-1 mt-1 ${
-                            reached && i < currentIdx ? "bg-success" : "bg-border"
-                          }`}
-                          style={{ minHeight: 32 }}
-                        />
-                      )}
-                    </div>
-
-                    {/* Step content */}
-                    <div className="min-w-0 pb-5">
-                      <p
-                        className={`text-sm font-bold ${
-                          reached ? "text-foreground" : "text-muted-foreground"
-                        }`}
-                      >
-                        {(foodOrderDetails ? FOOD_STATUS_NAMES[s] : undefined) ?? STATUS_NAMES[s] ?? s.replaceAll("_", " ")}
-                      </p>
-                      {at && (
-                        <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                          <Clock size={11} />
-                          {new Date(at).toLocaleDateString("en-GB", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
-                      )}
-                      {isCurrent && !cancelled && (
-                        <p className="text-xs text-primary mt-1 font-medium">Current step</p>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </div>
-      </div>
-
       <OrderTracking orderId={data.id} userId={data.user_id} />
       {groupQuery.isSuccess&&groupQuery.data?.grouped&&groupQuery.data.group_id&&<InstantMasterPayment key={data.user_id+":"+groupQuery.data.group_id} accountId={data.user_id} groupId={groupQuery.data.group_id} onChanged={()=>{void groupQuery.refetch();}}/>}
       {data.delivery_type==="pickup"&&data.payment_method!=="pay_on_collection"&&<PickupPaymentRecovery key={data.id} orderId={data.id} accountId={data.user_id}/>}
@@ -637,6 +546,97 @@ function OrderDetails() {
           </div>
         </div>
       )}
+
+      {/* Delivery progress */}
+      <details className="reference-order-live-timeline mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+        <summary className="cursor-pointer px-4 py-3 border-b border-border flex items-center justify-between">
+          <span className="font-bold text-sm">Status Timeline</span>
+          <Link
+            to="/orders/status/$id"
+            params={{ id: data.id }}
+            className="inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-primary"
+          >
+            Full History <ChevronRight size={14} />
+          </Link>
+        </summary>
+        <div className="px-5 py-5 md:px-8">
+          {cancelled ? (
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-destructive/5 border border-destructive/10">
+              <Ban size={22} className="text-destructive shrink-0" />
+              <div>
+                <p className="font-bold text-sm text-destructive">Order Cancelled</p>
+                <p className="text-xs text-muted-foreground mt-0.5">This order was cancelled and will not be processed.</p>
+              </div>
+            </div>
+          ) : (
+            <ol className="relative">
+              {activeStatusFlow.map((s, i) => {
+                const reached = i === currentIdx || historyMap.has(s);
+                const isCurrent = i === currentIdx;
+                const at = historyMap.get(s);
+                const isLastStep = i === activeStatusFlow.length - 1;
+
+                return (
+                  <li key={s} aria-current={isCurrent ? "step" : undefined} className="relative flex min-w-0 gap-3">
+                    {/* Timeline line + icon column */}
+                    <div className="flex flex-col items-center shrink-0">
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors ${
+                          isCurrent
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : reached
+                            ? "border-success bg-success text-success-foreground"
+                            : "border-border bg-card text-muted-foreground"
+                        }`}
+                      >
+                        {isCurrent ? (STATUS_ICONS[s] ?? <Clock size={16}/>) : reached ? (
+                          <CheckCircle2 size={16} strokeWidth={2.5} />
+                        ) : (
+                          <Circle size={16} />
+                        )}
+                      </div>
+                      {!isLastStep && (
+                        <div
+                          className={`w-0.5 flex-1 mt-1 ${
+                            reached && i < currentIdx ? "bg-success" : "bg-border"
+                          }`}
+                          style={{ minHeight: 32 }}
+                        />
+                      )}
+                    </div>
+
+                    {/* Step content */}
+                    <div className="min-w-0 pb-5">
+                      <p
+                        className={`text-sm font-bold ${
+                          reached ? "text-foreground" : "text-muted-foreground"
+                        }`}
+                      >
+                        {(foodOrderDetails ? FOOD_STATUS_NAMES[s] : undefined) ?? STATUS_NAMES[s] ?? s.replaceAll("_", " ")}
+                      </p>
+                      {at && (
+                        <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                          <Clock size={11} />
+                          {new Date(at).toLocaleDateString("en-GB", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      )}
+                      {isCurrent && !cancelled && (
+                        <p className="text-xs text-primary mt-1 font-medium">Current step</p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      </details>
 
       {!isFoodOrderDetailsLoading && !foodDetailsError && groupQuery.isSuccess && !groupQuery.data?.grouped && <CancelBlock order={data} foodStatus={foodOrderDetails?.status ?? null} />}
 
