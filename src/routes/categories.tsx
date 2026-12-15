@@ -43,10 +43,10 @@ function CategoryBrowser({browse}:{browse?:string}){
   const {data:categories=[],isLoading,isError,refetch}=useCategories();
   const selected=categories.find(c=>c.name===browse)??categories[0];
   const foodPhoto=categories.find(c=>c.slug==="groceries")?.image_url||DEFAULT_CATEGORY_IMAGES.groceries;
-  return <div className="mx-auto max-w-7xl md:px-4 md:py-4">
+  return <div className="reference-category-browser mx-auto max-w-7xl md:px-4 md:py-4">
     <h1 className="sr-only md:not-sr-only md:mb-4 md:text-2xl md:font-bold">Shop by category</h1>
-    <div className="grid min-w-0 grid-cols-[minmax(88px,29%)_minmax(0,1fr)] h-[calc(100dvh_-_124px_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] min-h-[220px] overflow-hidden md:h-[calc(100dvh_-_200px)] md:min-h-[440px] md:grid-cols-[220px_minmax(0,1fr)] md:rounded-lg md:border md:border-border">
-      <nav aria-label="Product categories" className="min-w-0 overflow-y-auto overscroll-contain border-r border-border bg-card scrollbar-none">
+    <div className="reference-category-columns grid min-w-0 grid-cols-[minmax(88px,25%)_minmax(0,1fr)] h-[calc(100dvh_-_124px_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] min-h-[220px] overflow-hidden md:h-[calc(100dvh_-_200px)] md:min-h-[440px] md:grid-cols-[220px_minmax(0,1fr)] md:rounded-lg md:border md:border-border">
+      <nav aria-label="Product categories" className="reference-category-sidebar min-w-0 overflow-y-auto overscroll-contain border-r border-border bg-card scrollbar-none">
         {isLoading?<div className="space-y-1 p-1">{Array.from({length:6},(_,i)=><div key={i} className="h-16 bg-muted"/>)}</div>:categories.map(c=>{
           const active=selected?.id===c.id;
           return <Link key={c.id} to="/categories" search={{browse:c.name}} aria-current={active?"page":undefined} className={"flex min-h-[64px] items-center justify-center border-b border-l-4 border-b-border px-2 py-3 text-center text-xs leading-snug break-words sm:text-sm md:justify-start md:text-left "+(active?"border-l-primary bg-background font-bold text-foreground":"border-l-transparent text-foreground")}>{c.name}</Link>;
@@ -55,9 +55,9 @@ function CategoryBrowser({browse}:{browse?:string}){
         <Link to="/categories" search={{view:"products"}} className="flex min-h-16 items-center justify-center border-b border-border px-2 text-center text-xs font-semibold text-primary sm:text-sm">All products</Link>
         <Link to="/food" className="flex min-h-16 items-center justify-center border-b border-border px-2 text-center text-xs font-semibold text-primary sm:text-sm">Food & groceries</Link>
       </nav>
-      <div key={selected?.id??"none"} className="min-w-0 overflow-y-auto overscroll-contain bg-background p-2 sm:p-3 md:p-4">
+      <div key={selected?.id??"none"} className="reference-category-content min-w-0 overflow-y-auto overscroll-contain bg-background p-2 sm:p-3 md:p-4">
         {isLoading?<div className="space-y-3"><div className="h-12 rounded-lg bg-card"/><div className="aspect-[2/1] rounded-lg bg-muted"/><div className="grid grid-cols-2 gap-2">{[0,1,2,3].map(i=><div key={i} className="aspect-square rounded bg-muted"/>)}</div></div>:selected?<CategoryPanel category={selected}/>:<div className="rounded-lg bg-card p-3 text-sm text-muted-foreground">{isError?"Categories could not be loaded. Use Retry categories or browse all products.":"No categories have been added yet."}</div>}
-        <Link to="/food" className="mt-3 flex min-h-20 items-center gap-2 rounded-lg bg-card p-2 sm:p-3">
+        <Link to="/food" className="mt-3 hidden min-h-20 items-center gap-2 rounded-lg bg-card p-2 md:flex sm:p-3">
           {foodPhoto&&<div className="h-16 w-16 shrink-0 overflow-hidden rounded bg-product-backdrop"><Photo key={foodPhoto} src={foodPhoto} alt=""/></div>}
           <span className="min-w-0 flex-1 text-sm font-semibold">Food & groceries</span><ChevronRight size={16} className="shrink-0 text-primary"/>
         </Link>
@@ -71,32 +71,27 @@ function CategoryPanel({category}:{category:Category}){
   const groups=groupSubcategories(subcategories.data??[]);
   const showPreview=subcategories.isError||(subcategories.isSuccess&&!groups.length);
   const {data:items=[],isLoading,isError,refetch}=useProductPreview(category.name,9,showPreview);
-  const photo=category.image_url||items.find(p=>p.image)?.image;
-  return <div className="space-y-3">
-    <Link to="/categories" search={{c:category.name}} className="flex min-h-12 items-center justify-between gap-2 rounded-lg bg-card px-3 text-sm font-semibold sm:text-base">All products <ChevronRight size={19} className="shrink-0"/></Link>
-    <section className="overflow-hidden rounded-lg bg-card">
-      <div className="flex min-h-12 items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <h2 className="min-w-0 break-words text-sm font-bold sm:text-lg">{category.name}</h2>
-        <Link to="/categories" search={{c:category.name}} className="flex min-h-11 shrink-0 items-center text-xs font-bold text-primary sm:text-sm">See all</Link>
+  const [focusedGroup,setFocusedGroup]=useState<string|null>(null);
+  const visibleGroups=focusedGroup?groups.filter(g=>g.name===focusedGroup):groups;
+  return <div className="reference-category-panel space-y-2">
+    <Link to="/categories" search={{c:category.name}} className="reference-category-all flex min-h-12 items-center justify-between gap-2 rounded bg-card px-4 text-sm font-medium sm:text-base">All Products <ChevronRight size={19} className="shrink-0"/></Link>
+    {focusedGroup&&<button type="button" onClick={()=>setFocusedGroup(null)} className="flex min-h-11 w-full items-center gap-2 rounded bg-card px-3 text-sm text-primary"><ArrowLeft size={16}/> All sections</button>}
+    {subcategories.isPending?<div className="grid grid-cols-3 gap-2 rounded bg-card p-3" aria-label="Loading subcategories">{[0,1,2,3,4,5].map(i=><div key={i} className="skeleton-shimmer aspect-square rounded bg-muted"/>)}</div>:visibleGroups.map(g=><section key={g.name} className="reference-category-group overflow-hidden rounded bg-card">
+      <div className="reference-category-heading flex min-h-12 items-center justify-between gap-2 border-b border-border px-4 py-2">
+        <h2 className="min-w-0 break-words text-sm font-medium sm:text-lg">{g.name}</h2>
+        {!focusedGroup&&<button type="button" onClick={()=>setFocusedGroup(g.name)} className="min-h-11 shrink-0 text-sm font-bold text-primary">See All</button>}
       </div>
-      {photo&&<Link to="/categories" search={{c:category.name}} aria-label={"Shop "+category.name} className="mx-3 mt-3 block aspect-[2/1] overflow-hidden rounded bg-product-backdrop md:max-w-sm"><Photo key={photo} src={photo} alt={category.name}/></Link>}
-      {subcategories.isPending?<div className="grid grid-cols-2 gap-2 p-3" aria-label="Loading subcategories">{[0,1,2,3].map(i=><div key={i} className="aspect-square rounded bg-muted"/>)}</div>:groups.length>0?<div className="divide-y divide-border">{groups.map(g=><section key={g.name} className="p-3">
-        <h3 className="mb-3 text-sm font-bold sm:text-base">{g.name}</h3>
-        <div className="grid grid-cols-2 gap-x-2 gap-y-4 min-[400px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{g.items.map(s=><Link key={s.id} to="/categories" search={{c:category.name,s:s.id}} className="flex min-w-0 flex-col gap-1.5 text-center">
-          <div className="aspect-square overflow-hidden rounded bg-product-backdrop"><Photo key={s.image_url??""} src={s.image_url} alt=""/></div><span className="min-h-9 break-words text-xs leading-tight sm:text-sm">{s.name}</span>
-        </Link>)}</div>
-      </section>)}</div>:null}
-      {subcategories.isError&&<button type="button" onClick={()=>void subcategories.refetch()} className="min-h-11 px-3 text-sm font-semibold text-primary">Retry loading subcategories</button>}
-      {showPreview&&<div className="p-3">
-        <h3 className="mb-3 text-sm font-semibold">Explore products</h3>
-        {isLoading?<div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">{[0,1,2,3,4,5].map(i=><div key={i} className="aspect-square rounded bg-muted"/>)}</div>:isError&&!items.length?<button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry products</button>:!items.length?<p className="text-xs text-muted-foreground">No available products in this category right now.</p>:<div className="grid grid-cols-2 gap-x-2 gap-y-4 min-[400px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {items.map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="flex min-w-0 flex-col gap-1.5 text-center">
-            <div className="aspect-square overflow-hidden rounded bg-product-backdrop"><Photo key={p.image} src={p.image} alt=""/></div>
-            <span className="line-clamp-2 min-h-9 break-words text-xs leading-tight sm:text-sm">{p.name}</span>
-          </Link>)}
-        </div>}
+      <div className="reference-category-tiles grid grid-cols-3 gap-x-2 gap-y-3 p-4 md:grid-cols-4 lg:grid-cols-5">{(focusedGroup?g.items:g.items.slice(0,6)).map(s=><Link key={s.id} to="/categories" search={{c:category.name,s:s.id}} className="flex min-w-0 flex-col gap-1.5 text-center">
+        <div className="aspect-square overflow-hidden rounded-t bg-product-backdrop"><Photo key={s.image_url??""} src={s.image_url} alt=""/></div><span className="line-clamp-2 break-words text-xs leading-tight sm:text-sm">{s.name}</span>
+      </Link>)}</div>
+    </section>)}
+    {subcategories.isError&&<button type="button" onClick={()=>void subcategories.refetch()} className="min-h-11 px-3 text-sm font-semibold text-primary">Retry loading subcategories</button>}
+    {showPreview&&<section className="reference-category-group overflow-hidden rounded bg-card">
+      <div className="reference-category-heading flex min-h-12 items-center justify-between gap-2 border-b border-border px-4"><h2 className="text-sm font-medium">Explore products</h2><Link to="/categories" search={{c:category.name}} className="min-h-11 flex items-center text-sm font-bold text-primary">See All</Link></div>
+      {isLoading?<div className="grid grid-cols-3 gap-2 p-4">{[0,1,2,3,4,5].map(i=><div key={i} className="skeleton-shimmer aspect-square rounded bg-muted"/>)}</div>:isError&&!items.length?<button type="button" onClick={()=>void refetch()} className="min-h-11 px-4 text-sm font-semibold text-primary">Retry products</button>:!items.length?<p className="p-4 text-xs text-muted-foreground">No available products in this category right now.</p>:<div className="reference-category-tiles grid grid-cols-3 gap-x-2 gap-y-3 p-4 md:grid-cols-4 lg:grid-cols-5">
+        {items.map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="flex min-w-0 flex-col gap-1.5 text-center"><div className="aspect-square overflow-hidden rounded-t bg-product-backdrop"><Photo key={p.image} src={p.image} alt=""/></div><span className="line-clamp-2 break-words text-xs leading-tight sm:text-sm">{p.name}</span></Link>)}
       </div>}
-    </section>
+    </section>}
   </div>;
 }
 
