@@ -31,7 +31,7 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { OfflineScreen } from "@/components/OfflineScreen";
 import { InstallSheet, InstalledNotificationPrompt } from "@/components/InstallSheet";
 import { CompleteAccountPrompt } from "@/components/CompleteAccountPrompt";
-import { RouteProgress } from "@/components/Preloader";
+import { Preloader, RouteProgress } from "@/components/Preloader";
 
 import appCss from "../styles.css?url";
 
@@ -186,6 +186,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <Preloader enabled={!workspace && path === "/"} />
       <RouteProgress />
       <AuthProvider>
       <LiveStockSync />
