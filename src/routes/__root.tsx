@@ -20,6 +20,7 @@ import {
 import { StorefrontMobileHeader, isMobileFocusRoute } from "@/components/StorefrontMobileHeader";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { TopNav } from "@/components/TopNav";
+import { Footer } from "@/components/Footer";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { useLiveStock } from "@/lib/products";
 import { Toaster } from "@/components/ui/sonner";
@@ -173,6 +174,7 @@ function RootComponent() {
   const mobileNav = !workspace && !isMobileFocusRoute(path) && !followedSellersView;
 
   const paymentFlow = path === "/checkout" || path.startsWith("/payment/");
+  const showDesktopFooter = !workspace && !isMobileFocusRoute(path) && path !== "/cart" && !followedSellersView;
 
   useEffect(() => {
     void registerServiceWorker();
@@ -196,6 +198,7 @@ function RootComponent() {
           <Outlet />
         </main>
         {portal && ["/","/portal","/staff-invite","/login"].includes(path) && <div className="mx-auto w-full max-w-md px-5 pb-6"><PortalInstallButton portal={portal}/></div>}
+        {showDesktopFooter && <div className="storefront-browser-footer hidden md:block"><Footer /></div>}
         {mobileNav && <MobileBottomNav />}
         {!workspace && !paymentFlow && <div className="hidden md:contents"><WhatsAppSupport /></div>}
       </div>
