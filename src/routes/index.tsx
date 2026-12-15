@@ -511,11 +511,11 @@ function CategoryPreview({ category }: { category: Category }) {
   const { data: items, isPending, isError, refetch } = useProductPreview(category.name, 6, enabled);
   if (enabled && items?.length === 0 && !isError) return null;
   return (
-    <section ref={ref} className="marketplace-category-band min-w-0 overflow-hidden">
+    <section ref={ref} className="marketplace-category-band home-category-promo min-w-0 overflow-hidden">
       <Heading
         title={category.name}
         category={category.name}
-        subtitle={`Popular picks in ${category.name}`}
+        subtitle={`Explore ${category.name}`}
       />
       {!enabled || isPending ? (
         <SkeletonRail />
