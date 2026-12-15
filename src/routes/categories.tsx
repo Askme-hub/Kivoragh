@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
 import { useCategories, useSubcategories, groupSubcategories, DEFAULT_CATEGORY_IMAGES, type Category } from "@/lib/categories";
@@ -75,7 +75,7 @@ function CategoryPanel({category}:{category:Category}){
   const visibleGroups=focusedGroup?groups.filter(g=>g.name===focusedGroup):groups;
   return <div className="reference-category-panel space-y-2">
     <Link to="/categories" search={{c:category.name}} className="reference-category-all flex min-h-12 items-center justify-between gap-2 rounded bg-card px-4 text-sm font-medium sm:text-base">All Products <ChevronRight size={19} className="shrink-0"/></Link>
-    {focusedGroup&&<button type="button" onClick={()=>setFocusedGroup(null)} className="flex min-h-11 w-full items-center gap-2 rounded bg-card px-3 text-sm text-primary"><ArrowLeft size={16}/> All sections</button>}
+    {focusedGroup&&<button type="button" onClick={()=>setFocusedGroup(null)} className="flex min-h-11 w-full items-center gap-2 rounded bg-card px-3 text-sm text-primary">All sections</button>}
     {subcategories.isPending?<div className="grid grid-cols-3 gap-2 rounded bg-card p-3" aria-label="Loading subcategories">{[0,1,2,3,4,5].map(i=><div key={i} className="skeleton-shimmer aspect-square rounded bg-muted"/>)}</div>:visibleGroups.map(g=><section key={g.name} className="reference-category-group overflow-hidden rounded bg-card">
       <div className="reference-category-heading flex min-h-12 items-center justify-between gap-2 border-b border-border px-4 py-2">
         <h2 className="min-w-0 break-words text-sm font-medium sm:text-lg">{g.name}</h2>
@@ -108,19 +108,18 @@ function Catalogue({category,subcategoryId}:{category:string;subcategoryId?:stri
     return [...map.values()];
   },[data]);
   const total=data?.pages[0]?.total;
-  return <section aria-label="Product results" className="mx-auto w-full max-w-7xl space-y-3 px-3 pb-6 pt-3 sm:px-5">
-    <div className="rounded-lg bg-card px-3 py-2">
-      <Link to="/categories" search={category?{browse:category}:{}} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={18}/> Categories</Link>
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h1 className="break-words text-xl font-bold">{subcategoryId?(selected?.name||"Subcategory"):category||"All products"}</h1><p aria-live="polite" className="text-xs text-muted-foreground">{isLoading?"Loading…":isError&&!data?"Unavailable":total==null?items.length+" loaded":total+" products"}</p></div>
+  return <section aria-label="Product results" className="reference-catalogue mx-auto w-full max-w-7xl space-y-2 px-3 pb-6 pt-3 sm:px-5">
+    <div className="reference-catalogue-heading rounded-md bg-card px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h1 className="break-words text-2xl font-bold">{subcategoryId?(selected?.name||"Subcategory"):category||"All Products"}</h1><p aria-live="polite" className="text-xs text-muted-foreground">{isLoading?"Loading…":isError&&!data?"Unavailable":total==null?items.length+" loaded":total+" products"}</p></div>
       {subcategoryId&&<Link to="/categories" search={{c:category}} className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">See all {category} <ChevronRight size={14}/></Link>}
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2">
-        <label className="flex min-w-0 items-center gap-1.5"><SlidersHorizontal size={16}/><span className="sr-only">Sort products</span><select value={sort} onChange={e=>setSort(e.target.value as CatalogueSort)} className="min-h-11 max-w-full rounded border border-border bg-card px-2 text-xs text-foreground sm:text-sm"><option value="newest">Newest first</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select></label>
+      <div className="reference-catalogue-filters mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2">
+        <label className="flex min-w-0 items-center gap-1.5"><SlidersHorizontal size={16}/><span className="sr-only">Sort products</span><select value={sort} onChange={e=>setSort(e.target.value as CatalogueSort)} className="min-h-11 max-w-full rounded border border-border bg-card px-2 text-sm text-foreground"><option value="newest">Newest first</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select></label>
         <span className="text-xs text-muted-foreground">Available products only</span>
         {sort!=="newest"&&<button type="button" onClick={()=>setSort("newest")} className="min-h-11 text-xs font-semibold text-primary">Reset filters</button>}
       </div>
     </div>
-    {isLoading?<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{Array.from({length:8},(_,i)=><ProductCardSkeleton key={i}/>)}</div>:isError&&!data?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>Products could not be loaded.</p><button type="button" onClick={()=>void refetch()} className="mt-2 min-h-11 rounded bg-primary px-4 font-bold text-primary-foreground">Try again</button></div>:!items.length?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>No available products right now.</p><Link to="/categories" search={category?{view:"products"}:{}} className="inline-flex min-h-11 items-center font-semibold text-primary">{category?"Browse all products":"Browse categories"}</Link></div>:<>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{items.map(p=><ProductCard key={p.id} product={p}/>)}</div>
+    {isLoading?<div className="reference-listing-grid grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{Array.from({length:8},(_,i)=><ProductCardSkeleton key={i}/>)}</div>:isError&&!data?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>Products could not be loaded.</p><button type="button" onClick={()=>void refetch()} className="mt-2 min-h-11 rounded bg-primary px-4 font-bold text-primary-foreground">Try again</button></div>:!items.length?<div className="rounded-lg bg-card p-4 text-center text-sm"><p>No available products right now.</p><Link to="/categories" search={category?{view:"products"}:{}} className="inline-flex min-h-11 items-center font-semibold text-primary">{category?"Browse all products":"Browse categories"}</Link></div>:<>
+      <div className="reference-listing-grid grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{items.map(p=><ProductCard key={p.id} product={p}/>)}</div>
       {(hasNextPage||isFetchNextPageError)&&<div className="rounded-lg bg-card p-3 text-center"><p className="mb-2 text-xs text-muted-foreground">Showing {items.length}{total!=null?" of "+total:""} products</p><button type="button" disabled={isFetchingNextPage} onClick={()=>void fetchNextPage()} className="min-h-11 rounded border border-border px-5 text-sm font-bold text-primary disabled:opacity-50">{isFetchingNextPage?"Loading…":isFetchNextPageError?"Retry loading more":"Load more products"}</button></div>}
     </>}
   </section>;
