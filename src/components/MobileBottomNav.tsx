@@ -21,17 +21,21 @@ export function MobileBottomNav() {
   if (path === "/login" || path === "/checkout") return null;
 
   return (
-    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div className="mx-auto flex max-w-xl">
+    <nav
+      aria-label="Mobile navigation"
+      className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <div className="mx-auto flex max-w-xl px-1">
         {tabs.map((tab) => {
-          const active = "exact" in tab ? path === tab.to : path === tab.to || path.startsWith(tab.to + "/");
+          const active =
+            "exact" in tab ? path === tab.to : path === tab.to || path.startsWith(tab.to + "/");
           const Icon = tab.icon;
           return (
             <Link
               key={tab.to}
               to={tab.to}
               aria-current={active ? "page" : undefined}
-              className={`relative flex min-h-[64px] flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-medium active:bg-muted ${active ? "text-primary font-bold" : "text-foreground"}`}
+              className={`mobile-bottom-tab relative flex min-h-[68px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11px] font-medium active:bg-muted ${active ? "is-active text-primary font-bold" : "text-foreground"}`}
             >
               <span className="relative flex h-7 w-10 items-center justify-center">
                 <Icon size={24} strokeWidth={active ? 2.5 : 2} />
