@@ -13,7 +13,7 @@ const theme={
 };
 export function PaymentResultScreen({kind,message,summary,notice,children}:{kind:ResultKind;message:string;summary?:ReactNode;notice?:ReactNode;children:ReactNode}){
   const t=theme[kind],Icon=t.icon;
-  return <div className="reference-payment-result min-h-dvh bg-background text-foreground" style={{fontFamily:'Ubuntu, Figtree, system-ui, sans-serif'}}>
+  return <div className="reference-payment-result min-h-dvh bg-background text-foreground">
     <header className="border-b border-border bg-card pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 max-w-lg items-center justify-between gap-3 px-4">
         <Link to="/" aria-label="Kivora home" className="flex items-center gap-2"><img src={kivoraIcon} alt="" className="h-8 w-8 object-contain"/><span className="text-xl font-bold">Kivora</span></Link>
