@@ -333,7 +333,7 @@ function SafetyNote() {
   return (
     <div className="mx-auto my-2 flex max-w-md items-start gap-2 rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-[11px] text-foreground">
       <ShieldCheck size={16} className="mt-0.5 shrink-0 text-success" />
-      <span><b>Chat safely on Kivora.</b> Pay on delivery and keep your chat here — your messages help us protect you if anything goes wrong. Never send MoMo before you receive your item.</span>
+      <span><b>Chat safely on Kivora.</b> Keep your conversations here and use Kivora checkout for payments. Never send money directly to an unfamiliar seller or share your PIN.</span>
     </div>
   );
 }
@@ -351,7 +351,7 @@ export function ChatThread({
   const otherUserId = isCustomer ? conversation.seller_id : conversation.customer_id;
   const otherIsSeller = isCustomer; // if I'm customer, other is seller
 
-  const { data: messages, isLoading } = useMessages(conversation.id, userId);
+  const { data: messages, isLoading, isError, refetch } = useMessages(conversation.id, userId);
   const send = useSendMessage(conversation.id);
   const { partner, notifyTyping, notifyStoppedTyping } = useChatPresence(
     conversation.id,
@@ -413,6 +413,8 @@ export function ChatThread({
   const [profileOpen, setProfileOpen] = useState(false);
   const [shopSlug, setShopSlug] = useState<string | null>(null);
   const [showJump, setShowJump] = useState(false);
+  const nearBottom = useRef(true);
+  const [quickRepliesOpen,setQuickRepliesOpen]=useState(false);
   const [keyboardPad, setKeyboardPad] = useState(0);
   const [viewportH, setViewportH] = useState<number | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -477,7 +479,7 @@ export function ChatThread({
   };
 
   useEffect(() => {
-    scrollToBottom(false);
+    if(nearBottom.current)scrollToBottom(false);
   }, [
     messages?.length,
     messages?.[messages.length - 1]?.read,
@@ -491,21 +493,13 @@ export function ChatThread({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversation.id]);
 
-  // Focus composer shortly after open so users see the input quickly
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      // Don't steal focus on desktop multi-pane
-      if (window.matchMedia("(max-width: 767px)").matches) {
-        textareaRef.current?.focus({ preventScroll: true });
-      }
-    }, 350);
-    return () => window.clearTimeout(t);
-  }, [conversation.id]);
+  // Open the conversation without automatically raising the mobile keyboard.
 
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    nearBottom.current=dist<=140;
     setShowJump(dist > 140);
   };
 
@@ -571,7 +565,7 @@ export function ChatThread({
 
   return (
     <div
-      className="fixed inset-x-0 top-0 z-50 flex flex-col bg-background md:static md:inset-auto md:z-auto md:h-[calc(100dvh-11rem)]"
+      className="reference-chat-thread fixed inset-x-0 top-0 z-50 flex min-h-0 flex-col bg-background md:static md:inset-auto md:z-auto"
       style={
         viewportH != null
           ? { height: viewportH, bottom: "auto" }
@@ -579,7 +573,7 @@ export function ChatThread({
       }
     >
       {/* Fixed flex header — does not jump with keyboard */}
-      <header className="z-20 flex shrink-0 items-center gap-1 border-b border-border bg-card px-1.5 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] shadow-sm md:gap-2 md:px-3 md:pt-2">
+      <header className="reference-chat-header z-20 flex shrink-0 items-center gap-1 border-b border-border bg-card px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:gap-2 md:px-3 md:pt-2">
         {onBack && (
           <button
             type="button"
@@ -606,13 +600,13 @@ export function ChatThread({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-bold leading-tight text-foreground">
+            <p className="truncate text-base font-bold leading-tight text-foreground">
               {displayName}
               {otherIsSeller && verified && <BadgeCheck size={15} className="ml-1 inline -mt-0.5 text-primary" aria-label="Verified seller" />}
             </p>
             <p
               className={cn(
-                "truncate text-[11px] leading-tight",
+                "mt-1 truncate text-xs leading-tight",
                 partner.typing
                   ? "font-medium text-primary"
                   : partner.online
@@ -644,11 +638,11 @@ export function ChatThread({
         </div>
       </header>
       {contextProduct && (
-        <div className="shrink-0 border-b border-border bg-card px-3 py-2">
+        <div className="reference-chat-product shrink-0 border-b border-border bg-card px-3 py-2">
           <div className="mx-auto flex max-w-3xl items-center gap-2">
             <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">About</span>
             <div className="min-w-0 flex-1 text-foreground"><ProductChip p={contextProduct} compact /></div>
-            <Link to="/products/$id" params={{ id: contextProduct.id }} className="shrink-0 rounded-full gradient-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">View</Link>
+            <Link to="/products/$id" params={{ id: contextProduct.id }} className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">View</Link>
           </div>
         </div>
       )}
@@ -657,13 +651,8 @@ export function ChatThread({
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="relative min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 py-2 sm:px-3"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 1px 1px, hsl(var(--muted-foreground) / 0.06) 1px, transparent 0)",
-          backgroundSize: "18px 18px",
-          WebkitOverflowScrolling: "touch",
-        }}
+        className="reference-chat-history relative min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
+        style={{WebkitOverflowScrolling:"touch"}}
       >
         <SafetyNote />
         {isLoading ? (
@@ -675,7 +664,7 @@ export function ChatThread({
               />
             ))}
           </div>
-        ) : (messages?.length ?? 0) === 0 ? (
+        ) : isError ? <div role="alert" className="mx-auto max-w-sm rounded-lg bg-card p-4 text-center text-sm"><p>Unable to load messages.</p><button type="button" onClick={()=>void refetch()} className="mt-2 min-h-11 font-medium text-primary">Try again</button></div> : (messages?.length ?? 0) === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 pt-12 text-center">
             <button type="button" onClick={() => setProfileOpen(true)}>
               <ChatAvatar name={displayName} size="lg" />
@@ -720,10 +709,10 @@ export function ChatThread({
                   >
                     <div
                       className={cn(
-                        "relative max-w-[88%] px-3 py-1.5 text-[15px] leading-snug shadow-sm sm:max-w-[75%]",
+                        "reference-chat-bubble relative min-w-0 max-w-[78%] px-3 py-2.5 text-[15px] leading-relaxed sm:max-w-[75%]",
                         mine
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-card text-foreground",
+                          ? "reference-chat-mine bg-primary text-primary-foreground"
+                          : "reference-chat-theirs border border-border bg-card text-foreground",
                         mine
                           ? sameAsNext
                             ? "rounded-2xl rounded-br-md"
@@ -761,7 +750,7 @@ export function ChatThread({
                             {t && <p className="whitespace-pre-wrap break-words">{t}</p>}
                             {!mine && t && looksRisky(t) && (
                               <p className="mt-1 flex items-start gap-1 rounded-md bg-flash/10 px-2 py-1 text-[11px] font-semibold text-flash">
-                                <AlertTriangle size={12} className="mt-0.5 shrink-0" /> Careful: don't pay before delivery. Use Pay on Delivery on Kivora.
+                                <AlertTriangle size={12} className="mt-0.5 shrink-0" /> Be careful: use Kivora checkout. Avoid sending money directly outside the platform.
                               </p>
                             )}
                           </>
@@ -853,7 +842,7 @@ export function ChatThread({
 
       {/* Composer — lifted, always visible above keyboard */}
       <div
-        className="z-20 shrink-0 border-t border-border bg-card px-2 pt-2 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] sm:px-3"
+        className="reference-chat-composer z-20 shrink-0 border-t border-border bg-card px-2 pt-2 sm:px-3"
         style={{
           paddingBottom: keyboardPad > 0
             ? 8
@@ -884,13 +873,14 @@ export function ChatThread({
             <button type="button" onClick={() => setTagged(null)} aria-label="Remove tagged product" className="rounded-full p-1.5 text-muted-foreground hover:bg-muted"><X size={16} /></button>
           </div>
         )}
-        {!text.trim() && !replyTo && !tagged && (
+        {!text.trim() && !replyTo && !tagged && <button type="button" aria-expanded={quickRepliesOpen} onClick={()=>setQuickRepliesOpen(v=>!v)} className="mb-1 flex min-h-9 items-center gap-1 px-2 text-xs font-medium text-primary">Quick replies <ChevronDown size={15} className={quickRepliesOpen?"rotate-180":""}/></button>}
+        {quickRepliesOpen && !text.trim() && !replyTo && !tagged && (
           <div className="mx-auto mb-2 flex max-w-3xl gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
             {(otherIsSeller
               ? ["Is this still available?", "What's the last price?", "Do you deliver to my area?", "When can I get it?"]
               : ["Yes, it's available ✅", "Thanks for your order!", "I'll deliver today", "Please confirm your location"]
             ).map((q) => (
-              <button key={q} type="button" onClick={() => { setText(q); textareaRef.current?.focus(); }} className="shrink-0 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary active:scale-95">
+              <button key={q} type="button" onClick={() => { setText(q); setQuickRepliesOpen(false); notifyTyping(); textareaRef.current?.focus(); }} className="shrink-0 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary active:scale-95">
                 {q}
               </button>
             ))}
@@ -928,27 +918,27 @@ export function ChatThread({
             }}
             onBlur={() => notifyStoppedTyping()}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(min-width: 768px)").matches) {
                 e.preventDefault();
                 submit();
               }
             }}
             rows={1}
             placeholder={tagged ? "Ask about this product…" : "Type a message"}
-            className="max-h-28 min-h-[44px] flex-1 resize-none rounded-3xl border border-border bg-background px-4 py-2.5 text-[15px] text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            aria-label="Message" className="max-h-28 min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-transparent bg-muted px-4 py-3 text-[15px] text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
           <button
             type="button"
             onClick={submit}
             disabled={(!text.trim() && !tagged) || send.isPending}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full gradient-primary text-primary-foreground shadow-md transition active:scale-95 disabled:opacity-40"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition active:scale-95 disabled:opacity-40"
             aria-label="Send"
           >
-            <SendHorizonal size={18} />
+            {send.isPending?<span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-label="Sending"/>:<SendHorizonal size={21} />}
           </button>
         </div>
         <p className="mx-auto mt-1 max-w-3xl px-1 text-[10px] text-muted-foreground">
-          {isCustomer ? "Tap 🏷️ to tag a product" : "🛍️ Send an order · 🏷️ Tag a product"} · Enter to send
+          {isCustomer ? "Tag a product to ask about it" : "Send an order or tag a product"}
         </p>
         </>)}
       </div>
