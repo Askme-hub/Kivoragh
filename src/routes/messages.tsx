@@ -23,6 +23,7 @@ export const Route = createFileRoute("/messages")({
 function MessagesRoute() {
   const { user, loading } = useAuth();
   const { c } = Route.useSearch();
-  if (loading || !user) return null;
-  return <MessagesPage userId={user.id} initialConversationId={c} />;
+  if (loading) return <div className="mx-auto max-w-lg space-y-3 p-4" role="status" aria-label="Loading messages"><div className="h-10 w-36 animate-pulse rounded bg-muted"/>{[0,1,2,3].map(i=><div key={i} className="h-20 animate-pulse rounded-lg bg-muted"/>)}</div>;
+  if (!user) return <div className="p-6 text-center">Sign in to view your messages.</div>;
+  return <MessagesPage key={user.id} userId={user.id} initialConversationId={c} />;
 }
