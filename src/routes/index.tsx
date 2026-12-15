@@ -2,7 +2,8 @@ import { PortalLanding, usePortal } from "@/components/PortalLanding";
 import { useSiteContent, telHref } from "@/lib/site-content";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, Phone, UtensilsCrossed, Truck, Headphones, Clock3, ShoppingBag } from "lucide-react";
+import { ArrowRight, ArrowUp, Phone, UtensilsCrossed, Clock3 } from "lucide-react";
+import { HomeEssentialIcon } from "@/components/HomeEssentialIcon";
 import { HomeProductCard } from "@/components/HomeProductCard";
 import { BannerSlider } from "@/components/BannerSlider";
 import { useProductPreview, useProductsByIds } from "@/lib/products";
@@ -254,39 +255,38 @@ function MarketplaceHome() {
       ) : (
         banners.length > 0 && <BannerSlider banners={banners} />
       )}
-      <section className="home-quick-links" aria-labelledby="home-quick-links-title">
-        <div className="home-quick-links-heading">
-          <h2 id="home-quick-links-title">Your essentials, all in one place</h2>
-          <p>Shop, order food and get support.</p>
+      <section className="home-essentials" aria-label="Your essentials">
+        <div className="section-heading px-0">
+          <h2 className="text-xl font-extrabold sm:text-2xl">Your essentials all in one place</h2>
         </div>
-        <div className="home-quick-links-grid">
-          <Link to="/categories" search={{ view: "products" }} className="home-quick-card" data-tone="shop">
-            <span className="home-quick-icon" aria-hidden="true"><ShoppingBag size={28} strokeWidth={1.8}/></span>
-            <span className="home-quick-copy"><strong>Shop Kivora</strong><span>All products</span></span>
-            <ArrowRight size={15} className="home-quick-arrow" aria-hidden="true"/>
+        <div className="home-essentials-rail grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Link to="/categories" search={{ view: "products" }} className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#e9780b] p-3 font-bold text-white">
+            <span>Shop Kivora</span>
+            <HomeEssentialIcon kind="shop" />
+            <span className="self-center text-xs">Explore products</span>
           </Link>
-          <Link to="/shipping" className="home-quick-card" data-tone="delivery">
-            <span className="home-quick-icon" aria-hidden="true"><Truck size={28} strokeWidth={1.8}/></span>
-            <span className="home-quick-copy"><strong>Delivery</strong><span>Door or pickup</span></span>
-            <ArrowRight size={15} className="home-quick-arrow" aria-hidden="true"/>
+          <Link to="/shipping" className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#177b69] p-3 font-bold text-white">
+            <span>Delivery options</span>
+            <HomeEssentialIcon kind="delivery" />
+            <span className="self-center text-xs">Door or shop pickup</span>
           </Link>
           {site.phone_primary ? (
-            <a href={telHref(site.phone_primary)} className="home-quick-card" data-tone="support">
-              <span className="home-quick-icon" aria-hidden="true"><Phone size={26} strokeWidth={1.8}/></span>
-              <span className="home-quick-copy"><strong>Call to order</strong><span>Speak to us</span></span>
-              <ArrowRight size={15} className="home-quick-arrow" aria-hidden="true"/>
+            <a href={telHref(site.phone_primary)} className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#be4e77] p-3 font-bold text-white">
+              <span>Call to order</span>
+              <HomeEssentialIcon kind="support" />
+              <span className="self-center text-xs">Speak to us</span>
             </a>
           ) : (
-            <Link to="/help" className="home-quick-card" data-tone="support">
-              <span className="home-quick-icon" aria-hidden="true"><Headphones size={28} strokeWidth={1.8}/></span>
-              <span className="home-quick-copy"><strong>Shopping help</strong><span>Get support</span></span>
-              <ArrowRight size={15} className="home-quick-arrow" aria-hidden="true"/>
+            <Link to="/help" className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#be4e77] p-3 font-bold text-white">
+              <span>Shopping help</span>
+              <HomeEssentialIcon kind="support" />
+              <span className="self-center text-xs">Get support</span>
             </Link>
           )}
-          <Link to="/food" className="home-quick-card" data-tone="food">
-            <span className="home-quick-icon" aria-hidden="true"><UtensilsCrossed size={28} strokeWidth={1.8}/></span>
-            <span className="home-quick-copy"><strong>Kivora Food</strong><span>Order local food</span></span>
-            <ArrowRight size={15} className="home-quick-arrow" aria-hidden="true"/>
+          <Link to="/food" className="home-essential-card home-essential-tile flex flex-col items-start justify-between gap-2 rounded-xl bg-[#a04b12] p-3 font-bold text-white">
+            <span>Kivora Food</span>
+            <HomeEssentialIcon kind="food" />
+            <span className="self-center text-xs">Order local food</span>
           </Link>
         </div>
       </section>
