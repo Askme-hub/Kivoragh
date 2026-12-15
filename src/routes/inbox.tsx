@@ -4,6 +4,8 @@ import { AlertTriangle, ChevronRight, Mail, MailOpen, CheckCheck } from "lucide-
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ReferenceAccountEmpty } from "@/components/ReferenceAccountEmpty";
+import { useAuth } from "@/hooks/use-auth";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 type InboxMessage = {
@@ -28,9 +30,11 @@ export const Route = createFileRoute("/inbox")({
 
 function Inbox() {
   const qc = useQueryClient();
+  const {user,loading:authLoading}=useAuth();
   const [selected, setSelected] = useState<InboxMessage | null>(null);
-  const { data, isLoading } = useQuery({
-    queryKey: ["inbox"],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["inbox",user?.id],
+    enabled:!!user,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("inbox_messages")
@@ -54,13 +58,11 @@ function Inbox() {
   };
 
   return (
-    <div className="bg-background min-h-screen">
-      <div className="flex items-center justify-between px-4 py-4 border-t border-border">
+    <div className="reference-account-screen mx-auto max-w-3xl">
+      <div className="reference-account-screen-title flex items-center justify-between bg-card px-4 py-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Inbox</h1>
-          <p className="text-xs text-muted-foreground">
-            {unread > 0 ? `${unread} unread message${unread === 1 ? "" : "s"}` : "All caught up"}
-          </p>
+          {unread>0&&<p className="text-xs text-muted-foreground">{unread} unread</p>}
         </div>
         {unread > 0 && (
           <button
@@ -72,22 +74,14 @@ function Inbox() {
         )}
       </div>
 
-      {isLoading ? (
+      {authLoading || isLoading ? (
         <div className="p-4 space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-20 rounded-lg bg-foreground/10 animate-pulse" />
           ))}
         </div>
-      ) : (data?.length ?? 0) === 0 ? (
-        <div className="py-20 text-center">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-3">
-            <Mail size={26} className="text-muted-foreground" />
-          </div>
-          <p className="text-sm font-semibold text-foreground">No messages yet</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Order updates and notifications will appear here.
-          </p>
-        </div>
+      ) : isError ? <div className="p-6 text-center"><p>Unable to load messages.</p><button type="button" className="min-h-11 text-primary" onClick={()=>void refetch()}>Try again</button></div> : (data?.length ?? 0) === 0 ? (
+        <ReferenceAccountEmpty kind="inbox" title="You don't have any messages" description="Here you will be able to see all the messages that we send you. Stay tuned"/>
       ) : (
         data!.map((m) => {
           const isWarning = /cancel/i.test(m.title);
