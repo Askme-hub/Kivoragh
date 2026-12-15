@@ -1,5 +1,5 @@
 import { PublicPickupLocations } from "@/components/PublicPickupLocations";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   MapPin,
@@ -13,7 +13,6 @@ import {
   QrCode,
   CalendarDays,
   Truck,
-  ArrowLeft,
   Clock3,
   X,
   ArrowUpDown,
@@ -106,7 +105,6 @@ function StorePage() {
   const store = Route.useLoaderData();
   const { slug } = Route.useParams();
   const {menu}=Route.useSearch();
-  const router = useRouter();
   const { data: products, isLoading, isError, refetch } = useStoreProducts(store?.user_id);
   const { data: rating } = useSellerRating(store?.user_id);
   const { data: reviews } = useSellerReviews(store?.user_id);
@@ -199,12 +197,8 @@ function StorePage() {
     store.verification_status === "verified";
 
   return (
-    <div className="reference-legacy-page mx-auto w-full min-w-0 max-w-6xl px-3 pb-8 pt-3 sm:px-6 sm:pt-5">
-      <div className="mb-3 hidden items-center gap-3 md:flex">
-        <button type="button" aria-label="Go back" onClick={() => { if (router.history.canGoBack()) router.history.back(); else void router.navigate({ to: "/" }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted"><ArrowLeft size={20}/></button>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">Seller storefront</span>
-      </div>
-      <div className="relative min-w-0 overflow-hidden rounded-3xl border border-border bg-card">
+    <div className="reference-shop mx-auto w-full min-w-0 max-w-6xl px-3 pb-8 pt-3 sm:px-6 sm:pt-5">
+      <div className="reference-shop-profile relative min-w-0 overflow-hidden rounded-lg border border-border bg-card">
         <div className="relative aspect-[2.5/1] max-h-64 min-h-28 overflow-hidden bg-[#26231f]">
           {store.banner_url ? <img src={store.banner_url} alt="" className="h-full w-full object-cover" decoding="async"/> : <div className="flex h-full w-full items-center justify-center text-[#ff9a42]"><Store size={56} strokeWidth={1.4}/></div>}
         </div>
@@ -214,11 +208,11 @@ function StorePage() {
               {store.logo_url ? <img src={store.logo_url} alt="" className="h-full w-full object-cover"/> : <Store size={29}/>}
             </div>
             <div className="min-w-0 flex-1 pt-8">
-              <h1 className="break-words text-xl font-bold leading-tight tracking-tight sm:text-3xl">{store.shop_name}</h1>
+              <h1 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{store.shop_name}</h1>
               {isVerified && <div className="mt-1"><VerifiedBadge explainable/></div>}
             </div>
           </div>
-          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground sm:text-sm">
+          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
             {food && <span className={`inline-flex items-center gap-1 font-semibold ${food.is_open_now ? "text-success-ink" : "text-muted-foreground"}`}><span className={`h-2 w-2 rounded-full ${food.is_open_now ? "bg-success" : "bg-muted-foreground"}`}/>{food.is_open_now ? "Open now" : food.accepting_orders ? "Closed now" : "Not taking orders"}</span>}
             {store.business_category && <span className="break-words">{store.business_category}</span>}
             {store.location && <span className="inline-flex min-w-0 max-w-full items-start gap-1"><MapPin size={15} className="shrink-0 text-primary"/><span className="min-w-0 break-words">{store.location}</span></span>}
@@ -232,7 +226,7 @@ function StorePage() {
           </div>}
           {store.bio && <p className="mt-3 line-clamp-3 break-words text-sm leading-relaxed text-muted-foreground">{store.bio}</p>}
           <div className="mt-4"><SellerFollow sellerId={store.user_id}/></div>
-          <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <div className="reference-shop-actions mt-4 grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <MessageSellerButton sellerId={store.user_id} label="Message seller" className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50 sm:px-4 sm:text-sm"/>
             {waNumber && <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer" className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2 text-xs font-semibold sm:px-4 sm:text-sm"><Phone size={16} className="shrink-0"/> WhatsApp</a>}
             <ShareStore shopName={store.shop_name} url={url} className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-2 text-xs font-semibold sm:px-4 sm:text-sm"/>
@@ -274,8 +268,8 @@ function StorePage() {
           </div>
         )}
 
-        <div className="mt-5 min-w-0">
-          <div className={`grid ${food?"grid-cols-4":"grid-cols-3"} gap-1 rounded-2xl border border-border bg-card p-1`}>
+        <div className="mt-3 min-w-0">
+          <div className={`reference-shop-tabs grid ${food?"grid-cols-4":"grid-cols-3"} border-b border-border bg-card`}>
             {(
               [
                 ["products", `Products (${count})`],
@@ -289,10 +283,10 @@ function StorePage() {
                 type="button"
                 onClick={() => {setTab(k);setCat(null);setQ("");}}
                 aria-pressed={tab === k}
-                className={`min-h-11 min-w-0 rounded-xl px-1 py-2 text-xs font-bold transition sm:text-sm ${
+                className={`min-h-12 min-w-0 border-b-[3px] px-1 py-2 text-sm font-medium transition ${
                   tab === k
-                    ? "bg-primary-soft text-foreground ring-1 ring-primary/40"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {label}
@@ -304,7 +298,7 @@ function StorePage() {
         {tab!=="menu"&&store.user_id&&<PublicPickupLocations key={store.user_id} sellerId={store.user_id}/>}
         {(tab === "products" || tab === "menu") && (
           <div className="mt-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="reference-shop-filters flex flex-col gap-2 rounded-md bg-card p-3 sm:flex-row sm:items-center">
               <div className="relative min-w-0 flex-1">
                 <Search
                   size={16}
@@ -316,7 +310,7 @@ function StorePage() {
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder={tab==="menu" ? "Search menu" : "Search this store"}
-                  className="w-full min-h-12 rounded-xl border border-border bg-card py-3 pl-10 pr-4 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  className="w-full min-h-12 rounded-full border border-transparent bg-muted py-3 pl-10 pr-4 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -325,7 +319,7 @@ function StorePage() {
                   aria-label="Sort store products"
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortKey)}
-                  className="min-h-11 min-w-0 rounded-xl border border-border bg-card px-2 py-2.5 text-xs font-semibold text-foreground outline-none focus:border-primary"
+                  className="min-h-11 min-w-0 rounded-md border border-border bg-card px-2 py-2.5 text-sm font-medium text-foreground outline-none focus:border-primary"
                 >
                   <option value="newest">Newest</option>
                   <option value="price-asc">Price: Low → High</option>
@@ -369,15 +363,15 @@ function StorePage() {
               </div>
             )}
 
-            <div className="mt-5">
+            <div className="mt-3">
               {isLoading ? (
-                <div className="grid min-w-0 grid-cols-2 gap-2 min-[400px]:gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="reference-listing-grid grid min-w-0 grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
                   {Array.from({ length: 8 }).map((_, i) => (
                     <ProductCardSkeleton key={i} />
                   ))}
                 </div>
               ) : isError ? (
-                <div className="rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm font-semibold">Unable to load products.</p><button type="button" onClick={() => refetch()} className="mt-2 min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Try again</button></div>
+                <div className="rounded-md border border-border bg-card p-5 text-center"><p className="text-sm font-semibold">Unable to load products.</p><button type="button" onClick={() => refetch()} className="mt-2 min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Try again</button></div>
               ) : filtered.length === 0 ? (
                 <EmptyState
                   icon={PackageOpen}
@@ -397,7 +391,7 @@ function StorePage() {
                   <p className="mb-3 text-xs text-muted-foreground">
                     Showing {Math.min(limit, filtered.length)} of {filtered.length} {tab==="menu" ? "menu items" : "products"}
                   </p>
-                  <div className="grid min-w-0 grid-cols-2 gap-2 min-[400px]:gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  <div className="reference-listing-grid grid min-w-0 grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
                     {filtered.slice(0, limit).map((p) => (
                       <ProductCard key={p.id} product={p} />
                     ))}
@@ -412,7 +406,7 @@ function StorePage() {
         {tab === "reviews" && (
           <div className="mt-5 space-y-3">
             {rating && (
-              <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4">
+              <div className="flex items-center gap-4 rounded-md border border-border bg-card p-4">
                 <div className="text-center">
                   <p className="text-3xl font-extrabold text-foreground">
                     {rating.avg.toFixed(1)}
@@ -439,7 +433,7 @@ function StorePage() {
               reviews.map((r: any) => (
                 <div
                   key={r.id}
-                  className="rounded-2xl border border-border bg-card p-4"
+                  className="rounded-md border border-border bg-card p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -494,7 +488,7 @@ function StorePage() {
               ].map(({ icon: Icon, label, value }) => (
                 <div
                   key={label}
-                  className="min-w-0 rounded-2xl border border-border bg-card p-2 text-center sm:p-4"
+                  className="min-w-0 rounded-md border border-border bg-card p-2 text-center sm:p-4"
                 >
                   <Icon size={18} className="mx-auto text-primary" />
                   <p className="mt-1.5 text-sm font-extrabold text-foreground sm:text-base">
@@ -507,7 +501,7 @@ function StorePage() {
               ))}
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div className="rounded-md border border-border bg-card p-4 sm:p-5">
               <h2 className="flex items-center gap-2 font-bold text-foreground">
                 <Store size={16} className="text-primary" />
                 About {store.shop_name}
@@ -535,7 +529,7 @@ function StorePage() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div className="rounded-md border border-border bg-card p-4 sm:p-5">
               <h2 className="flex items-center gap-2 font-bold text-foreground">
                 <Truck size={16} className="text-primary" />
                 Delivery & buyer protection
