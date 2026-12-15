@@ -239,7 +239,7 @@ function MarketplaceHome() {
         <a href={telHref(site.phone_primary)} className="home-order-strip">
           <span className="flex items-center gap-2">
             <Phone size={17} />
-            Call to order: <strong>{site.phone_primary}</strong>
+            Call to Order: <strong>{site.phone_primary}</strong>
           </span>
           <span className="hidden items-center gap-1 text-xs font-semibold sm:flex">
             Speak to us <ArrowRight size={15} />
@@ -317,7 +317,7 @@ function MarketplaceHome() {
             No available products right now. Check back soon.
           </p>
         ) : (
-          <div className="home-product-grid grid grid-cols-2 gap-3 px-3 pb-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="home-product-grid grid grid-cols-2 gap-3 px-3 pb-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {products.map((p) => (
               <HomeProductCard key={p.id} product={p} />
             ))}
@@ -327,7 +327,7 @@ function MarketplaceHome() {
 
       <Link
         to="/food"
-        className="home-food-banner group relative isolate flex min-h-44 items-center overflow-hidden sm:min-h-56"
+        className="home-food-banner group relative isolate hidden min-h-44 items-center overflow-hidden md:flex sm:min-h-56"
       >
         <div className="relative z-10 w-[67%] space-y-2.5 p-5 sm:w-[60%] sm:p-8">
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-[#b94b00]">
@@ -353,7 +353,7 @@ function MarketplaceHome() {
       </Link>
       <section
         aria-label="Shop by category"
-        className="marketplace-section marketplace-category-section"
+        className="marketplace-section marketplace-category-section hidden md:block"
       >
         <Heading title="Shop by category" subtitle="Find what you need, all in one place" />
         {categoriesLoading ? (
@@ -435,7 +435,7 @@ function HomeScrollToTop() {
       type="button"
       aria-label="Scroll to top"
       onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
-      className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-30 grid h-14 w-14 place-items-center rounded-full border border-border bg-card text-foreground shadow-lg md:hidden"
+      className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-4 z-30 grid h-14 w-14 place-items-center rounded-full border border-border bg-card text-foreground shadow-lg md:hidden"
     >
       <ArrowUp size={25} />
     </button>
