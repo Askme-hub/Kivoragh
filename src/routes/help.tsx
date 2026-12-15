@@ -62,9 +62,14 @@ function HelpCenter() {
         </p>
       </InfoSection>
 
+      <InfoSection heading="Help & policies">
+        <div className="flex flex-col gap-1">{([{to:"/shipping",label:"Delivery information"},{to:"/returns",label:"Return policy"},{to:"/terms",label:"Terms & conditions"},{to:"/privacy",label:"Privacy policy"}] as const).map(p=><Link key={p.to} to={p.to} className="flex min-h-11 items-center font-medium text-primary">{p.label}</Link>)}</div>
+      </InfoSection>
       <InfoSection heading="Still need us?">
-        <p>Call {site.phone_primary} or {site.phone_secondary}.</p>
-        <p>Email {site.email} — we reply within one working day.</p>
+        {site.phone_primary&&<p>Call <a className="text-primary" href={telHref(site.phone_primary)}>{site.phone_primary}</a></p>}
+        {site.phone_secondary&&<p>Alternative phone: <a className="text-primary" href={telHref(site.phone_secondary)}>{site.phone_secondary}</a></p>}
+        {site.email&&<p>Email <a className="break-all text-primary" href={"mailto:"+site.email}>{site.email}</a></p>}
+        {site.whatsapp&&<p><a href={"https://wa.me/"+waNumber(site.whatsapp)} target="_blank" rel="noopener noreferrer" className="text-primary font-medium">Contact us on WhatsApp</a></p>}
       </InfoSection>
     </InfoPage>
   );
