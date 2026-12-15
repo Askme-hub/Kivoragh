@@ -127,7 +127,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&family=Ubuntu:wght@400;500;700&display=swap" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" },
 
       { rel: "manifest", href: "/app-manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/app-touch-v2.png" },
@@ -174,7 +174,8 @@ function RootComponent() {
   const mobileNav = !workspace && !isMobileFocusRoute(path) && !followedSellersView;
 
   const paymentFlow = path === "/checkout" || path.startsWith("/payment/");
-  const showDesktopFooter = !workspace && !isMobileFocusRoute(path) && path !== "/cart" && !followedSellersView;
+  const desktopInfoPage=["/help","/shipping","/returns","/privacy","/terms","/recently-viewed","/referrals"].includes(path);
+  const showDesktopFooter = !workspace && (!isMobileFocusRoute(path)||desktopInfoPage) && path !== "/cart" && !followedSellersView;
 
   useEffect(() => {
     void registerServiceWorker();
