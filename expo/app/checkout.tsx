@@ -14,6 +14,7 @@ import {formatPrice} from "@/lib/catalog/pricing";
 import {useLiveSavedProducts} from "@/lib/shopping/live";
 import {useShopping} from "@/lib/shopping/provider";
 import {useCheckoutDelivery} from "@/lib/checkout/data";
+import {checkoutDeliveryMessage} from "@/lib/checkout/read";
 import {checkoutCart,estimatedTotal,quoteDoor,quotePickup,usableAddress} from "@/lib/checkout/model";
 import {useScreenHeader} from "@/lib/header";
 import {readable} from "@/lib/layout";
@@ -54,7 +55,7 @@ function Review({userId}:{userId:string}){
   // Preserve the chosen address and method when a periodic refresh temporarily
   // invalidates the quote. Never present cached amounts as confirmed.
   const known=checkoutCart(shop.cart,live.byId,true,userId,live.now);
-  const delivery=useCheckoutDelivery(known.ok?known.sellerId:"",ids);
+  const delivery=useCheckoutDelivery(userId,known.ok?known.sellerId:"",ids);
   const addresses=useAddresses(userId,page);
   const reloadAddresses=addresses.refetch;
   useFocusEffect(useCallback(()=>{void reloadAddresses();const timer=setInterval(()=>void reloadAddresses(),30_000);return()=>clearInterval(timer);},[reloadAddresses]));
@@ -68,8 +69,10 @@ function Review({userId}:{userId:string}){
   const total=basket.ok&&quote?.kind==="ready"?estimatedTotal(basket.subtotal,quote.fee):null;
   const ready=shop.ready&&basket.ok&&total!==null;
   const paymentQuote:NativeQuote|null=ready&&basket.ok&&total!==null&&selected?.updated_at&&data&&basket.items.every(i=>i.qty<=99)?{address_id:selected.id,address_updated_at:selected.updated_at,method,pickup_station:method==='pickup'?data.seller.pickup_station:null,expected_total:total,items:basket.items.map(i=>({product_id:i.product.id,qty:i.qty,price:i.product.price}))}:null;
-  const busy=!shop.ready||live.refreshing||addresses.isFetching||delivery.isFetching;
-  const refresh=()=>{if(ids.length)void live.refetch();void addresses.refetch();if(known.ok)void delivery.refetch();};
+  const busy=!shop.ready||(ids.length>0&&live.checking)||addresses.isFetching||delivery.isFetching;
+  const deliveryMessage=delivery.isFetching?"Checking seller delivery options…":checkoutDeliveryMessage(delivery.error);
+  const reviewBlocker=!shop.ready?"Loading your cart…":!basket.ok?(live.checking&&ids.length?"Checking current prices and stock…":basket.reason):!deliveryFresh?deliveryMessage:!addressFresh?(addresses.isFetching?"Checking your delivery addresses…":"Refresh your saved delivery addresses."):!selected?"Choose a saved delivery address.":quote?.kind==="unavailable"?quote.message:total===null?"Delivery total could not be confirmed.":null;
+  const refresh=()=>{if(busy)return;if(ids.length)void live.refetch();void addresses.refetch({cancelRefetch:false});if(known.ok)void delivery.refetch({cancelRefetch:false});};
   return <View className="flex-1 bg-background">
     <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[readable,{padding:space.item,gap:space.item,paddingBottom:space.group}]}
@@ -80,7 +83,7 @@ function Review({userId}:{userId:string}){
       </View>
       {!shop.ready||(!basket.ok&&live.checking&&ids.length>0)?<Panel title="Checking your cart"><ActivityIndicator color={colors.primary}/></Panel>:!basket.ok?<Panel title="Review your cart"><Notice>{basket.reason}</Notice><Button onPress={()=>router.navigate("/(tabs)/cart")}>Back to cart</Button></Panel>:<>
         <Panel title={review?"Your delivery details":"Choose delivery method"}>
-          {data?<Text className="text-[13px] text-muted-foreground">Sold by {data.seller.shop_name}</Text>:<Notice>{delivery.isFetching?"Checking seller delivery options…":"Could not confirm seller delivery options. Refresh to try again."}</Notice>}
+          {data?<Text className="text-[13px] text-muted-foreground">Sold by {data.seller.shop_name}</Text>:<Notice>{deliveryMessage}</Notice>}
           {review?<><Text className="font-ui-bold">{method==="door"?"Door delivery":"Seller shop pickup"}</Text>{method==="pickup"&&data?.seller.pickup_station?<Text>{data.seller.pickup_station}{data.seller.pickup_region? " · "+data.seller.pickup_region:""}</Text>:null}<Button variant="tinted" onPress={()=>setReview(false)}>Change delivery</Button></>:<>
             <Choice title="Door delivery" description="Deliver to an address you choose." selected={method==="door"} onPress={()=>setMethod("door")}/>
             <Choice title="Seller shop pickup" description={pickup?.kind==="ready"&&data?data.seller.pickup_station??"Collect from the seller’s shop.":pickup?.kind==="unavailable"?pickup.message:"Checking shop availability…"} selected={method==="pickup"} disabled={pickup?.kind!=="ready"} onPress={()=>setMethod("pickup")}/>
@@ -120,7 +123,8 @@ function Review({userId}:{userId:string}){
       <View style={[readable,{paddingHorizontal:space.item,paddingTop:space.item,gap:space.stack}]}>
         {review?<Button variant="tinted" onPress={()=>router.navigate("/(tabs)/cart")}>Back to cart</Button>:<Button disabled={!ready} className={!ready?"opacity-50":""} onPress={()=>setReview(true)}>Review order</Button>}
         {review?<Text className="text-center text-[12px] text-muted-foreground">Check payment status before starting another order.</Text>:null}
-        {!ready?<Button variant="ghost" onPress={refresh}>Refresh checkout</Button>:null}
+        {!ready&&reviewBlocker?<Text accessibilityLiveRegion="polite" className="text-center text-[12px] leading-[16px] text-muted-foreground">{reviewBlocker}</Text>:null}
+        {!ready?<Button variant="ghost" disabled={busy} className={busy?"opacity-60":""} onPress={refresh}>{busy?"Checking checkout…":"Refresh checkout"}</Button>:null}
       </View>
     </View>
   </View>;
