@@ -3,12 +3,12 @@
 import {createClient} from "@supabase/supabase-js";
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {originAllowed} from "./mobile-auth.server";
-import {Input,isTerminal,paymentReference,sameMoney,verifiedFailure,verifiedPhone,type MobileQuote,type AttemptState} from "./mobile-payment-model";
+import {Input,isTerminal,paymentReference,sameMoney,verifiedFailure,verifiedPhone,pilotLimit,type MobileQuote,type AttemptState} from "./mobile-payment-model";
 import {priceOnlineOrder,createPendingOnlineOrder,type OnlineOrderInput} from "./online-order.server";
 import {moolreCollect,moolreStatus,type MoolreChannel} from "./moolre.server";
 import {isMatchingMoolrePayment} from "./moolre-verification";
 import {finalizePaidOrder} from "./paid-order.server";
-import {GHANA_REGIONS} from "./regional-delivery";
+import {GHANA_REGIONS,resolveRegionalDelivery} from "./regional-delivery";
 import {z} from "zod";
 
 type Attempt={id:string;user_id:string;request_key:string;state:AttemptState;amount:number;channel:MoolreChannel;payer:string;otp_attempts:number;updated_at:string};
@@ -41,13 +41,22 @@ async function rate(bucket:string,seconds:number,limit:number){
   if(error)throw Error("Unavailable");
   if(data!==true)throw new PublicError("Too many payment requests. Wait before checking again.",429);
 }
-async function gate(){
-  const {data,error}=await db().from("mobile_payment_config").select("enabled").eq("id",1).maybeSingle();
+async function gate(user:string){
+  const {data,error}=await db().from("mobile_payment_config").select("enabled,pilot_user_id,pilot_max_total,pilot_started_at,pilot_expires_at").eq("id",1).maybeSingle();
   const credentials=!!(process.env.MOOLRE_API_USER&&process.env.MOOLRE_PUBKEY&&process.env.MOOLRE_ACCOUNT_NUMBER&&process.env.MOOLRE_WALLET_SECRET);
-  return {ready:!error&&typeof data?.enabled==="boolean",enabled:!error&&data?.enabled===true&&credentials};
+  const limit=!error?pilotLimit(data,user):null;
+  return {ready:!error&&typeof data?.enabled==="boolean",enabled:limit!==null&&credentials,limit,startedAt:limit!==null?data.pilot_started_at:null};
 }
-async function requireGate(){
-  if(!(await gate()).enabled)throw new PublicError("Native payments are not enabled yet.",503);
+async function requireGate(user:string,amount?:number){
+  const g=await gate(user);
+  if(!g.enabled||g.limit===null)throw new PublicError("Live mobile payments are not enabled for this account.",503);
+  if(amount!==undefined&&(!Number.isFinite(amount)||amount<=0||amount>g.limit))throw new PublicError("This total exceeds the live test limit.");
+  return g;
+}
+async function pilotSpent(user:string,startedAt:string){
+  const result=await db().from("mobile_payment_attempts").select("id").eq("user_id",user).gte("created_at",startedAt).limit(1);
+  if(result.error)throw Error("Pilot allowance unavailable");
+  return !!result.data?.length;
 }
 async function phoneFor(user:string){
   const {data,error}=await supabaseAdmin.from("profiles").select("phone,phone_verified_at").eq("id",user).maybeSingle();
@@ -121,12 +130,42 @@ async function prepare(user:string,q:MobileQuote):Promise<{input:OnlineOrderInpu
     return {input,total:Math.round(priced.total*100)/100,shipping:Math.round(priced.shipping*100)/100,date:priced.estimatedDate,sellerId};
   }catch{throw new PublicError("Price, stock or delivery changed. Refresh the cart and delivery before paying.");}
 }
+
+// Informational COD pre-check; it performs no order writes or provider calls.
+// Door COD's final risk/tier checks must remain at the existing order boundary.
+// Collection uses the seller's own shop only (validated by prepare).
+async function codPreview(user:string,auth:ReturnType<typeof client>,q:Awaited<ReturnType<typeof prepare>>){
+  const unavailable=(reason:string)=>({status:"unavailable",reason});
+  const passed=(reason:string)=>({status:"precheck_passed",reason});
+  if(q.input.delivery.delivery_type==="pickup")return passed("Seller shop pickup is selected. Collection eligibility is confirmed when placing an order.");
+  const {delivery}=q.input;
+  const [seller,regional,minimum,open]=await Promise.all([
+    supabaseAdmin.from("seller_profiles").select("store_region").eq("user_id",q.sellerId).maybeSingle(),
+    db().from("seller_regional_delivery").select("seller_id,region,delivery_enabled,delivery_fee,delivery_days,cod_enabled").eq("seller_id",q.sellerId),
+    auth.rpc("cod_public_minimum_order"),
+    supabaseAdmin.from("orders").select("id",{count:"exact",head:true}).eq("user_id",user).eq("payment_method","cod").in("status",["placed","processing","shipped"]),
+  ]);
+  const min=Number(minimum.data);
+  if(seller.error||!seller.data||regional.error||minimum.error||minimum.data==null||!Number.isFinite(min)||min<10||min>200||open.error||open.count===null)return unavailable("Pay on Delivery policy could not be verified. Refresh checkout.");
+  if((seller.data.store_region??"").trim().toLowerCase()!==delivery.region.trim().toLowerCase())return unavailable("Pay on Delivery is limited to sellers in your delivery region.");
+  const rate=resolveRegionalDelivery((regional.data??[]).map((r:any)=>({...r,delivery_fee:Number(r.delivery_fee)})),q.sellerId,delivery.region);
+  if(rate.mode==="unavailable"||(rate.mode==="configured"&&!rate.rate.cod_enabled))return unavailable("The seller does not offer Pay on Delivery in your selected region.");
+  if(Math.round(q.total*100)<Math.round(min*100))return unavailable("Minimum Pay on Delivery total: GH₵ "+min.toFixed(2)+".");
+  if(open.count>=3)return unavailable("Receive your existing Pay on Delivery orders before ordering more.");
+  const {normalizeGhanaPhone}=await import("./sms.server");
+  const {isPhoneVerified}=await import("./phone-otp.functions");
+  const phone=normalizeGhanaPhone(delivery.phone);
+  if(!phone||!(await isPhoneVerified(supabaseAdmin,user,phone)))return unavailable("Verify your delivery phone number before using Pay on Delivery.");
+  return passed("Regional, minimum-total and phone checks passed. Customer risk and order limits must still be verified when placing an order.");
+}
+
 async function collect(a:Attempt,otp?:string){
   const o=await orderFor(a);
   if(!o||!matchesOrder(a,o)||o.payment_status!=="pending"||o.status!=="pending_payment"){await transition(a,"review");return attempt(a.user_id,a.id);}
   // No blind retries: a timeout or an unrecognized provider reply is ambiguous.
   try{
-    await requireGate();
+    await requireGate(a.user_id,Number(a.amount));
+    if(await phoneFor(a.user_id)!==a.payer)throw Error("Verified phone changed");
     const result=await moolreCollect({channel:a.channel,payer:a.payer,amount:Number(a.amount),externalref:paymentReference(a.id),otpcode:otp});
     const next=result.next==="otp"&&a.otp_attempts<3?"otp":result.next==="prompt"?"prompt":"review";
     await transition(a,next);
@@ -134,13 +173,15 @@ async function collect(a:Attempt,otp?:string){
   return attempt(a.user_id,a.id);
 }
 async function start(user:string,auth:ReturnType<typeof client>,q:MobileQuote,key:string,channel:MoolreChannel){
-  await requireGate();
+  const g=await requireGate(user);
   const existing=await byKey(user,key)??await recoverable(user);
   if(existing)return existing;
   const payer=await phoneFor(user);
   if(!payer)throw new PublicError("Verify your Kivora phone number before paying.");
   await ensureNoPriorPayment(user,auth);
   const quote=await prepare(user,q);
+  await requireGate(user,quote.total);
+  if(await pilotSpent(user,g.startedAt))throw new PublicError("The single live test attempt has already been used. Contact Kivora.");
   // The unique partial index is the durable cross-device start claim.
   const result=await db().from("mobile_payment_attempts").insert({user_id:user,request_key:key,amount:quote.total,channel,payer}).select(attemptFields).single();
   if(result.error||!result.data){
@@ -150,7 +191,7 @@ async function start(user:string,auth:ReturnType<typeof client>,q:MobileQuote,ke
   }
   let a=result.data as Attempt;
   try{
-    await requireGate();
+    await requireGate(user,Number(a.amount));
     await ensureNoPriorPayment(user,auth);
     const created=await createPendingOnlineOrder(user,quote.input,a.id,quote.sellerId);
     if(created.order.id!==a.id||!sameMoney(created.total,Number(a.amount)))throw Error("Order mismatch");
@@ -170,8 +211,8 @@ async function start(user:string,auth:ReturnType<typeof client>,q:MobileQuote,ke
   }
 }
 async function submitOtp(user:string,id:string,code:string){
-  await requireGate();
   const a=await attempt(user,id);
+  await requireGate(user,Number(a.amount));
   if(a.state!=="otp"||a.otp_attempts>=3)return a;
   if(await phoneFor(user)!==a.payer)throw new PublicError("The verified phone changed. Check this payment with support.");
   const claimed=await transition(a,"otp_submitting",{otp_attempts:a.otp_attempts+1});
@@ -227,12 +268,15 @@ export async function handleMobilePayment(request:Request){
     await rate("user:"+user+":"+action.action,action.action==="start"?600:60,action.action==="start"?3:action.action==="otp"?6:30);
     await rate("global:"+action.action,60,action.action==="start"?20:300);
     if(action.action==="availability"){
-      const g=await gate();
-      return reply(request,200,{...g,phone:await phoneFor(user),attempt:g.ready?view(await recoverable(user)):null});
+      const g=await gate(user);
+      const spent=g.enabled&&g.startedAt?await pilotSpent(user,g.startedAt):false;
+      // Never expose the allowlisted customer or private pilot window.
+      return reply(request,200,{ready:g.ready,enabled:g.enabled&&!spent,pilot_limit:g.limit,phone:await phoneFor(user),attempt:view(await recoverable(user))});
     }
     if(action.action==="quote"){
       const q=await prepare(user,action.quote);
-      return reply(request,200,{total:q.total,shipping:q.shipping,date:q.date});
+      const cod=await codPreview(user,auth,q).catch(()=>({status:"unavailable",reason:"Pay on Delivery policy could not be verified. Refresh checkout."}));
+      return reply(request,200,{total:q.total,shipping:q.shipping,date:q.date,cod});
     }
     if(action.action==="acknowledge")return reply(request,200,await acknowledge(user,action.attempt_id));
     const a=action.action==="start"?await start(user,auth,action.quote,action.request_key,action.channel):action.action==="otp"?await submitOtp(user,action.attempt_id,action.code):await reconcile(user,action.attempt_id);

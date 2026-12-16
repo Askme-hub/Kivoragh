@@ -32,3 +32,14 @@ export function verifiedPhone(phone:unknown,verified:unknown):string|null{
 export function verifiedFailure(s:{txstatus:number;externalref?:string;amount?:number},ref:string,amount:number){
   return s.txstatus===2&&s.externalref===ref&&sameMoney(s.amount,amount);
 }
+
+/** Owner-controlled, finite live pilot. Missing configuration always fails closed. */
+export function pilotLimit(config:unknown,user:string,now=Date.now()):number|null{
+  if(!config||typeof config!=="object")return null;
+  const c=config as Record<string,unknown>;
+  const max=typeof c.pilot_max_total==="number"||typeof c.pilot_max_total==="string"&&/^\d+(?:\.\d{1,2})?$/.test(c.pilot_max_total)?Number(c.pilot_max_total):NaN;
+  const start=typeof c.pilot_started_at==="string"?Date.parse(c.pilot_started_at):NaN;
+  const end=typeof c.pilot_expires_at==="string"?Date.parse(c.pilot_expires_at):NaN;
+  return c.enabled===true&&c.pilot_user_id===user&&Number.isFinite(max)&&max>0&&max<=100&&Math.abs(max*100-Math.round(max*100))<0.00001&&
+    Number.isFinite(start)&&Number.isFinite(end)&&start<=now&&end>now&&end-start<=7200000?max:null;
+}

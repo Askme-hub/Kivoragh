@@ -23,3 +23,16 @@ test("authoritative total must match and stale quote keys change",()=>{
  expect(quoteKey(q)).not.toEqual(quoteKey({...q,address_updated_at:"2026-12-17T00:00:00Z"}));
  expect(quoteKey(q)).not.toEqual(quoteKey({...q,expected_total:36}));
 });
+
+test("legacy or malformed payment gates cannot authorize a live test",()=>{
+ const r={ready:true,enabled:true,phone:"233241234567",attempt:null};
+ expect(parseAvailability(r).enabled).toBe(false);
+ expect(parseAvailability({...r,pilot_limit:20}).enabled).toBe(true);
+ expect(parseAvailability({...r,pilot_limit:101}).enabled).toBe(false);
+ expect(parseAvailability({...r,pilot_limit:0}).enabled).toBe(false);
+});
+test("cash policy is informational and malformed policy is refused",()=>{
+ const quote={total:35,shipping:5,date:null};
+ expect(parseQuote({...quote,cod:{status:"precheck_passed",reason:"Checks passed"}},35).cod?.status).toBe("precheck_passed");
+ expect(()=>parseQuote({...quote,cod:{status:"approved",reason:"approved"}},35)).toThrow();
+});

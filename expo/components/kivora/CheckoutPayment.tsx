@@ -30,6 +30,7 @@ export function CheckoutPayment({userId,visible,quote}:{userId:string;visible:bo
   const [service,setService]=useState<Availability|null>(null);
   const [attempt,setAttempt]=useState<Attempt|null>(null);
   const [network,setNetwork]=useState<Network|null>(null);
+  const [method,setMethod]=useState<"momo"|"cod">("momo");
   const [verified,setVerified]=useState<{key:string;quote:VerifiedQuote}|null>(null);
   const [code,setCode]=useState("");
   const [busy,setBusy]=useState(false);
@@ -70,7 +71,7 @@ export function CheckoutPayment({userId,visible,quote}:{userId:string;visible:bo
     const v=await verifyQuote(userId,q);if(alive.current&&quoteRef.current===k)setVerified({key:k,quote:v});
   },"Could not verify your total. Refresh checkout.");};
   const start=()=>{
-    if(!service?.ready||!service.enabled||!service.phone||!network||!quote||verified?.key!==currentKey||attempt||uncertain||lock.current)return;
+    if(method!=="momo"||!service?.ready||!service.enabled||!service.phone||!service.pilot_limit||!network||!quote||verified?.key!==currentKey||quote.expected_total>service.pilot_limit||attempt||uncertain||lock.current)return;
     const q=quote,channel=network,k=keyRef.current??randomUUID();keyRef.current=k;
     setUncertain(true);
     void run(async()=>{
@@ -106,23 +107,34 @@ export function CheckoutPayment({userId,visible,quote}:{userId:string;visible:bo
     {attempt.state==="failed"||attempt.state==="aborted"?<Button variant="ghost" disabled={busy} onPress={reset}>Review cart again</Button>:null}
   </View>;
   const verifiedCurrent=!!quote&&verified?.key===currentKey;
-  const canPay=!!service?.ready&&service.enabled&&!!service.phone&&!!network&&verifiedCurrent&&!busy&&!uncertain;
+  const canPay=method==="momo"&&!!service?.ready&&service.enabled&&!!service.phone&&!!service.pilot_limit&&!!network&&verifiedCurrent&&!!verified&&verified.quote.total<=service.pilot_limit&&!busy&&!uncertain;
+  const cashLabel=quote?.method==="pickup"?"Pay on Collection":"Pay on Delivery";
   return <View className="gap-item rounded-card border-hairline border-border bg-card p-inset">
     <View className="flex-row items-center gap-stack"><SymbolView name={{ios:"creditcard",android:"credit_card",web:"credit_card"}} size={23} tintColor={colors.primary}/><Text accessibilityRole="header" className="font-ui-bold text-[18px]">Payment method</Text></View>
-    <Text className="font-ui-medium">Mobile Money</Text>
+    <View className="flex-row gap-stack">
+      <Pressable accessibilityRole="radio" accessibilityState={{checked:method==="momo",disabled:busy||uncertain}} disabled={busy||uncertain} onPress={()=>setMethod("momo")} className="flex-1 rounded-control border p-item" style={{borderColor:method==="momo"?colors.primary:colors.border}}><Text className="font-ui-bold">Mobile Money</Text></Pressable>
+      <Pressable accessibilityRole="radio" accessibilityState={{checked:method==="cod",disabled:busy||uncertain}} disabled={busy||uncertain} onPress={()=>setMethod("cod")} className="flex-1 rounded-control border p-item" style={{borderColor:method==="cod"?colors.primary:colors.border}}><Text className="font-ui-bold">{cashLabel}</Text></Pressable>
+    </View>
+    {method==="momo"?<>
+    <Text className="font-ui-medium">Choose network</Text>
     <Text className="text-[13px] text-muted-foreground">Choose your network. Payment is sent only to the verified phone on your Kivora account.</Text>
     {networks.map(n=><Pressable key={n} accessibilityRole="radio" accessibilityState={{checked:network===n,disabled:busy||uncertain}} disabled={busy||uncertain} onPress={()=>setNetwork(n)} className="flex-row items-center gap-item rounded-control border p-item" style={{borderColor:n===network?colors.primary:colors.border}}>
       <SymbolView name={{ios:n===network?"largecircle.fill.circle":"circle",android:n===network?"radio_button_checked":"radio_button_unchecked",web:n===network?"radio_button_checked":"radio_button_unchecked"}} size={22} tintColor={n===network?colors.primary:colors.mutedForeground}/>
       <Text className="font-ui-bold">{labels[n]}</Text>
     </Pressable>)}
     {service?.phone?<Text className="font-ui-medium">Verified number: +{service.phone}</Text>:service?.ready?<Button variant="tinted" onPress={()=>router.push("/customer-phone")}>Verify your phone number</Button>:null}
+    </>:<Msg>{quote?.method==="pickup"?"Pay directly at the seller’s own shop.":"Pay the seller on delivery if your account and delivery qualify."}</Msg>}
     {!quote?<Msg>Confirm your delivery, current prices and quantities before payment. Native checkout supports up to 99 units of each item.</Msg>:null}
     {verifiedCurrent&&verified?<View className="gap-inline rounded-control bg-primary/10 p-item"><Text className="text-[13px]">Server-confirmed order total</Text><Text className="font-ui-bold text-[24px] text-primary">{formatPrice(verified.quote.total)}</Text></View>:<Button variant="tinted" disabled={!quote||busy||uncertain} className={!quote||busy||uncertain?"opacity-50":""} onPress={confirm}>Verify order total</Button>}
-    {service&&!service.enabled?<Msg>Native payments are not enabled yet. You can verify the order total without sending money.</Msg>:!service?<Msg>Payment service is being checked. If this persists, refresh after the website update is published.</Msg>:null}
+    {method==="cod"?<>
+      {verifiedCurrent&&verified?.quote.cod?<Msg>{verified.quote.cod.reason}</Msg>:<Msg>Verify your order total to check Pay on Delivery rules.</Msg>}
+      <Msg>Native cash order placement is not enabled yet. Existing website checkout still supports eligible cash orders.</Msg>
+      </>:service?.enabled&&service.pilot_limit?<Msg>{`Live test • up to ${formatPrice(service.pilot_limit)} including delivery. Requesting payment uses real funds. Only one test attempt is permitted.`}</Msg>:service&&!service.enabled?<Msg>Native payments are not enabled for a new test on this account. You can verify the total without sending money.</Msg>:!service?<Msg>Payment service is being checked. If this persists, refresh after the website update is published.</Msg>:null}
+    {method==="momo"&&verifiedCurrent&&verified&&service?.pilot_limit&&verified.quote.total>service.pilot_limit?<Msg>This order exceeds the live test limit. Choose a lower-priced order.</Msg>:null}
     {uncertain?<Msg>Your request may have reached Kivora. Check for the original payment before making another request.</Msg>:null}
     {message?<Msg>{message}</Msg>:null}
     {busy?<ActivityIndicator color={colors.primary}/>:null}
-    <Button disabled={!canPay} className={!canPay?"opacity-50":""} onPress={start}>{verifiedCurrent&&verified?"Request "+formatPrice(verified.quote.total)+" payment":"Request MoMo payment"}</Button>
+    {method==="momo"?<Button disabled={!canPay} className={!canPay?"opacity-50":""} onPress={start}>{verifiedCurrent&&verified?"Request "+formatPrice(verified.quote.total)+" payment":"Request MoMo payment"}</Button>:null}
     <Button variant="ghost" disabled={busy} onPress={()=>void refresh()}>{uncertain?"Recover existing payment":"Refresh payment service"}</Button>
   </View>;
 }
