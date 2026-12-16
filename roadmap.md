@@ -36,3 +36,10 @@
 - [x] Dedicated native order detail screen with recorded status history, items, payment and delivery summaries.
 - [x] Richer saved-address cards, including recipient, delivery instructions, pickup location, GPS pin status and update date.
 - [ ] Verify updated screens and physical-device builds; order actions and address writes remain on the existing website.
+
+
+## Phone app Phase 5B1 — live rewards and native door-address management
+- [x] Native add, edit and delete door-delivery addresses via existing customer RLS; address edits preserve default state and only clear outdated coordinates after confirmation.
+- [x] Read-only store-credit balance, existing referral code RPC, programme status, and paginated referral activity.
+- [ ] Verify the Expo build and real account writes/reads in Mobile Beta; map pin and pickup edits remain on website.
+- [ ] Native phone verification, profile image updates, account settings and wishlist sync remain subsequent stages.

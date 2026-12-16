@@ -12,10 +12,17 @@ import { useToast } from "@/components/ui/Toast";
 import { visibleEmail } from "@/lib/auth/identity";
 import { useAuth } from "@/lib/auth/provider";
 import { useAccountProfile } from "@/lib/auth/profile";
+import { useWalletBalance } from "@/lib/account/data";
+import { orderMoney } from "@/lib/account/order-presentation";
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_WHATSAPP, telHref, whatsappHref } from "@/lib/config";
 import { openExternal, openSite } from "@/lib/links";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
+
+function RewardsLink({userId}:{userId:string}) {
+  const balance=useWalletBalance(userId);
+  return <LinkRow separated symbol={{ ios: "gift", android: "redeem" }} label="Rewards & referrals" detail={balance.isPending?"Checking store credit…":balance.isError?"Store credit unavailable":orderMoney(balance.data)+" store credit"} onPress={() => router.push("/customer-rewards")}/>;
+}
 
 function AccountIdentity() {
   const colors = useThemeColors();
@@ -89,7 +96,7 @@ function AccountIdentity() {
       <LinkRow symbol={{ ios: "shippingbox", android: "inventory_2" }} label="My orders" detail="Purchases and delivery updates" onPress={() => router.push({ pathname: "/customer-account", params: { section: "orders" } })} />
       <LinkRow separated symbol={{ ios: "mappin", android: "location_on" }} label="Saved delivery addresses" onPress={() => router.push({ pathname: "/customer-account", params: { section: "addresses" } })} />
       <LinkRow separated symbol={{ ios: "heart", android: "favorite" }} label="Wishlist" detail="Saved on this device" onPress={() => router.push("/(tabs)/wishlist")} />
-      <LinkRow separated symbol={{ ios: "gift", android: "redeem" }} label="Rewards & referrals" detail="Manage on website" onPress={() => openSite("/referrals")} />
+      <RewardsLink key={auth.user.id} userId={auth.user.id}/>
       <LinkRow separated symbol={{ ios: "gear", android: "settings" }} label="Account settings" detail="Manage security on website" onPress={() => openSite("/settings")} />
     </View>
     <View className="mx-item overflow-hidden rounded-card bg-card">
@@ -113,4 +120,5 @@ export default function AccountScreen() {
     </TabScreen>
   );
 }
+
 
