@@ -22,6 +22,7 @@ import { queryClient } from "../lib/catalog/hooks";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
 import { AuthProvider } from "../lib/auth/provider";
+import { initializeAppearance } from "../lib/settings/appearance";
 import { ShoppingProvider } from "../lib/shopping/provider";
 import { ToastHost } from "../components/ui/Toast";
 
@@ -66,8 +67,8 @@ export default function RootLayout() {
 
   useLayoutEffect(() => {
     // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
-    if (Platform.OS !== "web") return;
-    colorScheme.set(userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
+    if (Platform.OS === "web") colorScheme.set(userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
+    void initializeAppearance();
   }, []);
 
   useLayoutEffect(() => {
@@ -115,3 +116,4 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+

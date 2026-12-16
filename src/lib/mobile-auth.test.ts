@@ -10,18 +10,26 @@ const call=(body:object)=>handleMobileAuth(new Request("https://kivoragh.shop/ap
 const phone="233257000000",challenge="11111111-1111-4111-8111-111111111111";
 
 describe("phone app sign-in service",()=>{
- it("keeps registration, SMS reset and number verification switched off",async()=>{
+ it("keeps registration and SMS reset switched off",async()=>{
   const unused=[
    {action:"signup_send",phone},
    {action:"signup_finish",phone,challenge,code:"123456",name:"Test Buyer",password:"password1",agree:true},
    {action:"recovery_send",phone},
-   {action:"recovery_finish",phone,challenge,code:"123456",password:"password1"},
-   {action:"send",phone},
-   {action:"verify",phone,challenge,code:"123456"}
+   {action:"recovery_finish",phone,challenge,code:"123456",password:"password1"}
   ];
   for(const body of unused){
    const response=await call(body);
    expect(response.status).toBe(404);
+  }
+  expect(sendSMS).not.toHaveBeenCalled();
+  expect(rpc).not.toHaveBeenCalled();
+  expect(from).not.toHaveBeenCalled();
+ });
+ it("requires authentication before using any SMS or database quota",async()=>{
+  rpc.mockClear();from.mockClear();sendSMS.mockClear();
+  for(const body of [{action:"send",phone},{action:"verify",phone,challenge,code:"123456"}]){
+   const response=await call(body);
+   expect(response.status).toBe(401);
   }
   expect(sendSMS).not.toHaveBeenCalled();
   expect(rpc).not.toHaveBeenCalled();
@@ -52,3 +60,4 @@ describe("phone app sign-in service",()=>{
   expect(rpc).not.toHaveBeenCalled();
  });
 });
+
