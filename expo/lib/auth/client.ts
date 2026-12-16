@@ -1,5 +1,5 @@
 import "react-native-url-polyfill/auto";
-import { createClient, processLock } from "@supabase/supabase-js";
+import { AuthClient, processLock } from "@supabase/auth-js";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { BACKEND_PUBLIC_KEY, BACKEND_URL } from "@/lib/config";
@@ -14,14 +14,14 @@ const storage = native ? createChunkStorage({
   removeItem: (key) => SecureStore.deleteItemAsync(key, keychain),
 }) : undefined;
 
-export const authClient = createClient(BACKEND_URL, BACKEND_PUBLIC_KEY, {
-  auth: {
-    storageKey: "kivora.native.auth.v1",
-    ...(storage ? { storage } : {}),
-    // Quick view is intentionally session-memory only; do not retain real account tokens in its iframe.
-    persistSession: native,
-    autoRefreshToken: true,
-    detectSessionInUrl: false,
-    lock: processLock,
-  },
+export const authClient = new AuthClient({
+  url: BACKEND_URL + "/auth/v1",
+  headers: { apikey: BACKEND_PUBLIC_KEY, Authorization: `Bearer ${BACKEND_PUBLIC_KEY}` },
+  storageKey: "kivora.native.auth.v1",
+  ...(storage ? { storage } : {}),
+  // Quick view is intentionally session-memory only; do not retain real account tokens in its iframe.
+  persistSession: native,
+  autoRefreshToken: true,
+  detectSessionInUrl: false,
+  lock: processLock,
 });

@@ -95,7 +95,7 @@ export default function SignInScreen() {
     setBusy(true);
     try {
       if (registration) {
-        const { data, error } = await authClient.auth.signUp({
+        const { data, error } = await authClient.signUp({
           email: registration.email, password,
           options: {
             emailRedirectTo: SITE_URL,
@@ -108,7 +108,7 @@ export default function SignInScreen() {
         if (!data.session) { setSent(registration.email); return; }
         toast.show({ message: "Welcome to Kivora", symbol: "checkmark.circle" });
       } else {
-        const { error } = await authClient.auth.signInWithPassword({ email: email!, password });
+        const { error } = await authClient.signInWithPassword({ email: email!, password });
         if (error) throw error;
         if (!mounted.current) return;
         setPassword("");

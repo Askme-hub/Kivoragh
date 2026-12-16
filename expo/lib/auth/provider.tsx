@@ -1,4 +1,4 @@
-import type { Session, User } from "@supabase/supabase-js";
+import type { Session, User } from "@supabase/auth-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState(loading);
     }
     try {
-      const { data, error } = await authClient.auth.getUser(session.access_token);
+      const { data, error } = await authClient.getUser(session.access_token);
       if (!mounted.current || seq !== revision.current) return;
       if (error || !data.user || data.user.id !== session.user.id) throw new Error("Could not verify current account");
       verifiedId.current = data.user.id;
@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const retry = useCallback(async () => {
     const seq = ++revision.current;
     try {
-      const { data, error } = await authClient.auth.getSession();
+      const { data, error } = await authClient.getSession();
       if (!mounted.current || seq !== revision.current) return;
       if (error) throw error;
       await verify(data.session);
@@ -68,32 +68,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     mounted.current = true;
     const pending = new Set<ReturnType<typeof setTimeout>>();
-    const { data: { subscription } } = authClient.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = authClient.onAuthStateChange((_event, session) => {
       // Never call a second auth method while Supabase holds its callback lock.
       const task = setTimeout(() => { pending.delete(task); void verify(session); }, 0);
       pending.add(task);
     });
     void retry();
     const onActivity = (active: boolean) => {
-      if (active) { void authClient.auth.startAutoRefresh(); void retry(); }
-      else void authClient.auth.stopAutoRefresh();
+      if (active) { void authClient.startAutoRefresh(); void retry(); }
+      else void authClient.stopAutoRefresh();
     };
     const appState = Platform.OS === "web" ? null : AppState.addEventListener("change", (value) => onActivity(value === "active"));
-    if (Platform.OS !== "web" && AppState.currentState === "active") void authClient.auth.startAutoRefresh();
+    if (Platform.OS !== "web" && AppState.currentState === "active") void authClient.startAutoRefresh();
     return () => {
       mounted.current = false;
       revision.current++;
       subscription.unsubscribe();
       pending.forEach(clearTimeout);
       appState?.remove();
-      if (Platform.OS !== "web") void authClient.auth.stopAutoRefresh();
+      if (Platform.OS !== "web") void authClient.stopAutoRefresh();
       clearPrivate();
     };
   }, [verify, retry, clearPrivate]);
 
   const signOut = useCallback(async () => {
     // Local scope logs out this phone, not the customer's other devices or website.
-    const { error } = await authClient.auth.signOut({ scope: "local" });
+    const { error } = await authClient.signOut({ scope: "local" });
     if (error) throw error;
     await verify(null);
   }, [verify]);
