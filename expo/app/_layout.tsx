@@ -7,8 +7,8 @@ import { Stack, ThemeProvider } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
-import { useLayoutEffect } from "react";
-import { Platform } from "react-native";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { ActivityIndicator, Platform, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
@@ -63,7 +63,12 @@ export const unstable_settings = {
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
-  const [fontsLoaded] = useFonts({ Ubuntu_400Regular, Ubuntu_500Medium, Ubuntu_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Ubuntu_400Regular, Ubuntu_500Medium, Ubuntu_700Bold });
+  const [startupDeadline, setStartupDeadline] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setStartupDeadline(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useLayoutEffect(() => {
     // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
@@ -77,9 +82,25 @@ export default function RootLayout() {
     document.documentElement.classList.toggle("dark", scheme === "dark");
   }, [scheme]);
 
-  // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
-  // The launch screen stays up until Ubuntu is ready, so no text is drawn in a fallback face.
-  if (!entranceReady || !fontsLoaded) return null;
+  // The entrance preference is not essential. Quick view can also use a system font if
+  // the editor cannot load Ubuntu. Never leave the app's root blank indefinitely.
+  const waitingForEntrance = !entranceReady && !startupDeadline;
+  const waitingForFont = !fontsLoaded && !fontError && !startupDeadline;
+  if (waitingForEntrance || waitingForFont) {
+    return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: scheme === "dark" ? "#0d0806" : "#fff" }}>
+      <ActivityIndicator color="#ff6d00" />
+      <Text style={{ marginTop: 12, color: scheme === "dark" ? "#fff" : "#16100e" }}>Starting Kivora…</Text>
+    </View>;
+  }
+  if (!fontsLoaded && Platform.OS !== "web") {
+    // Native custom fonts require registration. Surface a useful status until loading completes,
+    // rather than attempting to render a missing native font or a blank screen.
+    return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: scheme === "dark" ? "#0d0806" : "#fff" }}>
+      <Text style={{ color: scheme === "dark" ? "#fff" : "#16100e", textAlign: "center" }}>
+        {fontError ? "Kivora could not load its fonts. Close and reopen the app to try again." : "Kivora is still loading its fonts. Please reopen the app if this continues."}
+      </Text>
+    </View>;
+  }
 
   return (
     // Native gesture components need this root, and Expo Router does not provide it.
@@ -116,4 +137,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
 
