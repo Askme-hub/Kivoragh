@@ -21,6 +21,7 @@ import { ExpandHost } from "../components/ui/ExpandCard";
 import { queryClient } from "../lib/catalog/hooks";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { AuthProvider } from "../lib/auth/provider";
 import { ShoppingProvider } from "../lib/shopping/provider";
 import { ToastHost } from "../components/ui/Toast";
 
@@ -92,17 +93,19 @@ export default function RootLayout() {
                 <ReduceMotionSync />
                 <OSBridge />
                 <StatusBar style="auto" />
-                <ShoppingProvider>
-                  <ExpandHost>
-                    <Stack
-                      screenOptions={{
-                        headerShown: false,
-                        ...platformStackOptions,
-                      }}
-                    />
-                  </ExpandHost>
-                  <ToastHost />
-                </ShoppingProvider>
+                <AuthProvider>
+                  <ShoppingProvider>
+                    <ExpandHost>
+                      <Stack
+                        screenOptions={{
+                          headerShown: false,
+                          ...platformStackOptions,
+                        }}
+                      />
+                    </ExpandHost>
+                    <ToastHost />
+                  </ShoppingProvider>
+                </AuthProvider>
               </ThemeProvider>
               </QueryClientProvider>
             </LovableSimulatorGuard>
