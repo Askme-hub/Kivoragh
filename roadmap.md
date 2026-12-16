@@ -65,3 +65,11 @@
 - [x] Larger image-first product cards and ratings, full-width Quick view tabs, branded native tab options, cart summary and live saved-item preview, fixed product action bar.
 - [ ] Check the complete Expo builds, phone safe areas, light/dark appearance and real interactions in Lovable Mobile Beta.
 - [ ] Later: native checkout and payment UI using existing authoritative checkout and Moolre. Only door delivery and seller shop pickup initially; dedicated pickup stations remain postponed.
+
+
+## Phone app Phase 6A — native checkout review
+- [x] Native checkout from the existing cart, authenticated customer, one marketplace seller per basket (matches current website).
+- [x] Fresh product prices/stock and classification; live seller delivery settings; customer-owned door addresses and seller-shop pickup only.
+- [x] Configured regional fee and Ghana delivery date; legacy fee only if a live zone can be resolved. Missing data fails closed. Estimated undiscounted subtotal plus shipping, not an authoritative payment quote.
+- [ ] Owner to test in Mobile Beta and on a phone with actual delivery settings and saved addresses.
+- [ ] Native final quote, coupons, credit, eligibility, COD and Moolre order/payment integration, confirmation and recovery. No order or payment is created in this stage; dedicated pickup partnerships remain disabled.
