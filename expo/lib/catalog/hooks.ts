@@ -76,6 +76,7 @@ export interface Subcategory {
   id: string;
   group_name: string;
   name: string;
+  image_url: string | null;
 }
 
 export function useSubcategories(categoryId: string | undefined) {
@@ -84,7 +85,7 @@ export function useSubcategories(categoryId: string | undefined) {
     enabled: !!categoryId,
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
-      const query = `select=id,group_name,name&category_id=eq.${categoryId}&order=group_name.asc,sort_order.asc,name.asc,id.asc`;
+      const query = `select=id,group_name,name,image_url&category_id=eq.${categoryId}&order=group_name.asc,sort_order.asc,name.asc,id.asc`;
       return (await readRows<Subcategory>("category_subcategories", query, { signal })).rows;
     },
   });
@@ -290,3 +291,4 @@ export function useFoodSellers() {
     queryFn: ({ signal }) => callFunction<FoodSeller[] | null>("public_food_sellers", {}, signal).then((rows) => rows ?? []),
   });
 }
+

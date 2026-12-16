@@ -56,3 +56,12 @@
 - [ ] Verify both production builds in Lovable; publish website changes and test same-account add/remove in both directions, guest isolation, and account switching. No real customer records were accessed during code tests.
 - [ ] Native profile image picker and remaining security settings; website remains available.
 
+
+
+## Phone app — Kivora visual storefront refinement
+- [x] Owner requested a shopping experience inspired by reference screenshots; original Kivora mark, palette, artwork and typography retained, not a reproduction of another app.
+- [x] Anchored shop/search header, support shortcut, own promotional carousel, essentials and real catalogue collection rails.
+- [x] Categories: independently scrolling selector, real grouped subcategories/photos and working subcategory route filters.
+- [x] Larger image-first product cards and ratings, full-width Quick view tabs, branded native tab options, cart summary and live saved-item preview, fixed product action bar.
+- [ ] Check the complete Expo builds, phone safe areas, light/dark appearance and real interactions in Lovable Mobile Beta.
+- [ ] Later: native checkout and payment UI using existing authoritative checkout and Moolre. Only door delivery and seller shop pickup initially; dedicated pickup stations remain postponed.

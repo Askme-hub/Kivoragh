@@ -32,12 +32,9 @@ export function FlashBand() {
   if (products.isSuccess && !offers.length) return null;
 
   return (
-    <View className="mx-item gap-item overflow-hidden rounded-hero bg-flash py-inset">
+    <View className="mx-item gap-item overflow-hidden rounded-[18px] bg-[#a81741] py-item">
       <View className="flex-row items-center gap-item px-inset">
         <View className="flex-1">
-          <Text className="font-ui-bold text-[11px] uppercase leading-[14px] text-white/85" style={{ letterSpacing: 0.6 }}>
-            Limited-time deals
-          </Text>
           <Text accessibilityRole="header" className="font-ui-bold text-[24px] leading-[30px] text-white">
             {current.title || "Flash Sales"}
           </Text>
@@ -67,3 +64,4 @@ export function FlashBand() {
     </View>
   );
 }
+

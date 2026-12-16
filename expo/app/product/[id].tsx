@@ -223,6 +223,7 @@ export default function ProductScreen() {
   return (
     <>
       <Stack.Screen options={header} />
+      <View className="flex-1 bg-background">
       <FlatList
         className="flex-1 bg-background"
         data={rows}
@@ -233,7 +234,6 @@ export default function ProductScreen() {
           <View className="gap-stack">
             <Gallery key={product.id} product={product} />
             <Overview product={product} />
-            <ProductActionBar product={product} confirmed={detail.isSuccess && !detail.isFetching && now - detail.dataUpdatedAt < 90_000 && currentPrice(product, now)} />
             <View className="gap-stack bg-card p-inset">
               <Text accessibilityRole="header" className="font-ui-bold text-[17px] leading-[22px]">
                 Product details
@@ -269,8 +269,14 @@ export default function ProductScreen() {
         }
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
-        contentContainerStyle={[readable, { paddingBottom: insets.bottom + space.group }]}
+        contentContainerStyle={[readable, { paddingBottom: space.group }]}
       />
+      <View className="bg-card" style={{paddingBottom:insets.bottom}}>
+        <View style={readable}>
+          <ProductActionBar product={product} confirmed={detail.isSuccess && !detail.isFetching && now - detail.dataUpdatedAt < 90_000 && currentPrice(product, now)}/>
+        </View>
+      </View>
+      </View>
     </>
   );
 }
@@ -282,3 +288,4 @@ function Line() {
     </View>
   );
 }
+
