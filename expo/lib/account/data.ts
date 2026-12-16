@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth/client";
 import { BACKEND_PUBLIC_KEY, BACKEND_URL } from "@/lib/config";
 import { displayName, ownedQuery, ownedRows, PAGE_SIZE, type Address, type Order } from "./model";
+import { FOOD_DETAIL_FIELDS, ORDER_DETAIL_FIELDS, isOrderId, type OrderDetail, type FoodDetails } from "./detail-model";
 
 async function accountRequest(userId: string, resource: string, query: string, signal?: AbortSignal, patch?: object): Promise<unknown> {
   const { data, error } = await authClient.getSession();
@@ -41,7 +42,7 @@ export function useAddresses(userId: string, page: number) {
   return useQuery({
     queryKey: ["private", "addresses", userId, page],
     queryFn: async ({ signal }) => {
-      const query = ownedQuery("id,user_id,label,full_name,phone,region,city,address,notes,delivery_type,is_default", userId, "is_default.desc,created_at.desc,id.desc", page);
+      const query = ownedQuery("id,user_id,label,full_name,phone,region,city,address,notes,delivery_type,is_default,latitude,longitude,pickup_station,updated_at", userId, "is_default.desc,created_at.desc,id.desc", page);
       const rows = ownedRows<Address>(await accountRequest(userId, "addresses", query, signal), userId);
       return { rows: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE };
     },
@@ -65,6 +66,29 @@ export function useOrders(userId: string, page: number) {
         return { rows: orders.map((o) => ({ ...o, foodStatus: statuses.get(o.id) })), hasMore: rows.length > PAGE_SIZE };
       }
       return { rows: orders, hasMore: false };
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchInterval: 15_000,
+  });
+}
+
+
+export function useOrderDetail(userId: string, orderId: string) {
+  return useQuery({
+    queryKey: ["private", "order-detail", userId, orderId],
+    enabled: isOrderId(orderId),
+    queryFn: async ({ signal }) => {
+      if (!isOrderId(userId) || !isOrderId(orderId)) throw new Error("Invalid order");
+      const query = "select=" + encodeURIComponent(ORDER_DETAIL_FIELDS) + "&user_id=eq." + encodeURIComponent(userId) + "&id=eq." + encodeURIComponent(orderId) + "&limit=1";
+      const rows = ownedRows<OrderDetail>(await accountRequest(userId, "orders", query, signal), userId);
+      if (!rows.length) return null;
+      if (rows.length !== 1 || rows[0].id !== orderId) throw new Error("Unexpected order");
+      const row = rows[0];
+      const food = await accountRequest(userId, "food_order_details", "select=" + encodeURIComponent(FOOD_DETAIL_FIELDS) + "&order_id=eq." + encodeURIComponent(orderId) + "&limit=1", signal);
+      if (!Array.isArray(food) || food.length > 1 || food.some(r => !r || r.order_id !== orderId || typeof r.status !== "string")) throw new Error("Invalid food order");
+      const foodRecord = (food[0] ?? null) as FoodDetails | null;
+      return { ...row, food: foodRecord, foodStatus: foodRecord?.status };
     },
     staleTime: 0,
     refetchOnMount: "always",

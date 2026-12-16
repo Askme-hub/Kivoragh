@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useState, useRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RemotePhoto } from "@/components/kivora/RemotePhoto";
 import { Button } from "@/components/ui/Button";
@@ -12,7 +13,9 @@ import { useAccountProfile } from "@/lib/auth/profile";
 import { useAuth } from "@/lib/auth/provider";
 import { visibleEmail } from "@/lib/auth/identity";
 import { saveDisplayName, useAddresses, useOrders } from "@/lib/account/data";
-import { displayName, foodDisplayStatus, type Order } from "@/lib/account/model";
+import { displayName, foodDisplayStatus, type Order, type Address } from "@/lib/account/model";
+import { hasMapPin } from "@/lib/account/detail-model";
+import { symbolProps } from "@/lib/symbols";
 import { customerOrderStatus, orderDate, orderMoney, orderStatusLabel, orderStatusTone } from "@/lib/account/order-presentation";
 import { useScreenHeader } from "@/lib/header";
 import { readable } from "@/lib/layout";
@@ -88,54 +91,72 @@ function Profile({ userId }: { userId: string }) {
     </View>
   </View>;
 }
+function AddressField({ title, value }: { title: string; value: string | null | undefined }) {
+  if (!value) return null;
+  return <View className="gap-inline"><Text className="text-[12px] text-muted-foreground">{title}</Text><Text className="text-[15px] leading-[21px]">{value}</Text></View>;
+}
+function AddressCard({ address: a }: { address: Address }) {
+  const colors = useThemeColors();
+  const pickup = a.delivery_type === "pickup";
+  return <View className="gap-item rounded-card border-hairline border-border bg-card p-inset">
+    <View className="flex-row items-center gap-item">
+      <View className="h-[42px] w-[42px] items-center justify-center rounded-full bg-primary-soft"><SymbolView {...symbolProps(pickup ? "storefront" : "mappin")} tintColor={colors.primary} size={22}/></View>
+      <View className="flex-1 gap-inline"><Text className="font-ui-bold text-[18px] leading-[24px]">{a.label || (pickup ? "Pickup address" : "Delivery address")}</Text><Text className="text-[13px] text-muted-foreground">{pickup ? "Pickup" : a.delivery_type === "door" ? "Door delivery" : a.delivery_type}</Text></View>
+      {a.is_default ? <View className="rounded-control bg-primary-soft px-stack py-inline"><Text className="font-ui-medium text-[12px] text-primary">Default</Text></View> : null}
+    </View>
+    <View className="gap-item border-t-hairline border-border pt-item">
+      <AddressField title="Recipient" value={a.full_name}/>
+      <AddressField title="Contact phone" value={a.phone}/>
+      <AddressField title="Street / house / GhanaPost GPS" value={a.address}/>
+      <View className="flex-row gap-item">
+        <View className="flex-1"><AddressField title="Town / city" value={a.city}/></View>
+        <View className="flex-1"><AddressField title="Region" value={a.region}/></View>
+      </View>
+      {pickup ? <AddressField title="Pickup location" value={a.pickup_station || "Selected at checkout"}/> : null}
+      <AddressField title="Landmark / delivery instructions" value={a.notes}/>
+      <View className="flex-row items-center gap-stack rounded-control bg-secondary p-stack">
+        <SymbolView {...symbolProps("mappin.and.ellipse")} size={19} tintColor={colors.mutedForeground}/>
+        <Text className="flex-1 text-[13px] text-muted-foreground">{hasMapPin(a.latitude,a.longitude) ? "GPS / map pin saved" : "No map pin saved"}</Text>
+      </View>
+      {orderDate(a.updated_at) ? <Text className="text-[12px] text-muted-foreground">Last updated: {orderDate(a.updated_at)}</Text> : null}
+    </View>
+    <Button variant="tinted" onPress={() => openSite(pickup ? "/cart" : "/settings#delivery-addresses")}>{pickup ? "Choose pickup at checkout" : "Edit address on website"}</Button>
+  </View>;
+}
 function Addresses({ userId }: { userId: string }) {
   const [page, setPage] = useState(0);
   const result = useAddresses(userId, page);
   return <View className="gap-item">
     <View className="gap-stack rounded-card bg-card p-inset">
-      <Button variant="tinted" onPress={() => openSite("/settings#delivery-addresses")}>Manage delivery addresses on website</Button>
-      <Text className="text-[12px] text-muted-foreground">Add, edit or remove addresses securely on the website. Return here and refresh to see changes.</Text>
-      <Button variant="ghost" onPress={() => void result.refetch()}>Refresh addresses</Button>
+      <Button onPress={() => openSite("/settings#delivery-addresses")}>Add delivery address on website</Button>
+      <Text className="text-[12px] text-muted-foreground">Saved addresses are available during checkout. Website sign-in may be required to add, edit or remove an address.</Text>
+      <Button variant="ghost" disabled={result.isFetching} onPress={() => void result.refetch()}>{result.isFetching ? "Checking…" : "Refresh addresses"}</Button>
     </View>
     {result.isPending ? <Waiting label="Loading saved addresses…" /> : result.isError ? <Message title="Addresses unavailable" retry={() => void result.refetch()} /> : <>
-      {result.data.rows.length ? result.data.rows.map((a) => <View key={a.id} className="gap-stack rounded-card bg-card p-inset">
-        <View className="flex-row items-center gap-stack"><Text className="flex-1 font-ui-bold text-[17px]">{a.label || a.full_name}</Text>{a.is_default ? <Text className="text-primary font-ui-medium">Default</Text> : null}</View>
-        <Text>{a.full_name}</Text><Text>{a.address}</Text><Text className="text-muted-foreground">{a.city}, {a.region}</Text>
-        <Text className="text-muted-foreground">{a.phone}</Text>
-        <Text className="text-[13px] text-muted-foreground">{a.delivery_type === "door" ? "Door delivery" : "Pickup address"}</Text>
-        {a.notes ? <Text className="text-[13px] text-muted-foreground">{a.notes}</Text> : null}
-      </View>) : <Message title={page ? "No more addresses" : "No saved addresses"} detail="You can add an address on the Kivora website." />}
+      {result.data.rows.length ? result.data.rows.map((a) => <AddressCard key={a.id} address={a}/>) : <Message title={page ? "No more addresses" : "No saved addresses"} detail="You can add an address on the Kivora website." />}
       <Pager page={page} more={result.data.hasMore} change={setPage} />
     </>}
   </View>;
 }
 function OrderCard({ order }: { order: Order }) {
-  const [expanded, setExpanded] = useState(false);
   const status = customerOrderStatus(order, foodDisplayStatus(order));
   const tone = orderStatusTone(status);
   const items = order.order_items ?? [];
-  const history = [...(order.order_status_history ?? [])].sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  return <View className="gap-item rounded-card bg-card p-inset">
+  return <View className="gap-item rounded-card border-hairline border-border bg-card p-inset">
     <View className="flex-row items-start justify-between gap-stack">
       <View className="flex-1 gap-inline"><Text className="font-ui-bold text-[16px]">Order #{order.order_number}</Text><Text className="text-[12px] text-muted-foreground">{orderDate(order.created_at) || "Date unavailable"}</Text></View>
-      <Text className={tone === "success" ? "font-ui-bold text-[13px] text-primary" : "font-ui-medium text-[13px] text-muted-foreground"}>{orderStatusLabel(status)}</Text>
+      <View className="max-w-[42%] rounded-control bg-primary-soft px-stack py-inline"><Text className={tone === "closed" ? "font-ui-medium text-[12px] text-muted-foreground" : "font-ui-bold text-[12px] text-primary"}>{orderStatusLabel(status)}</Text></View>
     </View>
     <View className="gap-stack">
-      {(expanded ? items : items.slice(0, 2)).map((item) => <View key={item.id} className="flex-row items-center gap-item">
-        <View className="h-[62px] w-[62px] overflow-hidden rounded-control bg-secondary"><RemotePhoto uri={item.image_url} label={item.name}/></View>
-        <View className="flex-1 gap-inline"><Text numberOfLines={2}>{item.name}</Text><Text className="text-[12px] text-muted-foreground">Qty: {item.qty}</Text></View>
+      {items.slice(0, 2).map((item) => <View key={item.id} className="flex-row items-center gap-item">
+        <View className="h-[72px] w-[72px] overflow-hidden rounded-control bg-secondary"><RemotePhoto uri={item.image_url} label={item.name}/></View>
+        <View className="flex-1 gap-inline"><Text numberOfLines={2} className="font-ui-medium">{item.name}</Text><Text className="text-[12px] text-muted-foreground">Qty: {item.qty}</Text></View>
       </View>)}
-      {!expanded && items.length > 2 ? <Text className="text-muted-foreground">+{items.length - 2} more products</Text> : null}
+      {items.length > 2 ? <Text className="text-muted-foreground">+{items.length - 2} more products</Text> : null}
     </View>
     <View className="flex-row justify-between gap-stack border-t-hairline border-border pt-stack"><Text className="text-muted-foreground">{order.item_count} items</Text><Text className="font-ui-bold">{typeof order.total === "number" && Number.isFinite(order.total) ? orderMoney(order.total) : "Total unavailable"}</Text></View>
     {order.estimated_delivery_date && !["cancelled","cancelled_payment_failed","returned","refunded","delivered","completed"].includes(status) ? <Text className="text-[13px] text-muted-foreground">Estimated delivery: {orderDate(order.estimated_delivery_date) || "Not confirmed"}</Text> : null}
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} className="min-h-[44px] justify-center"><Text className="font-ui-medium text-primary">{expanded ? "Hide details" : "View order updates"}</Text></Pressable>
-    {expanded ? <View className="gap-stack border-t-hairline border-border pt-item">
-      <Text className="font-ui-bold">Order updates</Text>
-      <Text className="text-[13px] text-muted-foreground">Current status: {orderStatusLabel(status)}</Text>
-      {history.length ? history.map((entry, index) => <View key={entry.created_at + entry.status + index} className="flex-row justify-between gap-stack"><Text className="flex-1">{orderStatusLabel(entry.status)}</Text><Text className="text-muted-foreground">{orderDate(entry.created_at) || "—"}</Text></View>) : <Text className="text-muted-foreground">No recorded updates yet.</Text>}
-      <Button variant="tinted" onPress={() => openSite("/orders/" + encodeURIComponent(order.id))}>Manage order on website</Button>
-    </View> : null}
+    <Button variant="tinted" onPress={() => router.push({ pathname: "/customer-order", params: { id: order.id } })}>View order details</Button>
   </View>;
 }
 function Orders({ userId }: { userId: string }) {
@@ -166,3 +187,4 @@ export default function CustomerAccountScreen() {
     </ScrollView>
   </>;
 }
+

@@ -29,3 +29,10 @@
 - [x] Native read-only saved delivery addresses.
 - [ ] Verify native build and real customer account reads/updates in Mobile Beta before release.
 - [ ] Native address editing, phone verification, rewards/referrals and wishlist synchronization; existing website actions or on-device wishlist remain available until implemented.
+
+
+## Phone app Phase 5A — detailed order and address views
+- [x] Owner confirmed live account, order and address data loads in Mobile Beta.
+- [x] Dedicated native order detail screen with recorded status history, items, payment and delivery summaries.
+- [x] Richer saved-address cards, including recipient, delivery instructions, pickup location, GPS pin status and update date.
+- [ ] Verify updated screens and physical-device builds; order actions and address writes remain on the existing website.
