@@ -15,15 +15,18 @@ const inputSchema=z.discriminatedUnion("action",[
 ]);
 const enabledActions=new Set<string>(["login"]);
 const origins=new Set(["https://localhost","https://kivoragh.shop"]);
+// Quick view runs the phone app in a browser on this project's own Lovable preview host; no other site's pages may call the service.
+const quickView=/^https:\/\/7ead7f49-a03e-492d-8f25-988581215054-[a-z0-9-]+\.lovableproject\.com$/;
+export function originAllowed(origin:string){return origins.has(origin)||quickView.test(origin)}
 function headers(request:Request){
  const origin=request.headers.get("origin")||"";
  const h=new Headers({"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"});
- if(origins.has(origin)){h.set("Access-Control-Allow-Origin",origin);h.set("Access-Control-Allow-Headers","content-type, authorization");h.set("Access-Control-Allow-Methods","POST, OPTIONS");}
+ if(originAllowed(origin)){h.set("Access-Control-Allow-Origin",origin);h.set("Access-Control-Allow-Headers","content-type, authorization");h.set("Access-Control-Allow-Methods","POST, OPTIONS");}
  return h;
 }
 function reply(request:Request,status:number,body:object){return new Response(JSON.stringify(body),{status,headers:headers(request)})}
 export function options(request:Request){
- if(!origins.has(request.headers.get("origin")||""))return reply(request,403,{error:"Origin not allowed"});
+ if(!originAllowed(request.headers.get("origin")||""))return reply(request,403,{error:"Origin not allowed"});
  return new Response(null,{status:204,headers:headers(request)});
 }
 function publicClient(){
@@ -59,7 +62,7 @@ function randomCode(){
 }
 export async function handleMobileAuth(request:Request){
  const origin=request.headers.get("origin");
- if(origin&&!origins.has(origin))return reply(request,403,{error:"Origin not allowed"});
+ if(origin&&!originAllowed(origin))return reply(request,403,{error:"Origin not allowed"});
  let parsed:ReturnType<typeof inputSchema.safeParse>;
  try{parsed=inputSchema.safeParse(await readBody(request));}catch{return reply(request,400,{error:"Invalid request"});}
  if(!parsed.success)return reply(request,400,{error:"Invalid request"});
