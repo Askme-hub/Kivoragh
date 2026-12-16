@@ -10,7 +10,7 @@ import { radius, space } from "@/lib/theme";
 
 const GAP = space.item;
 // How much of the next slide stays in view, as on the website's phone layout.
-const PEEK = 36;
+const PEEK = 22;
 
 function PromoCard({ promotion, width }: { promotion: Promotion; width: number }) {
   return (
@@ -18,13 +18,13 @@ function PromoCard({ promotion, width }: { promotion: Promotion; width: number }
       accessible
       accessibilityRole="image"
       accessibilityLabel={`${promotion.label}. ${promotion.title}`}
-      style={{ width, aspectRatio: 2, borderRadius: radius.card, backgroundColor: promotion.color, overflow: "hidden", flexDirection: "row" }}
+      style={{ width, aspectRatio: 2, borderRadius: radius.hero, backgroundColor: promotion.color, overflow: "hidden", flexDirection: "row" }}
     >
       <View style={{ width: "55%", justifyContent: "center", gap: 6, paddingVertical: 10, paddingHorizontal: space.item }}>
         <Text className="font-ui-bold text-[11px] uppercase leading-[13px]" style={{ color: promotion.accent, letterSpacing: 0.5 }}>
           {promotion.label}
         </Text>
-        <Text className="font-ui-bold text-[19px] leading-[22px] tracking-tight" style={{ color: promotion.text }}>
+        <Text className="font-ui-bold text-[22px] leading-[26px] tracking-tight" style={{ color: promotion.text }}>
           {promotion.title}
         </Text>
       </View>
@@ -78,3 +78,4 @@ export function PromoSlider() {
     </View>
   );
 }
+

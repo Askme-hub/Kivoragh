@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { Chips } from "@/components/kivora/Chips";
@@ -7,18 +7,20 @@ import { Notice } from "@/components/kivora/Notice";
 import { ProductList } from "@/components/kivora/ProductList";
 import { Text } from "@/components/ui/Text";
 import { flattenListing, useCategories, useListing, useRefresh, useSubcategories } from "@/lib/catalog/hooks";
-import { SORT_LABELS, type CatalogueSort } from "@/lib/catalog/queries";
+import { isProductId, SORT_LABELS, type CatalogueSort } from "@/lib/catalog/queries";
 import { useScreenHeader } from "@/lib/header";
 
 const SORTS = (Object.keys(SORT_LABELS) as CatalogueSort[]).map((value) => ({ value, label: SORT_LABELS[value] }));
 
 /** Every product, or one category's, a page at a time. */
 export default function ProductsScreen() {
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; subcategoryId?: string }>();
   const category = typeof params.category === "string" && params.category.trim() ? params.category : undefined;
   const screenHeader = useScreenHeader(category ?? "All products");
   const [sort, setSort] = useState<CatalogueSort>("newest");
-  const [section, setSection] = useState("");
+  const routeSection=category&&isProductId(params.subcategoryId)?params.subcategoryId:"";
+  const [section, setSection] = useState(routeSection);
+  useEffect(()=>setSection(routeSection),[category,routeSection]);
 
   const categories = useCategories();
   const categoryId = category ? categories.data?.find((entry) => entry.name === category)?.id : undefined;
@@ -63,3 +65,4 @@ export default function ProductsScreen() {
     </>
   );
 }
+

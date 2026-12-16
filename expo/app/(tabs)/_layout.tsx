@@ -10,7 +10,7 @@ export default function TabsLayout() {
   const colors = useThemeColors();
   const { count } = useShopping();
   return (
-    <NativeTabs {...options} tintColor={colors.primary} indicatorColor={colors.primarySoft} labelVisibilityMode="labeled">
+    <NativeTabs {...options} backgroundColor={colors.card} tintColor={colors.primary} indicatorColor={colors.primarySoft} iconColor={{ default: colors.mutedForeground, selected: colors.primary }} labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.primary } }} badgeBackgroundColor={colors.primary} badgeTextColor={colors.primaryForeground} labelVisibilityMode="labeled">
       {tabs.map((tab) => (
         <NativeTabs.Trigger key={tab.name} name={tab.name}>
           <NativeTabs.Trigger.Icon sf={tab.sf} md={tab.md} />
@@ -21,3 +21,4 @@ export default function TabsLayout() {
     </NativeTabs>
   );
 }
+
