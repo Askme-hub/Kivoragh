@@ -13,6 +13,7 @@ const inputSchema=z.discriminatedUnion("action",[
  z.object({action:z.literal("send"),phone:phoneSchema}),
  z.object({action:z.literal("verify"),phone:phoneSchema,challenge:z.string().uuid(),code:z.string().regex(/^\d{6}$/)})
 ]);
+const enabledActions=new Set<string>(["login"]);
 const origins=new Set(["https://localhost","https://kivoragh.shop"]);
 function headers(request:Request){
  const origin=request.headers.get("origin")||"";
@@ -63,6 +64,8 @@ export async function handleMobileAuth(request:Request){
  try{parsed=inputSchema.safeParse(await readBody(request));}catch{return reply(request,400,{error:"Invalid request"});}
  if(!parsed.success)return reply(request,400,{error:"Invalid request"});
  const input=parsed.data;
+ // Only the actions the phone app ships with are reachable; the others stay off until their screens exist.
+ if(!enabledActions.has(input.action))return reply(request,404,{error:"Not available."});
  const limited=()=>reply(request,429,{error:"Too many requests. Try again later."});
  if(input.action==="recovery_send"||input.action==="recovery_finish"){
   try{
