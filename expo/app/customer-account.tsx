@@ -120,7 +120,7 @@ function AddressCard({ address: a }: { address: Address }) {
       </View>
       {orderDate(a.updated_at) ? <Text className="text-[12px] text-muted-foreground">Last updated: {orderDate(a.updated_at)}</Text> : null}
     </View>
-    <Button variant="tinted" onPress={() => openSite(pickup ? "/cart" : "/settings#delivery-addresses")}>{pickup ? "Choose pickup at checkout" : "Edit address on website"}</Button>
+    <Button variant="tinted" onPress={() => pickup ? openSite("/cart") : router.push({pathname:"/customer-address",params:{id:a.id}})}>{pickup ? "Choose pickup at checkout" : "Edit delivery address"}</Button>
   </View>;
 }
 function Addresses({ userId }: { userId: string }) {
@@ -128,12 +128,12 @@ function Addresses({ userId }: { userId: string }) {
   const result = useAddresses(userId, page);
   return <View className="gap-item">
     <View className="gap-stack rounded-card bg-card p-inset">
-      <Button onPress={() => openSite("/settings#delivery-addresses")}>Add delivery address on website</Button>
-      <Text className="text-[12px] text-muted-foreground">Saved addresses are available during checkout. Website sign-in may be required to add, edit or remove an address.</Text>
+      <Button onPress={() => router.push("/customer-address")}>Add delivery address</Button>
+      <Text className="text-[12px] text-muted-foreground">Saved door-delivery addresses are available during checkout. Map pins and pickup locations can be managed on the website.</Text>
       <Button variant="ghost" disabled={result.isFetching} onPress={() => void result.refetch()}>{result.isFetching ? "Checking…" : "Refresh addresses"}</Button>
     </View>
     {result.isPending ? <Waiting label="Loading saved addresses…" /> : result.isError ? <Message title="Addresses unavailable" retry={() => void result.refetch()} /> : <>
-      {result.data.rows.length ? result.data.rows.map((a) => <AddressCard key={a.id} address={a}/>) : <Message title={page ? "No more addresses" : "No saved addresses"} detail="You can add an address on the Kivora website." />}
+      {result.data.rows.length ? result.data.rows.map((a) => <AddressCard key={a.id} address={a}/>) : <Message title={page ? "No more addresses" : "No saved addresses"} detail="Add your first delivery address to use at checkout." />}
       <Pager page={page} more={result.data.hasMore} change={setPage} />
     </>}
   </View>;
@@ -187,4 +187,5 @@ export default function CustomerAccountScreen() {
     </ScrollView>
   </>;
 }
+
 
