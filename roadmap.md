@@ -80,3 +80,5 @@
 - [x] Server route `/api/public/mobile-payment`: verified session and phone, authoritative item/address/seller/total checks, one active native request per customer, bounded OTP and status-only reconciliation. Ordinary website order pricing and verified finalization are shared.
 - [ ] Apply the migration and confirm all SQL checks; publish website route without enabling the gate. Test server-side quote and availability in Mobile Beta.
 - [ ] Sandbox/staging end-to-end payment, interruption and concurrent website/native checkout review; owner approval required before enabling live collections. No Moolre payment or OTP sent during development. Vouchers, store credit, COD, grouped and food checkout remain deferred in the native app.
+
+- Phase 6C: prepare an account-scoped one-attempt live MoMo pilot (disabled by default) and native cash eligibility review. SQL migration, database behavior tests, published server and manual owner-authorized test still required. Native cash placement deferred until transactional/idempotent order creation is verified.
