@@ -18,3 +18,5 @@ export async function verifyQuote(userId:string,quote:NativeQuote){return parseQ
 export async function startPayment(userId:string,quote:NativeQuote,channel:Network,request_key:string){return parseAttempt((await request(userId,{action:"start",quote,channel,request_key})).attempt);}
 export async function checkPayment(userId:string,attempt_id:string){const a=parseAttempt((await request(userId,{action:"status",attempt_id})).attempt);if(a.id!==attempt_id)throw Error("Payment mismatch.");return a;}
 export async function submitPaymentCode(userId:string,attempt_id:string,code:string){const a=parseAttempt((await request(userId,{action:"otp",attempt_id,code})).attempt);if(a.id!==attempt_id)throw Error("Payment mismatch.");return a;}
+
+export async function acknowledgePayment(userId:string,attempt_id:string){const result=await request(userId,{action:"acknowledge",attempt_id});if(result?.acknowledged!==true)throw Error("Could not confirm payment acknowledgment.");}

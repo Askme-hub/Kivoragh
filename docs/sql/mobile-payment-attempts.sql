@@ -19,12 +19,15 @@ CREATE TABLE IF NOT EXISTS public.mobile_payment_attempts (
   otp_attempts integer NOT NULL DEFAULT 0 CHECK (otp_attempts BETWEEN 0 AND 3),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  acknowledged_at timestamptz CHECK (acknowledged_at IS NULL OR state IN ('paid','failed','aborted')),
   UNIQUE(user_id,request_key)
 );
 -- An ambiguous request must be recovered, never replaced. Applies across all native devices.
 CREATE UNIQUE INDEX IF NOT EXISTS mobile_payment_one_open_attempt
  ON public.mobile_payment_attempts(user_id)
  WHERE state NOT IN ('paid','failed','aborted');
+CREATE UNIQUE INDEX IF NOT EXISTS mobile_payment_one_unacknowledged_attempt
+ ON public.mobile_payment_attempts(user_id) WHERE acknowledged_at IS NULL;
 ALTER TABLE public.mobile_payment_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mobile_payment_attempts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.mobile_payment_config,public.mobile_payment_attempts FROM PUBLIC,anon,authenticated,service_role;
@@ -40,12 +43,15 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.mobile_payment_config WHERE id=1 AND enabled) THEN
     RAISE EXCEPTION 'Native payments are not enabled';
   END IF;
+  IF EXISTS(SELECT 1 FROM public.mobile_payment_attempts a WHERE a.user_id=NEW.user_id AND a.acknowledged_at IS NULL) THEN
+    RAISE EXCEPTION 'Acknowledge the original mobile payment before starting another';
+  END IF;
   IF EXISTS(SELECT 1 FROM public.orders o WHERE o.user_id=NEW.user_id AND o.payment_status='pending'
     AND (o.status='pending_payment' OR o.payment_reference IS NOT NULL)) THEN
     RAISE EXCEPTION 'Resolve the previous payment before starting another';
   END IF;
   RETURN NEW;
-END $$;
+END; $$;
 CREATE OR REPLACE FUNCTION public.mobile_payment_order_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
@@ -57,7 +63,7 @@ BEGIN
     END IF;
   END IF;
   RETURN NEW;
-END $$;
+END; $$;
 REVOKE ALL ON FUNCTION public.mobile_payment_claim_guard(),public.mobile_payment_order_guard() FROM PUBLIC,anon,authenticated,service_role;
 DROP TRIGGER IF EXISTS mobile_payment_claim_guard ON public.mobile_payment_attempts;
 CREATE TRIGGER mobile_payment_claim_guard BEFORE INSERT ON public.mobile_payment_attempts FOR EACH ROW EXECUTE FUNCTION public.mobile_payment_claim_guard();
@@ -75,7 +81,7 @@ SELECT
  AND NOT has_table_privilege('authenticated','public.mobile_payment_attempts','INSERT')
  AND NOT has_table_privilege('authenticated','public.mobile_payment_attempts','UPDATE') AS customers_blocked,
  has_table_privilege('service_role','public.mobile_payment_attempts','SELECT') AND has_table_privilege('service_role','public.mobile_payment_attempts','INSERT') AND has_table_privilege('service_role','public.mobile_payment_attempts','UPDATE') AS trusted_service_enabled,
- EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='mobile_payment_one_open_attempt') AS duplicate_guard_available,
+ EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='mobile_payment_one_open_attempt') AND EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='mobile_payment_one_unacknowledged_attempt') AS duplicate_guard_available,
  EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.orders'::regclass AND tgname='mobile_payment_order_guard' AND tgenabled='O')
  AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.mobile_payment_attempts'::regclass AND tgname='mobile_payment_claim_guard' AND tgenabled='O') AS cross_channel_guards_available;
 -- Do not enable until the migration, server route and staging review are confirmed.

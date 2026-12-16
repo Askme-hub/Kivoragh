@@ -64,8 +64,8 @@ async function byKey(user:string,key:string):Promise<Attempt|null>{
   const {data,error}=await db().from("mobile_payment_attempts").select(attemptFields).eq("user_id",user).eq("request_key",key).maybeSingle();
   if(error)throw Error("Attempt unavailable");return data??null;
 }
-async function active(user:string):Promise<Attempt|null>{
-  const {data,error}=await db().from("mobile_payment_attempts").select(attemptFields).eq("user_id",user).not("state","in","(paid,failed,aborted)").limit(1).maybeSingle();
+async function recoverable(user:string):Promise<Attempt|null>{
+  const {data,error}=await db().from("mobile_payment_attempts").select(attemptFields).eq("user_id",user).is("acknowledged_at",null).limit(1).maybeSingle();
   if(error)throw Error("Attempt unavailable");return data??null;
 }
 async function transition(a:Attempt,state:AttemptState,extra:object={}):Promise<Attempt|null>{
@@ -135,7 +135,7 @@ async function collect(a:Attempt,otp?:string){
 }
 async function start(user:string,auth:ReturnType<typeof client>,q:MobileQuote,key:string,channel:MoolreChannel){
   await requireGate();
-  const existing=await byKey(user,key)??await active(user);
+  const existing=await byKey(user,key)??await recoverable(user);
   if(existing)return existing;
   const payer=await phoneFor(user);
   if(!payer)throw new PublicError("Verify your Kivora phone number before paying.");
@@ -144,7 +144,7 @@ async function start(user:string,auth:ReturnType<typeof client>,q:MobileQuote,ke
   // The unique partial index is the durable cross-device start claim.
   const result=await db().from("mobile_payment_attempts").insert({user_id:user,request_key:key,amount:quote.total,channel,payer}).select(attemptFields).single();
   if(result.error||!result.data){
-    const original=await byKey(user,key)??await active(user);
+    const original=await byKey(user,key)??await recoverable(user);
     if(original)return original;
     throw Error("Payment claim unavailable");
   }
@@ -176,6 +176,13 @@ async function submitOtp(user:string,id:string,code:string){
   if(await phoneFor(user)!==a.payer)throw new PublicError("The verified phone changed. Check this payment with support.");
   const claimed=await transition(a,"otp_submitting",{otp_attempts:a.otp_attempts+1});
   return claimed?collect(claimed,code):attempt(user,id);
+}
+async function acknowledge(user:string,id:string){
+  const a=await attempt(user,id);
+  if(!isTerminal(a.state))throw new PublicError("Check payment status before closing this payment.");
+  const {data,error}=await db().from("mobile_payment_attempts").update({acknowledged_at:new Date().toISOString()}).eq("id",id).eq("user_id",user).eq("state",a.state).select("id").maybeSingle();
+  if(error||data?.id!==id)throw Error("Acknowledgment unavailable");
+  return {acknowledged:true};
 }
 async function reconcile(user:string,id:string){
   const a=await attempt(user,id);
@@ -221,12 +228,13 @@ export async function handleMobilePayment(request:Request){
     await rate("global:"+action.action,60,action.action==="start"?20:300);
     if(action.action==="availability"){
       const g=await gate();
-      return reply(request,200,{...g,phone:await phoneFor(user),attempt:g.ready?view(await active(user)):null});
+      return reply(request,200,{...g,phone:await phoneFor(user),attempt:g.ready?view(await recoverable(user)):null});
     }
     if(action.action==="quote"){
       const q=await prepare(user,action.quote);
       return reply(request,200,{total:q.total,shipping:q.shipping,date:q.date});
     }
+    if(action.action==="acknowledge")return reply(request,200,await acknowledge(user,action.attempt_id));
     const a=action.action==="start"?await start(user,auth,action.quote,action.request_key,action.channel):action.action==="otp"?await submitOtp(user,action.attempt_id,action.code):await reconcile(user,action.attempt_id);
     return reply(request,200,{attempt:view(a)});
   }catch(e){

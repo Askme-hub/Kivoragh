@@ -57,6 +57,7 @@ export async function priceOnlineOrder(userId: string, data: OnlineOrderInput, m
         .in("id", productIds);
       if(sellerLookupError)throw new Error("Could not verify delivery sellers");
       const sellerIds = [...new Set((prods ?? []).map((p) => p.seller_id).filter(Boolean))] as string[];
+      if(mobileSellerId&&(prods?.length!==productIds.length||sellerIds.length!==1||sellerIds[0]!==mobileSellerId||prods?.some(p=>p.seller_id!==mobileSellerId)))throw new Error("Product seller changed.");
       if(data.delivery.delivery_type==="pickup"&&(sellerIds.length!==1||prods?.length!==productIds.length||prods?.some(p=>!p.seller_id)))throw new Error("Pickup requires products from one seller. Choose door delivery or separate your cart.");
       if (sellerIds.length > 0) {
         const { data: sellers, error: deliveryError } = await supabaseAdmin

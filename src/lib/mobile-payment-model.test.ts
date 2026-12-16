@@ -12,6 +12,8 @@ describe("mobile payment boundary",()=>{
   expect(Input.safeParse({action:"quote",quote:{...quote,expected_total:0}}).success).toBe(false);
   expect(Input.safeParse({action:"quote",quote:{...quote,expected_total:0.001}}).success).toBe(false);
   expect(Input.safeParse({action:"otp",attempt_id:id,code:"bad"}).success).toBe(false);
+  expect(Input.safeParse({action:"acknowledge",attempt_id:id}).success).toBe(true);
+  expect(Input.safeParse({action:"acknowledge",attempt_id:id,state:"paid"}).success).toBe(false);
  });
  it("keeps uncertain requests active and uses an immutable dedicated reference",()=>{
   expect(paymentReference(id)).toBe("KV-MOB-"+id.replaceAll("-",""));
