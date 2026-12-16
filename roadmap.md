@@ -43,3 +43,13 @@
 - [x] Read-only store-credit balance, existing referral code RPC, programme status, and paginated referral activity.
 - [ ] Verify the Expo build and real account writes/reads in Mobile Beta; map pin and pickup edits remain on website.
 - [ ] Native phone verification, profile image updates, account settings and wishlist sync remain subsequent stages.
+
+
+## Phone app Phase 5B2 — customer settings and wishlist foundation
+- [x] Owner confirmed Phase 5B1 works in Mobile Beta.
+- [x] Native account settings and persistent system/light/dark appearance.
+- [x] Native signed-in phone verification screen; only authenticated SMS request and verification actions enabled alongside existing sign-in. Registration/reset remain disabled.
+- [ ] Verify build, publish service and test with owner's real SMS/account (no test SMS sent during development).
+- [x] Owner approved shared wishlist schema; SQL prepared in `docs/sql/customer-wishlist.sql`.
+- [ ] Owner applies and verifies migration; then connect both clients, with explicit import of former local saved items and account isolation. Until then no wishlist behavior changes.
+- [ ] Native profile image picker and remaining security settings; website remains available.

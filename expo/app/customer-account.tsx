@@ -86,8 +86,8 @@ function Profile({ userId }: { userId: string }) {
       <Text className="font-ui-bold text-[17px]">Phone number</Text>
       <Text>{p.phone || "Not added"}</Text>
       <Text className="text-[13px] text-muted-foreground">{p.phone && p.phone_verified_at ? "Verified phone number" : "Phone verification required"}</Text>
-      <Button variant="tinted" onPress={() => openSite("/settings")}>Manage phone and security on website</Button>
-      <Text className="text-[12px] text-muted-foreground">Website sign-in may be required.</Text>
+      <Button variant="tinted" onPress={() => router.push("/customer-phone")}>Manage phone verification</Button>
+      <Text className="text-[12px] text-muted-foreground">Verify your phone securely with an SMS code.</Text>
     </View>
   </View>;
 }
@@ -187,5 +187,6 @@ export default function CustomerAccountScreen() {
     </ScrollView>
   </>;
 }
+
 
 

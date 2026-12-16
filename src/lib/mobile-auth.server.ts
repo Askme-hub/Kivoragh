@@ -13,7 +13,7 @@ const inputSchema=z.discriminatedUnion("action",[
  z.object({action:z.literal("send"),phone:phoneSchema}),
  z.object({action:z.literal("verify"),phone:phoneSchema,challenge:z.string().uuid(),code:z.string().regex(/^\d{6}$/)})
 ]);
-const enabledActions=new Set<string>(["login"]);
+const enabledActions=new Set<string>(["login","send","verify"]);
 const origins=new Set(["https://localhost","https://kivoragh.shop"]);
 // Quick view runs the phone app in a browser on this project's own Lovable preview host; no other site's pages may call the service.
 const quickView=/^https:\/\/7ead7f49-a03e-492d-8f25-988581215054-[a-z0-9-]+\.lovableproject\.com$/;
@@ -96,11 +96,10 @@ export async function handleMobileAuth(request:Request){
   }
  }
  try{
-  // Global limits also protect deployments without a trusted client IP header.
-  const scope=input.action==="send"?"sms":input.action;
-  if(!await rate("global:"+scope,60,input.action==="send"?20:120))return limited();
-  const phoneKey=await digest("rate:phone:"+input.phone);
+  // Keep existing sign-in rate limits. SMS actions require authentication before using quota.
   if(input.action==="login"){
+   if(!await rate("global:login",60,120))return limited();
+   const phoneKey=await digest("rate:phone:"+input.phone);
    if(!await rate("login:"+phoneKey,600,8))return limited();
    const ip=request.headers.get("cf-connecting-ip");
    if(ip&&!await rate("ip:"+await digest(ip.slice(0,80)),600,30))return limited();
@@ -135,6 +134,9 @@ export async function handleMobileAuth(request:Request){
   const {data,error}=await publicClient().auth.getUser(token);
   if(error||!data.user)return reply(request,401,{error:"Sign in again."});
   const user=data.user.id;
+  const scope=input.action==="send"?"sms":"verify";
+  if(!await rate("global:"+scope,60,input.action==="send"?20:120))return limited();
+  const phoneKey=await digest("rate:phone:"+input.phone);
   if(input.action==="send"){
    if(!await rate("send-user:"+user,60,1)||!await rate("send-user:"+user+":10m",600,3)||!await rate("send-phone:"+phoneKey,600,3))return limited();
    const {data:owners,error:ownerError}=await supabaseAdmin.from("profiles").select("id").eq("phone",input.phone).not("phone_verified_at","is",null).neq("id",user).limit(1);
@@ -156,3 +158,4 @@ export async function handleMobileAuth(request:Request){
   return reply(request,400,{error:result==="incorrect"?"Incorrect verification code.":result==="unavailable"?"This number cannot be verified. Contact support.":"Code expired or attempt limit reached. Request a new code."});
  }catch{return reply(request,503,{error:"Mobile authentication is temporarily unavailable."});}
 }
+
