@@ -77,6 +77,7 @@ import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
 import { Route as SubscriptionCallbackRouteImport } from './routes/subscription.callback'
 import { Route as ApiPublicMobileAuthRouteImport } from './routes/api/public/mobile-auth'
+import { Route as ApiPublicMobilePaymentRouteImport } from './routes/api/public/mobile-payment'
 import { Route as ApiPublicMoolreWebhookRouteImport } from './routes/api/public/moolre-webhook'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as OrdersStatusIdRouteImport } from './routes/orders.status.$id'
@@ -430,6 +431,11 @@ const ApiPublicMobileAuthRoute = ApiPublicMobileAuthRouteImport.update({
   path: '/api/public/mobile-auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMobilePaymentRoute = ApiPublicMobilePaymentRouteImport.update({
+  id: '/api/public/mobile-payment',
+  path: '/api/public/mobile-payment',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicMoolreWebhookRoute = ApiPublicMoolreWebhookRouteImport.update({
   id: '/api/public/moolre-webhook',
   path: '/api/public/moolre-webhook',
@@ -561,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/orders/': typeof OrdersIndexRoute
   '/seller/': typeof SellerIndexRoute
   '/api/public/mobile-auth': typeof ApiPublicMobileAuthRoute
+  '/api/public/mobile-payment': typeof ApiPublicMobilePaymentRoute
   '/api/public/moolre-webhook': typeof ApiPublicMoolreWebhookRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/orders/status/$id': typeof OrdersStatusIdRoute
@@ -639,6 +646,7 @@ export interface FileRoutesByTo {
   '/orders': typeof OrdersIndexRoute
   '/seller': typeof SellerIndexRoute
   '/api/public/mobile-auth': typeof ApiPublicMobileAuthRoute
+  '/api/public/mobile-payment': typeof ApiPublicMobilePaymentRoute
   '/api/public/moolre-webhook': typeof ApiPublicMoolreWebhookRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/orders/status/$id': typeof OrdersStatusIdRoute
@@ -722,6 +730,7 @@ export interface FileRoutesById {
   '/orders/': typeof OrdersIndexRoute
   '/seller/': typeof SellerIndexRoute
   '/api/public/mobile-auth': typeof ApiPublicMobileAuthRoute
+  '/api/public/mobile-payment': typeof ApiPublicMobilePaymentRoute
   '/api/public/moolre-webhook': typeof ApiPublicMoolreWebhookRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/orders/status/$id': typeof OrdersStatusIdRoute
@@ -806,6 +815,7 @@ export interface FileRouteTypes {
     | '/orders/'
     | '/seller/'
     | '/api/public/mobile-auth'
+    | '/api/public/mobile-payment'
     | '/api/public/moolre-webhook'
     | '/api/public/paystack-webhook'
     | '/orders/status/$id'
@@ -884,6 +894,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/seller'
     | '/api/public/mobile-auth'
+    | '/api/public/mobile-payment'
     | '/api/public/moolre-webhook'
     | '/api/public/paystack-webhook'
     | '/orders/status/$id'
@@ -966,6 +977,7 @@ export interface FileRouteTypes {
     | '/orders/'
     | '/seller/'
     | '/api/public/mobile-auth'
+    | '/api/public/mobile-payment'
     | '/api/public/moolre-webhook'
     | '/api/public/paystack-webhook'
     | '/orders/status/$id'
@@ -1017,6 +1029,7 @@ export interface RootRouteChildren {
   ShopSlugRoute: typeof ShopSlugRoute
   SubscriptionCallbackRoute: typeof SubscriptionCallbackRoute
   ApiPublicMobileAuthRoute: typeof ApiPublicMobileAuthRoute
+  ApiPublicMobilePaymentRoute: typeof ApiPublicMobilePaymentRoute
   ApiPublicMoolreWebhookRoute: typeof ApiPublicMoolreWebhookRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -1501,6 +1514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMobileAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/mobile-payment': {
+      id: '/api/public/mobile-payment'
+      path: '/api/public/mobile-payment'
+      fullPath: '/api/public/mobile-payment'
+      preLoaderRoute: typeof ApiPublicMobilePaymentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/moolre-webhook': {
       id: '/api/public/moolre-webhook'
       path: '/api/public/moolre-webhook'
@@ -1741,6 +1761,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopSlugRoute: ShopSlugRoute,
   SubscriptionCallbackRoute: SubscriptionCallbackRoute,
   ApiPublicMobileAuthRoute: ApiPublicMobileAuthRoute,
+  ApiPublicMobilePaymentRoute: ApiPublicMobilePaymentRoute,
   ApiPublicMoolreWebhookRoute: ApiPublicMoolreWebhookRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,

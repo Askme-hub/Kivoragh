@@ -44,7 +44,9 @@ export async function moolreCollect(opts: { channel: MoolreChannel; payer: strin
   const r = await call("/open/transact/payment", body, verified ? opts.externalref : undefined);
   switch (r.code) {
     case "TP14": return { next: "otp", message: "Enter the code Moolre sent to your phone by SMS." };
-    case "TP17": return moolreCollect({ ...opts, otpcode: undefined }, true);
+    case "TP17":
+      if (verified) throw new Error("Mobile Money continuation needs status verification.");
+      return moolreCollect({ ...opts, otpcode: undefined }, true);
     case "TR099":
     case "TP18": return { next: "prompt" };
     case "OTP429": return { next: "error", message: "Too many code attempts. Please wait a few minutes and try again." };
