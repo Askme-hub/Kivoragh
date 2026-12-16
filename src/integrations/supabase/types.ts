@@ -1232,6 +1232,94 @@ export type Database = {
         }
         Relationships: []
       }
+      food_option_choices: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          is_active: boolean
+          name: string
+          price_adjustment: number
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          price_adjustment?: number
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          price_adjustment?: number
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_option_choices_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "food_option_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_option_groups: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          max_choices: number
+          min_choices: number
+          name: string
+          product_id: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          max_choices?: number
+          min_choices?: number
+          name: string
+          product_id: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          max_choices?: number
+          min_choices?: number
+          name?: string
+          product_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_option_groups_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "food_option_groups_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       food_order_details: {
         Row: {
           accepted_at: string | null
@@ -1900,7 +1988,6 @@ export type Database = {
       }
       orders: {
         Row: {
-          estimated_delivery_date: string | null
           amount_paid: number | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -1917,6 +2004,7 @@ export type Database = {
           destination_latitude: number | null
           destination_longitude: number | null
           discount: number
+          estimated_delivery_date: string | null
           id: string
           item_count: number
           order_number: string
@@ -1936,7 +2024,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          estimated_delivery_date?: string | null
           amount_paid?: number | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -1953,6 +2040,7 @@ export type Database = {
           destination_latitude?: number | null
           destination_longitude?: number | null
           discount?: number
+          estimated_delivery_date?: string | null
           id?: string
           item_count: number
           order_number?: string
@@ -1971,7 +2059,6 @@ export type Database = {
           user_id: string
         }
         Update: {
-          estimated_delivery_date?: string | null
           amount_paid?: number | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -1988,6 +2075,7 @@ export type Database = {
           destination_latitude?: number | null
           destination_longitude?: number | null
           discount?: number
+          estimated_delivery_date?: string | null
           id?: string
           item_count?: number
           order_number?: string
@@ -2410,6 +2498,370 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      pickup_instant_bundles: {
+        Row: {
+          id: string
+          items: NonNullable<Json>
+          parcel_size: string
+          seller_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          items: NonNullable<Json>
+          parcel_size: string
+          seller_id: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          items?: NonNullable<Json>
+          parcel_size?: string
+          seller_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pickup_instant_cancel_authorizations: {
+        Row: {
+          group_id: string
+          transaction_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          transaction_id: number
+        }
+        Update: {
+          group_id?: string
+          transaction_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_instant_cancel_authorizations_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_instant_cancel_requests: {
+        Row: {
+          customer_id: string
+          group_id: string
+          requested_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id: string
+          group_id: string
+          requested_at?: string
+        }
+        Update: {
+          customer_id?: string
+          group_id?: string
+          requested_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_instant_cancel_requests_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_instant_group_quote_links: {
+        Row: {
+          group_id: string
+          instant_quote_id: string
+          transport_quote_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          instant_quote_id: string
+          transport_quote_id: string
+        }
+        Update: {
+          group_id?: string
+          instant_quote_id?: string
+          transport_quote_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_instant_group_quote_links_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_instant_group_quote_links_instant_quote_id_fkey"
+            columns: ["instant_quote_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_instant_quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_instant_group_quote_links_transport_quote_id_fkey"
+            columns: ["transport_quote_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_transport_quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_instant_group_requests: {
+        Row: {
+          customer_id: string
+          group_id: string
+          request_key: string
+          request_payload: NonNullable<Json>
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id: string
+          group_id: string
+          request_key: string
+          request_payload: NonNullable<Json>
+          result: NonNullable<Json>
+        }
+        Update: {
+          customer_id?: string
+          group_id?: string
+          request_key?: string
+          request_payload?: NonNullable<Json>
+          result?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_instant_group_requests_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_instant_payment_closures: {
+        Row: {
+          amount: number
+          closed_at: string
+          evidence_reference: string
+          group_id: string
+          reference: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          closed_at?: string
+          evidence_reference: string
+          group_id: string
+          reference: string
+          source: string
+        }
+        Update: {
+          amount?: number
+          closed_at?: string
+          evidence_reference?: string
+          group_id?: string
+          reference?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_instant_payment_closures_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "checkout_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_instant_pilot_customers: {
+        Row: {
+          created_at: string
+          customer_id: string
+          expires_at: string
+          maximum_total: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          expires_at: string
+          maximum_total?: number
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          expires_at?: string
+          maximum_total?: number
+        }
+        Relationships: []
+      }
+      pickup_instant_policy: {
+        Row: {
+          bundle_preview_enabled: boolean
+          confirmation_enabled: boolean
+          enabled: boolean
+          grouped_review_enabled: boolean
+          id: boolean
+          order_bridge_enabled: boolean
+          payment_connection_enabled: boolean
+          pilot_only: boolean
+          preview_enabled: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bundle_preview_enabled?: boolean
+          confirmation_enabled?: boolean
+          enabled?: boolean
+          grouped_review_enabled?: boolean
+          id?: boolean
+          order_bridge_enabled?: boolean
+          payment_connection_enabled?: boolean
+          pilot_only?: boolean
+          preview_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          bundle_preview_enabled?: boolean
+          confirmation_enabled?: boolean
+          enabled?: boolean
+          grouped_review_enabled?: boolean
+          id?: boolean
+          order_bridge_enabled?: boolean
+          payment_connection_enabled?: boolean
+          pilot_only?: boolean
+          preview_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pickup_instant_product_profiles: {
+        Row: {
+          parcel_size: string | null
+          product_id: string
+          seller_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          parcel_size?: string | null
+          product_id: string
+          seller_id: string
+          updated_at?: string
+        }
+        Update: {
+          parcel_size?: string | null
+          product_id?: string
+          seller_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_instant_product_profiles_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_instant_product_profiles_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickup_instant_quotes: {
+        Row: {
+          address_id: string
+          cart_items: Json | null
+          created_at: string
+          customer_id: string
+          expires_at: string
+          id: string
+          price_snapshot: NonNullable<Json>
+          product_id: string
+          seller_id: string
+          station_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address_id: string
+          cart_items?: Json | null
+          created_at?: string
+          customer_id: string
+          expires_at: string
+          id?: string
+          price_snapshot: NonNullable<Json>
+          product_id: string
+          seller_id: string
+          station_id: string
+        }
+        Update: {
+          address_id?: string
+          cart_items?: Json | null
+          created_at?: string
+          customer_id?: string
+          expires_at?: string
+          id?: string
+          price_snapshot?: NonNullable<Json>
+          product_id?: string
+          seller_id?: string
+          station_id?: string
+        }
+        Relationships: []
+      }
+      pickup_instant_transport_rates: {
+        Row: {
+          enabled: boolean
+          large_fee: number
+          medium_fee: number
+          partnership_id: string
+          seller_id: string
+          small_fee: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          large_fee: number
+          medium_fee: number
+          partnership_id: string
+          seller_id: string
+          small_fee: number
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          large_fee?: number
+          medium_fee?: number
+          partnership_id?: string
+          seller_id?: string
+          small_fee?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_instant_transport_rates_partnership_id_fkey"
+            columns: ["partnership_id"]
+            isOneToOne: true
+            referencedRelation: "seller_pickup_partnerships"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       pickup_manual_payout_references: {
         Row: {
@@ -3527,6 +3979,7 @@ export type Database = {
           customer_id: string
           handling_fee: number | null
           id: string
+          instant_quote_id: string | null
           items: NonNullable<Json>
           parcel_size: string | null
           partnership_id: string
@@ -3547,6 +4000,7 @@ export type Database = {
           customer_id: string
           handling_fee?: number | null
           id?: string
+          instant_quote_id?: string | null
           items: NonNullable<Json>
           parcel_size?: string | null
           partnership_id: string
@@ -3566,6 +4020,7 @@ export type Database = {
           customer_id?: string
           handling_fee?: number | null
           id?: string
+          instant_quote_id?: string | null
           items?: NonNullable<Json>
           parcel_size?: string | null
           partnership_id?: string
@@ -3584,6 +4039,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "pickup_partnership_offer_decisions"
             referencedColumns: ["offer_id"]
+          },
+          {
+            foreignKeyName: "pickup_transport_quotes_instant_quote_id_fkey"
+            columns: ["instant_quote_id"]
+            isOneToOne: false
+            referencedRelation: "pickup_instant_quotes"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "pickup_transport_quotes_partnership_id_fkey"
@@ -3779,9 +4241,9 @@ export type Database = {
           image_url: string | null
           image_urls: string[]
           name: string
-          product_type: string
           old_price: number | null
           price: number
+          product_type: string
           seller_id: string | null
           stock: number
           subcategory_id: string | null
@@ -3798,9 +4260,9 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[]
           name: string
-          product_type?: string
           old_price?: number | null
           price: number
+          product_type?: string
           seller_id?: string | null
           stock?: number
           subcategory_id?: string | null
@@ -3816,9 +4278,9 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[]
           name?: string
-          product_type?: string
           old_price?: number | null
           price?: number
+          product_type?: string
           seller_id?: string | null
           stock?: number
           subcategory_id?: string | null
@@ -4095,6 +4557,33 @@ export type Database = {
           },
         ]
       }
+      seller_follows: {
+        Row: {
+          created_at: string
+          follower_id: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          follower_id: string
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          follower_id?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_follows_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "seller_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       seller_pickup_partnerships: {
         Row: {
           decided_at: string | null
@@ -4234,6 +4723,45 @@ export type Database = {
         }
         Relationships: []
       }
+      seller_regional_delivery: {
+        Row: {
+          cod_enabled: boolean
+          delivery_days: number
+          delivery_enabled: boolean
+          delivery_fee: number
+          region: string
+          seller_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cod_enabled?: boolean
+          delivery_days?: number
+          delivery_enabled?: boolean
+          delivery_fee?: number
+          region: string
+          seller_id: string
+          updated_at?: string
+        }
+        Update: {
+          cod_enabled?: boolean
+          delivery_days?: number
+          delivery_enabled?: boolean
+          delivery_fee?: number
+          region?: string
+          seller_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_regional_delivery_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "seller_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       seller_subscriptions: {
         Row: {
           created_at: string
@@ -4360,6 +4888,133 @@ export type Database = {
           value?: NonNullable<Json>
         }
         Relationships: []
+      }
+      shop_collection_challenges: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          customer_id: string
+          expires_at: string
+          id: string
+          issued_at: string
+          order_id: string
+          revoked_at: string | null
+          salt: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          customer_id: string
+          expires_at: string
+          id?: string
+          issued_at?: string
+          order_id: string
+          revoked_at?: string | null
+          salt?: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          customer_id?: string
+          expires_at?: string
+          id?: string
+          issued_at?: string
+          order_id?: string
+          revoked_at?: string | null
+          salt?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_collection_challenges_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_collection_proofs: {
+        Row: {
+          amount_collected: number
+          challenge_id: string
+          collected_at: string
+          customer_id: string
+          order_id: string
+          payment_channel: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_collected: number
+          challenge_id: string
+          collected_at?: string
+          customer_id: string
+          order_id: string
+          payment_channel: string
+          seller_id: string
+        }
+        Update: {
+          amount_collected?: number
+          challenge_id?: string
+          collected_at?: string
+          customer_id?: string
+          order_id?: string
+          payment_channel?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_collection_proofs_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: true
+            referencedRelation: "shop_collection_challenges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_collection_proofs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shop_collection_requests: {
+        Row: {
+          created_at: string
+          customer_id: string
+          order_id: string
+          request_key: string
+          request_payload: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          order_id: string
+          request_key: string
+          request_payload: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          order_id?: string
+          request_key?: string
+          request_payload?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_collection_requests_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       staff_pos_shifts: {
         Row: {
@@ -4747,10 +5402,10 @@ export type Database = {
           image_url: string | null
           image_urls: string[] | null
           name: string | null
-          product_type: string | null
           old_price: number | null
           price: number | null
           price_status: string | null
+          product_type: string | null
           promotion_ends_at: string | null
           regular_price: number | null
           seller_id: string | null
@@ -4888,6 +5543,16 @@ export type Database = {
         }
         Returns: string
       }
+      create_shop_collection_order: {
+        Args: {
+          _customer_id: string
+          _delivery: Json
+          _expected_total: number
+          _items: Json
+          _request_key: string
+        }
+        Returns: Json
+      }
       create_staff_pos_scanner_session: {
         Args: { _desktop_key: string; _seller_id: string; _token: string }
         Returns: Json
@@ -4979,6 +5644,10 @@ export type Database = {
           product_id: string
           review_count: number
         }[]
+      }
+      get_seller_follower_count: {
+        Args: { _seller_id: string }
+        Returns: number
       }
       get_staff_pos_catalog: {
         Args: { _after?: string; _seller_id: string }
@@ -5109,6 +5778,10 @@ export type Database = {
         }
         Returns: string
       }
+      pickup_assert_instant_pilot: {
+        Args: { _customer_id: string; _total: number }
+        Returns: undefined
+      }
       pickup_begin_provider_payment: {
         Args: {
           _channel: string
@@ -5127,6 +5800,10 @@ export type Database = {
         Args: { _quote_id: string }
         Returns: string
       }
+      pickup_cancel_unpaid_instant_group: {
+        Args: { _group_id: string }
+        Returns: Json
+      }
       pickup_checkout_snapshot: {
         Args: { _customer_id: string; _quote_id: string }
         Returns: Json
@@ -5144,6 +5821,23 @@ export type Database = {
         Args: { _customer_id: string; _order_id: string }
         Returns: Json
       }
+      pickup_close_instant_nonpayment: {
+        Args: {
+          _amount: number
+          _evidence_reference: string
+          _reference: string
+          _source: string
+        }
+        Returns: Json
+      }
+      pickup_close_verified_failed_payment: {
+        Args: {
+          _amount: number
+          _provider_transaction_id: string
+          _reference: string
+        }
+        Returns: Json
+      }
       pickup_cod_eligibility: {
         Args: { _phone: string; _quote_id: string }
         Returns: Json
@@ -5156,6 +5850,24 @@ export type Database = {
       }
       pickup_confirm_collection: {
         Args: { _barcode: string; _code: string; _station_id: string }
+        Returns: Json
+      }
+      pickup_confirm_instant_quote: {
+        Args: {
+          _address_id: string
+          _expected: Json
+          _items: Json
+          _station_id: string
+        }
+        Returns: Json
+      }
+      pickup_confirm_instant_quote_v2: {
+        Args: {
+          _address_id: string
+          _expected: Json
+          _items: Json
+          _station_id: string
+        }
         Returns: Json
       }
       pickup_conversation_can_read: {
@@ -5196,6 +5908,36 @@ export type Database = {
       pickup_distance_km: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
+      }
+      pickup_group_payment_release: {
+        Args: { _customer_id: string; _group_id: string }
+        Returns: Json
+      }
+      pickup_group_reconciliation_reference: {
+        Args: { _customer_id: string; _group_id: string }
+        Returns: Json
+      }
+      pickup_instant_cancel_request_status: {
+        Args: { _group_id: string }
+        Returns: Json
+      }
+      pickup_instant_carrier_workspace: {
+        Args: { _offset?: number }
+        Returns: Json
+      }
+      pickup_instant_cart_key: { Args: { _items: Json }; Returns: Json }
+      pickup_instant_payment_ui: { Args: { _group_id?: string }; Returns: Json }
+      pickup_instant_pilot_eligible: {
+        Args: { _customer_id: string; _total?: number }
+        Returns: boolean
+      }
+      pickup_instant_quote_workspace: {
+        Args: { _address_id: string; _product_id: string; _station_id: string }
+        Returns: Json
+      }
+      pickup_instant_quote_workspace_v2: {
+        Args: { _address_id: string; _items: Json; _station_id: string }
+        Returns: Json
       }
       pickup_is_partner_order: { Args: { _order_id: string }; Returns: boolean }
       pickup_issue_collection_code: {
@@ -5286,6 +6028,17 @@ export type Database = {
         }
         Returns: Json
       }
+      pickup_prepare_instant_group: {
+        Args: {
+          _address_id: string
+          _delivery_name: string
+          _delivery_phone: string
+          _expected_total: number
+          _request_key: string
+          _shops: Json
+        }
+        Returns: Json
+      }
       pickup_prepare_quoted_order: {
         Args: {
           _customer_id: string
@@ -5295,6 +6048,14 @@ export type Database = {
           _expected_total: number
           _quote_id: string
         }
+        Returns: Json
+      }
+      pickup_preview_instant_price: {
+        Args: { _address_id: string; _items: Json; _station_id: string }
+        Returns: Json
+      }
+      pickup_preview_instant_price_v2: {
+        Args: { _address_id: string; _items: Json; _station_id: string }
         Returns: Json
       }
       pickup_pricing_party: {
@@ -5343,9 +6104,29 @@ export type Database = {
         Args: { _barcode: string; _station_id: string }
         Returns: Json
       }
+      pickup_record_instant_carrier: {
+        Args: {
+          _carrier_name: string
+          _carrier_reference: string
+          _order_id: string
+        }
+        Returns: string
+      }
       pickup_record_provider_result: {
         Args: { _attempt_token: string; _order_id: string; _result: string }
         Returns: string
+      }
+      pickup_recover_instant_group: {
+        Args: { _request_key: string }
+        Returns: Json
+      }
+      pickup_remove_instant_bundle: {
+        Args: { _bundle_id: string }
+        Returns: boolean
+      }
+      pickup_request_instant_cancel: {
+        Args: { _group_id: string }
+        Returns: Json
       }
       pickup_request_partnership: {
         Args: { _note?: string; _station_id: string }
@@ -5374,6 +6155,10 @@ export type Database = {
         Args: { _decision: string; _offer_id: string }
         Returns: string
       }
+      pickup_review_grouped_instant_quotes: {
+        Args: { _address_id: string; _shops: Json }
+        Returns: Json
+      }
       pickup_review_quote_checkout: {
         Args: { _quote_id: string }
         Returns: Json
@@ -5381,6 +6166,24 @@ export type Database = {
       pickup_save_application: {
         Args: { _data: Json; _station_id: string }
         Returns: string
+      }
+      pickup_save_instant_bundle: {
+        Args: { _items: Json; _parcel_size: string }
+        Returns: string
+      }
+      pickup_save_instant_product_size: {
+        Args: { _parcel_size: string; _product_id: string }
+        Returns: boolean
+      }
+      pickup_save_instant_rates: {
+        Args: {
+          _enabled: boolean
+          _large_fee: number
+          _medium_fee: number
+          _partnership_id: string
+          _small_fee: number
+        }
+        Returns: boolean
       }
       pickup_search_radius: {
         Args: Record<PropertyKey, never>
@@ -5401,6 +6204,18 @@ export type Database = {
           _conversation_id: string
         }
         Returns: string
+      }
+      pickup_server_prepare_instant_group: {
+        Args: {
+          _address_id: string
+          _customer_id: string
+          _delivery_name: string
+          _delivery_phone: string
+          _expected_total: number
+          _request_key: string
+          _shops: Json
+        }
+        Returns: Json
       }
       pickup_set_cod_policy: {
         Args: { _maximum_total: number; _mode: string; _partnership_id: string }
@@ -5593,6 +6408,10 @@ export type Database = {
           value: number
         }[]
       }
+      quote_food_customization: {
+        Args: { _choice_ids?: string[]; _product_id: string }
+        Returns: Json
+      }
       record_group_payment_review: {
         Args: {
           _amount: number
@@ -5678,6 +6497,19 @@ export type Database = {
         Args: { _note?: string; _shift_id: string }
         Returns: Json
       }
+      shop_confirm_collection: {
+        Args: {
+          _amount_received: number
+          _code: string
+          _order_id: string
+          _payment_channel: string
+        }
+        Returns: Json
+      }
+      shop_issue_collection_code: {
+        Args: { _confirmed_amount: number; _order_id: string }
+        Returns: Json
+      }
       slugify: { Args: { _txt: string }; Returns: string }
       staff_pos_receipt: {
         Args: {
@@ -5705,6 +6537,10 @@ export type Database = {
       unique_shop_slug: {
         Args: { _name: string; _user_id: string }
         Returns: string
+      }
+      validate_food_collection_checkout: {
+        Args: { _scheduled_for?: string; _seller_id: string }
+        Returns: Json
       }
     }
     Enums: {
