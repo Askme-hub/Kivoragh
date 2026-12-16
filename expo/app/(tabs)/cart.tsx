@@ -43,8 +43,8 @@ export default function CartScreen(){
         </View>:null}
         {shop.cart.map(line=><CartRow key={line.product.id} line={line} live={live.byId.get(line.product.id)} confirmed={live.confirmed} checking={live.checking} now={live.now}/>)}
         <View className="gap-stack rounded-[14px] bg-card p-item">
-          <Button disabled className="opacity-50">Checkout</Button>
-          <Text className="text-center text-[12px] text-muted-foreground">Native checkout is not available yet.</Text>
+          <Button onPress={()=>router.push("/checkout")}>Checkout</Button>
+          <Text className="text-center text-[12px] text-muted-foreground">Review delivery and the estimated total before payment.</Text>
           <Button variant="tinted" onPress={()=>router.navigate("/")}>Continue shopping</Button>
         </View>
       </View>}
