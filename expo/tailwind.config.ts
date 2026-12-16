@@ -18,15 +18,21 @@ export default {
         background: semantic("background"),
         foreground: semantic("foreground"),
         card: { DEFAULT: semantic("card"), foreground: semantic("card-foreground") },
-        primary: { DEFAULT: semantic("primary"), foreground: semantic("primary-foreground") },
+        primary: { DEFAULT: semantic("primary"), foreground: semantic("primary-foreground"), soft: semantic("primary-soft") },
         secondary: { DEFAULT: semantic("secondary"), foreground: semantic("secondary-foreground") },
         muted: { DEFAULT: semantic("muted"), foreground: semantic("muted-foreground") },
         destructive: { DEFAULT: semantic("destructive"), foreground: semantic("destructive-foreground") },
         border: semantic("border"),
         input: semantic("input"),
+        flash: semantic("flash"),
+        teal: { DEFAULT: semantic("teal"), foreground: semantic("teal-foreground") },
+        band: semantic("band"),
+        success: semantic("success"),
       },
       // Spacing steps (Space and rhythm): gap-item, px-margin, mt-group, pt-pause, …; mirrored as `space` in lib/theme.ts.
       spacing: { inline: "4px", stack: "8px", item: "12px", inset: "16px", margin: "20px", group: "32px", pause: "48px", hero: "96px" },
+      // Ubuntu, the website's face; one family per weight, since a custom font ignores fontWeight on a phone.
+      fontFamily: { ui: ["Ubuntu_400Regular"], "ui-medium": ["Ubuntu_500Medium"], "ui-bold": ["Ubuntu_700Bold"] },
       borderWidth: { hairline: hairlineWidth() },
       height: { hairline: hairlineWidth() },
       borderRadius: {

@@ -27,6 +27,7 @@
     "**/*.test.tsx",
     "**/__tests__/**",
     "**/*.web.ts",
-    "**/*.web.tsx"
+    "**/*.web.tsx",
+    "**/*_test.ts"
   ]
 }

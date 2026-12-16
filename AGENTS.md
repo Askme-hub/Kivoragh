@@ -7,3 +7,8 @@
 - Online payments use Moolre Mobile Money (USSD prompt + polling + signed webhook that re-checks status); order pricing is shared in online-order.server.ts so prices are always re-read from the database.
 - Handoff UI merges are presentation-only: preserve current queries and shopping/order handlers so older source snapshots cannot remove newer features.
 - Pickup stations (`pickup_*`, `seller_pickup_partnerships`) are read-only to clients; every write goes through SECURITY DEFINER `pickup_*` RPCs so status transitions, roles and admin history are enforced in the database.
+
+- The native phone app lives in `expo/` (Expo Router + NativeWind) with its own packages; it never imports from `src/` and the website never imports from `expo/`, so each builds alone. `mobile/` is the earlier Capacitor prototype and stays untouched.
+- Phone app tests are named `*_test.ts` and run with `bun test` inside `expo/`: the website's Vitest run picks up every `*.test.ts` in the repo and cannot load `bun:test`.
+- The phone app's tabs are defined once in `expo/lib/tabs.ts`, and its brand tokens in `expo/global.css` + `expo/lib/theme.ts` mirror `src/styles.css`, so the two apps cannot drift apart silently.
+- The phone app ships only public settings (`expo/lib/config.ts`); anything privileged goes through a server route that verifies the caller, never a key in the app.

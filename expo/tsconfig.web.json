@@ -16,6 +16,7 @@
     "**/*.test.ts",
     "**/*.test.tsx",
     "**/__tests__/**",
-    "lovable-native-globals.d.ts"
+    "lovable-native-globals.d.ts",
+    "**/*_test.ts"
   ]
 }

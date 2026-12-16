@@ -131,9 +131,10 @@ export function FloatingTabBar({
                   accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
                   onPress={onPress}
                   style={{
-                    minWidth: 76,
+                    // Five tabs fit a 390 pt phone only with narrower items.
+                    minWidth: routes.length > 4 ? 60 : 76,
                     minHeight: 44,
-                    paddingHorizontal: 14,
+                    paddingHorizontal: routes.length > 4 ? 4 : 14,
                     borderRadius: (BAR_HEIGHT - 8) / 2,
                     alignItems: "center",
                     justifyContent: "center",
@@ -176,7 +177,7 @@ export function FloatingTabBar({
                   </View>
                   <Text
                     numberOfLines={1}
-                    style={{ fontSize: 11, fontWeight: "600", color: tint }}
+                    style={{ fontSize: 11, fontFamily: "Ubuntu_500Medium", color: tint }}
                   >
                     {label}
                   </Text>

@@ -1,17 +1,21 @@
 {
   "expo": {
-    "name": "Your Dream Project",
+    "name": "Kivora",
     "slug": "p7ead7f49a03e492d8f25988581215054",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "p7ead7f49a03e492d8f25988581215054",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
-      "bundleIdentifier": "app.lovable.yourdreamproject.zdfwn2"
+      "bundleIdentifier": "shop.kivoragh.app"
     },
     "web": {
       "bundler": "metro",
@@ -24,10 +28,27 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash-mark.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#fbf5ec",
+          "dark": {
+            "image": "./assets/brand/splash-mark.png",
+            "backgroundColor": "#0d0806"
+          }
+        }
+      ]
     ],
     "android": {
-      "package": "app.lovable.yourdreamproject.zdfwn2"
+      "package": "shop.kivoragh.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "backgroundColor": "#ffffff"
+      }
     }
   }
 }
