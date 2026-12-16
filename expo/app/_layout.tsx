@@ -4,6 +4,7 @@ import "../global.css";
 import { Ubuntu_400Regular, Ubuntu_500Medium, Ubuntu_700Bold, useFonts } from "@expo-google-fonts/ubuntu";
 import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useLayoutEffect } from "react";
@@ -17,6 +18,7 @@ import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
+import { queryClient } from "../lib/catalog/hooks";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
@@ -83,6 +85,7 @@ export default function RootLayout() {
         <LovablePreviewErrorReporter>
           <LovablePreviewSafeArea>
             <LovableSimulatorGuard>
+              <QueryClientProvider client={queryClient}>
               <ThemeProvider value={navigationThemes[scheme]}>
                 <LovablePreviewTextSelection />
                 <ReduceMotionSync />
@@ -98,6 +101,7 @@ export default function RootLayout() {
                 </ExpandHost>
                 <ToastHost />
               </ThemeProvider>
+              </QueryClientProvider>
             </LovableSimulatorGuard>
           </LovablePreviewSafeArea>
         </LovablePreviewErrorReporter>

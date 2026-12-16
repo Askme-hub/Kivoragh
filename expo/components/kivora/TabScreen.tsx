@@ -7,6 +7,13 @@ import { Text } from "@/components/ui/Text";
 import { readable } from "@/lib/layout";
 import { space } from "@/lib/theme";
 
+/** The top and bottom padding a tab's scrolling content needs: the status bar where the tab bar does not give it, and the tab bar's own height. */
+export function useTabInsets(): { top: number; bottom: number } {
+  const insets = useSafeAreaInsets();
+  const clearance = useTabBarClearance();
+  return { top: (Platform.OS === "ios" ? 0 : insets.top) + space.item, bottom: clearance };
+}
+
 /** The scrolling ground of every tab: safe areas, tab bar clearance and the screen's title in one place. */
 export function TabScreen({ title, children }: { title?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();

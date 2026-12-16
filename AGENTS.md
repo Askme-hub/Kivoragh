@@ -12,3 +12,4 @@
 - Phone app tests are named `*_test.ts` and run with `bun test` inside `expo/`: the website's Vitest run picks up every `*.test.ts` in the repo and cannot load `bun:test`.
 - The phone app's tabs are defined once in `expo/lib/tabs.ts`, and its brand tokens in `expo/global.css` + `expo/lib/theme.ts` mirror `src/styles.css`, so the two apps cannot drift apart silently.
 - The phone app ships only public settings (`expo/lib/config.ts`); anything privileged goes through a server route that verifies the caller, never a key in the app.
+- The phone app reads the public catalogue straight from Lovable Cloud's data API through `expo/lib/catalog/rest.ts` with the publishable key only (the owner ruled out new website routes for it); its filters in `expo/lib/catalog/queries.ts` and price checks in `pricing.ts` mirror `src/lib/products.ts`, `catalogue-search.ts` and `pricing.ts`, so a change to the website's catalogue rules must be repeated there.

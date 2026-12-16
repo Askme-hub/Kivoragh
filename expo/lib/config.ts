@@ -1,5 +1,9 @@
 // Public, non-secret settings only. Keys and privileged work stay on the Kivora server.
 export const SITE_URL = "https://kivoragh.shop";
+// Lovable Cloud's public address and publishable key: the same pair the website ships to every browser.
+// They grant only what the database's access rules allow a signed-out visitor to read.
+export const BACKEND_URL = "https://c--dafce493-20b9-4c31-9710-e7ebf68a77d7-prod.lovable.cloud";
+export const BACKEND_PUBLIC_KEY = "sb_publishable_6zVbP_OZMESpjV5oYlRPSg_5_z1Vpw7";
 export const SUPPORT_PHONE = "025 757 3471";
 export const SUPPORT_WHATSAPP = "025 757 3471";
 export const SUPPORT_EMAIL = "support@kivoragh.shop";
