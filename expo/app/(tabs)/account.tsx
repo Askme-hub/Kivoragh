@@ -95,7 +95,7 @@ function AccountIdentity() {
     <View className="mx-item overflow-hidden rounded-card bg-card">
       <LinkRow symbol={{ ios: "shippingbox", android: "inventory_2" }} label="My orders" detail="Purchases and delivery updates" onPress={() => router.push({ pathname: "/customer-account", params: { section: "orders" } })} />
       <LinkRow separated symbol={{ ios: "mappin", android: "location_on" }} label="Saved delivery addresses" onPress={() => router.push({ pathname: "/customer-account", params: { section: "addresses" } })} />
-      <LinkRow separated symbol={{ ios: "heart", android: "favorite" }} label="Wishlist" detail="Saved on this device" onPress={() => router.push("/(tabs)/wishlist")} />
+      <LinkRow separated symbol={{ ios: "heart", android: "favorite" }} label="Wishlist" detail="Synced across devices" onPress={() => router.push("/(tabs)/wishlist")} />
       <RewardsLink key={auth.user.id} userId={auth.user.id}/>
       <LinkRow separated symbol={{ ios: "gear", android: "settings" }} label="Account settings" detail="Appearance and account security" onPress={() => router.push("/customer-settings")} />
     </View>
@@ -120,6 +120,7 @@ export default function AccountScreen() {
     </TabScreen>
   );
 }
+
 
 
 

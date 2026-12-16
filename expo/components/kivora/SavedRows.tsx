@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { formatPrice, type Product } from "@/lib/catalog/pricing";
 import { currentPrice, lineStatus, purchasable, type CartLine, type LiveStatus } from "@/lib/shopping/model";
 import { useShopping } from "@/lib/shopping/provider";
+import type { SavedProduct } from "@/lib/wishlist/native";
 import { RemotePhoto } from "./RemotePhoto";
 import { ShoppingIcon, WishButton } from "./ShoppingActions";
 
@@ -60,7 +61,7 @@ export function CartRow({ line, live, confirmed, checking, now }: { line: CartLi
     </View>
   </View>;
 }
-export function WishlistRow({ saved, live, confirmed, checking, now }: { saved: Product; live?: Product; confirmed: boolean; checking: boolean; now: number }) {
+export function WishlistRow({ saved, live, confirmed, checking, now }: { saved: SavedProduct; live?: Product; confirmed: boolean; checking: boolean; now: number }) {
   const shop = useShopping();
   const product = live ?? saved;
   const qty = shop.cart.find((x) => x.product.id === product.id)?.qty ?? 0;
@@ -74,7 +75,7 @@ export function WishlistRow({ saved, live, confirmed, checking, now }: { saved: 
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/product/[id]", params: { id: product.id } })}>
           <Text numberOfLines={2} className="font-ui-medium text-[15px] leading-[20px]">{product.name}</Text>
         </Pressable>
-        <ProductPrice product={product} confirmed={validPrice} />
+        {live||!saved.detailsUnavailable?<ProductPrice product={product} confirmed={validPrice} />:null}
         <Text className="text-[12px] text-muted-foreground">{!confirmed ? checking ? "Checking availability…" : "Availability unconfirmed" : !validPrice ? "Currently unavailable" : product.stock <= 0 ? "Out of stock" : food ? "Food ordering coming later" : "In stock"}</Text>
       </View>
       <WishButton product={product} />
@@ -90,3 +91,4 @@ export function ShoppingLoading() {
     <View className="flex-1 justify-center gap-stack"><View className="h-[16px] w-[85%] rounded-full bg-muted" /><View className="h-[14px] w-[55%] rounded-full bg-muted" /></View>
   </View>)}</View>;
 }
+

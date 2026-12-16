@@ -24,7 +24,7 @@ export function WishButton({ product }: { product: Product }) {
   const shop = useShopping();
   const saved = shop.wishlist.some((p) => p.id === product.id);
   return <ShoppingIcon symbol={saved ? "heart.fill" : "heart"} label={saved ? "Remove from wishlist" : "Save to wishlist"}
-    selected={saved} disabled={!shop.ready} onPress={() => shop.toggleWish(product)} />;
+    selected={saved} disabled={!shop.wishlistReady || shop.wishlistBusy} onPress={() => shop.toggleWish(product)} />;
 }
 export function QuickAdd({ product }: { product: Product }) {
   const shop = useShopping();
@@ -48,3 +48,4 @@ export function ProductActionBar({ product, confirmed }: { product: Product; con
     {shop.storageError ? <Text className="text-[12px] text-destructive">Device storage is unavailable. Changes may not survive closing the app.</Text> : null}
   </View>;
 }
+

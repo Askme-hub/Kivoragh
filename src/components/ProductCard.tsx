@@ -1,3 +1,4 @@
+import { useWishlist } from "@/lib/wishlist/provider";
 import { useAuth } from "@/hooks/use-auth";
 import { memo, useState } from "react";
 import { type Product, useShop } from "@/lib/store";
@@ -39,8 +40,8 @@ export const ProductCard = memo(function ProductCard({
   const { user } = useAuth();
   const own = !!user && product.sellerId === user.id;
   const qty = useShop((s) => s.cart.find((c) => c.product.id === product.id)?.qty ?? 0);
-  const wished = useShop((s) => s.wishlist.some((p) => p.id === product.id));
-  const toggleWishlist = useShop((s) => s.toggleWishlist);
+  const wishlist = useWishlist();
+  const wished = wishlist.items.some((p) => p.id === product.id);
   const addToCart = useShop((s) => s.addToCart);
   const updateQty = useShop((s) => s.updateQty);
   const stock = product.stock ?? 0;
@@ -84,9 +85,10 @@ export const ProductCard = memo(function ProductCard({
             product.name +
             (wished ? " from wishlist" : " to wishlist")
           }
-          onClick={() => {
-            toggleWishlist(product);
-            toast.success(wished ? "Removed from wishlist" : "Saved to wishlist");
+          disabled={!wishlist.ready || wishlist.busy}
+          onClick={async () => {
+            if(await wishlist.setSaved(product,!wished))toast.success(wished ? "Removed from wishlist" : "Saved to wishlist");
+            else toast.error("Could not confirm wishlist change. Please try again.");
           }}
           className={
             "product-card-wishlist absolute left-2 top-2 grid h-10 w-10 place-items-center rounded-full border bg-card/95 backdrop-blur-sm transition-transform hover:scale-105 " +
@@ -175,3 +177,4 @@ export const ProductCard = memo(function ProductCard({
     </article>
   );
 });
+

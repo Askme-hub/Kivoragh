@@ -1,3 +1,4 @@
+import { useWishlist } from "@/lib/wishlist/provider";
 import { ClientOnly, createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, Trash2, Phone } from "lucide-react";
 import { useSiteContent, telHref } from "@/lib/site-content";
@@ -31,9 +32,9 @@ function Cart(){
   const site=useSiteContent();
   const allCart=useShop(s=>s.cart);
   const {mode:requestedMode}=Route.useSearch();
-  const wishlist=useShop(s=>s.wishlist);
+  const savedItems=useWishlist();
+  const wishlist=savedItems.items;
   const remove=useShop(s=>s.removeFromCart);
-  const toggle=useShop(s=>s.toggleWishlist);
   const [going,setGoing]=useState(false);
   const lock=useRef(false);
   const quote=useShoppingQuotes(allCart.map(c=>c.product.id));
@@ -72,10 +73,14 @@ function Cart(){
     if(delta>0&&(!confirmed||!p||conflicts.has(id)||qty>(p.stock??0)))return;
     useShop.setState(s=>({cart:s.cart.map(c=>c.product.id===id?{product:p??c.product,qty}:c)}));
   };
-  const save=(p:Product)=>{
-    if(lock.current)return;
-    if(!useShop.getState().wishlist.some(w=>w.id===p.id))toggle(p);
-    remove(p.id);toast.success("Saved for later");
+  const save=async(p:Product)=>{
+    if(lock.current||!savedItems.ready||savedItems.busy)return;
+    const line=useShop.getState().cart.find(c=>c.product.id===p.id);
+    if(!line)return;
+    if(!wishlist.some(w=>w.id===p.id)&&!await savedItems.setSaved(p,true)){toast.error("Could not save item. It is still in your cart.");return;}
+    // Do not lose edits or remove a line replaced while the request was in flight.
+    if(useShop.getState().cart.find(c=>c.product.id===p.id)===line&&!lock.current){remove(p.id);toast.success("Saved for later");}
+    else toast.success("Saved to wishlist; cart unchanged");
   };
   const checkout=async()=>{
     if(lock.current||!cart.length||unavailable||!confirmed)return;
@@ -139,7 +144,7 @@ function Cart(){
                   <button type="button" disabled={going} onClick={()=>adjust(p.id,-1)} aria-label={"Decrease "+p.name+" quantity"} className="grid h-9 w-9 place-items-center rounded bg-primary text-primary-foreground disabled:opacity-50"><Minus size={17}/></button><span className="text-sm font-medium" aria-live="polite">{qty}</span><button type="button" disabled={going||qty>=(p.stock??0)} onClick={()=>adjust(p.id,1)} aria-label={"Increase "+p.name+" quantity"} className="grid h-9 w-9 place-items-center rounded bg-primary text-primary-foreground disabled:opacity-40"><Plus size={17}/></button>
                 </div>}
               </div>
-              <button type="button" disabled={going} onClick={()=>save(p)} className="min-h-9 px-2 text-xs text-primary">Save for later</button>
+              <button type="button" disabled={going||!savedItems.ready||savedItems.busy} onClick={()=>void save(p)} className="min-h-9 px-2 text-xs text-primary">Save for later</button>
             </article>;
           })}</div>
         </section>)}
@@ -150,7 +155,7 @@ function Cart(){
         <div className="flex items-center gap-4">{site.phone_primary?<a href={telHref(site.phone_primary)} aria-label="Call to order" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-border text-primary"><Phone size={23}/></a>:<Link to="/help" aria-label="Shopping help" className="grid h-12 w-12 shrink-0 place-items-center rounded border border-border text-primary"><Phone size={23}/></Link>}<button type="button" onClick={()=>void checkout()} disabled={going||!cart.length||!confirmed||unavailable} className="reference-shopping-action min-h-12 flex-1 rounded bg-primary px-3 text-base font-bold text-primary-foreground">{going?"Checking your cart…":"Checkout"}</button></div>
         {cart.length>0&&<p className="mt-2 text-xs text-muted-foreground">Delivery and final prices confirmed at checkout.</p>}
       </section>
-      {wishlist.length>0&&<section className="reference-cart-wishlist bg-card p-4"><div className="mb-2 flex items-center justify-between"><h2 className="text-base font-medium">Wishlist ({wishlist.length})</h2><Link to="/wishlist" className="text-base font-bold text-primary">See All</Link></div><div className="grid grid-cols-2 gap-3">{wishlist.slice(0,4).map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="min-w-0"><div className="relative aspect-square overflow-hidden"><ShoppingItemPhoto key={p.image} src={p.image} alt={p.name}/></div><p className="line-clamp-1 text-sm">{p.name}</p><p className="text-lg font-medium">{formatGHC(p.price)}</p><span className="block text-[10px] text-muted-foreground">Saved price · verify on product page</span><span className="mt-2 flex min-h-10 items-center justify-center rounded bg-primary text-sm font-bold text-primary-foreground">View product</span></Link>)}</div></section>}
+      {wishlist.length>0&&<section className="reference-cart-wishlist bg-card p-4"><div className="mb-2 flex items-center justify-between"><h2 className="text-base font-medium">Wishlist ({wishlist.length})</h2><Link to="/wishlist" className="text-base font-bold text-primary">See All</Link></div><div className="grid grid-cols-2 gap-3">{wishlist.slice(0,4).map(p=><Link key={p.id} to="/products/$id" params={{id:p.id}} className="min-w-0"><div className="relative aspect-square overflow-hidden"><ShoppingItemPhoto key={p.image} src={p.image} alt={p.name}/></div><p className="line-clamp-1 text-sm">{p.name}</p>{Number.isFinite(p.price)?<><p className="text-lg font-medium">{formatGHC(p.price)}</p><span className="block text-[10px] text-muted-foreground">Saved price · verify on product page</span></>:<span className="text-xs text-muted-foreground">Details unavailable</span>}<span className="mt-2 flex min-h-10 items-center justify-center rounded bg-primary text-sm font-bold text-primary-foreground">View product</span></Link>)}</div></section>}
       {!wishlist.length&&mode==="marketplace"&&suggestions.length>0&&<section className="bg-card p-4"><h2 className="mb-2 text-base font-medium">More to explore</h2><div className="grid grid-cols-2 gap-2">{suggestions.slice(0,4).map(p=><ProductCard key={p.id} product={p}/>)}</div></section>}
     </div>
     <div className="hidden md:block">
@@ -192,7 +197,7 @@ function Cart(){
                 <span className="text-sm font-bold">{formatGHC(p.price*qty)}</span>
               </div>
               <div className="mt-1 flex flex-wrap justify-between gap-1">
-                <button type="button" disabled={going} onClick={()=>save(p)} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary disabled:opacity-50"><Heart size={15}/> Save for later</button>
+                <button type="button" disabled={going||!savedItems.ready||savedItems.busy} onClick={()=>void save(p)} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary disabled:opacity-50"><Heart size={15}/> Save for later</button>
                 <button type="button" disabled={going} onClick={()=>{remove(p.id);toast.success("Item removed");}} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-muted-foreground disabled:opacity-50"><Trash2 size={15}/> Remove</button>
               </div>
             </article>;
@@ -218,3 +223,4 @@ function Cart(){
     </div>
   </>;
 }
+
