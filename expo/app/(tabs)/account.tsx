@@ -83,8 +83,14 @@ function AccountIdentity() {
             <Text className="flex-1 text-[13px] text-muted-foreground">{data?.phone_verified_at && phone ? "Phone verified" : "Phone verification is required for some orders."}</Text>
           </View>
         </View>}
-      <Button variant="tinted" onPress={() => openSite("/account")}>Manage profile on website</Button>
-      <Text className="text-[12px] leading-[17px] text-muted-foreground">Website sign-in may be required. Cart and wishlist remain saved on this device.</Text>
+      <Button variant="tinted" onPress={() => router.push({ pathname: "/customer-account", params: { section: "profile" } })}>Edit profile</Button>
+    </View>
+    <View className="mx-item overflow-hidden rounded-card bg-card">
+      <LinkRow symbol={{ ios: "shippingbox", android: "inventory_2" }} label="My orders" detail="Purchases and delivery updates" onPress={() => router.push({ pathname: "/customer-account", params: { section: "orders" } })} />
+      <LinkRow separated symbol={{ ios: "mappin", android: "location_on" }} label="Saved delivery addresses" onPress={() => router.push({ pathname: "/customer-account", params: { section: "addresses" } })} />
+      <LinkRow separated symbol={{ ios: "heart", android: "favorite" }} label="Wishlist" detail="Saved on this device" onPress={() => router.push("/(tabs)/wishlist")} />
+      <LinkRow separated symbol={{ ios: "gift", android: "redeem" }} label="Rewards & referrals" detail="Manage on website" onPress={() => openSite("/referrals")} />
+      <LinkRow separated symbol={{ ios: "gear", android: "settings" }} label="Account settings" detail="Manage security on website" onPress={() => openSite("/settings")} />
     </View>
     <View className="mx-item overflow-hidden rounded-card bg-card">
       <Button variant="ghost" disabled={busy} className={busy ? "opacity-60" : ""} onPress={() => void signOut()}>{busy ? "Signing out…" : "Sign out of this device"}</Button>
@@ -107,3 +113,4 @@ export default function AccountScreen() {
     </TabScreen>
   );
 }
+

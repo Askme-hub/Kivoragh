@@ -21,3 +21,11 @@
 - [ ] Publish the website so installed apps can reach the phone sign-in service — waits on owner
 - [ ] Real sign-in on a phone with an existing account (phone, Google) — waits on owner testing
 - [ ] Continue with Apple in the phone app — not available in Lovable phone apps yet
+
+
+## Phone app Phase 5A — Customer account
+- [x] Native customer account hub and display-name editor (existing profile RLS; no authentication changes).
+- [x] Native paginated order history and recorded status updates, including food status and refund precedence.
+- [x] Native read-only saved delivery addresses.
+- [ ] Verify native build and real customer account reads/updates in Mobile Beta before release.
+- [ ] Native address editing, phone verification, rewards/referrals and wishlist synchronization; existing website actions or on-device wishlist remain available until implemented.
