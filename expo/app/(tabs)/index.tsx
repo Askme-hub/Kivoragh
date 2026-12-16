@@ -62,11 +62,14 @@ export default function HomeScreen(){
   const all=categories.data??[];
   const priorities=["phones-tablets","fashion","home-office","electronics","groceries"];
   const featured=[...all.filter(c=>priorities.includes(c.slug)).sort((a,b)=>priorities.indexOf(a.slug)-priorities.indexOf(b.slug)),...all.filter(c=>!priorities.includes(c.slug))].slice(0,3);
-  return <View className="flex-1 bg-card">
-    <ShopHeader/>
-    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}
-      contentContainerStyle={[readable,{paddingTop:space.stack,paddingBottom:bottom+space.group,gap:space.item}]}
-      refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.primary} colors={[colors.primary]}/>}>
+  // Virtualize the vertical collection list. A Quick view should not mount every
+  // product rail and its rating queries before the first screen is visible.
+  type HomeSection = {key:string;kind:"flash"|"latest"|"categories"} | {key:string;kind:"collection";category:Category;index:number};
+  const sections:HomeSection[]=[
+    {key:"flash",kind:"flash"},{key:"latest",kind:"latest"},{key:"categories",kind:"categories"},
+    ...featured.map((category,index)=>({key:category.id,kind:"collection" as const,category,index}))
+  ];
+  const header=<View className="gap-item pb-item">
       <Pressable accessibilityRole="button" accessibilityLabel={"Call Kivora "+SUPPORT_PHONE} onPress={()=>openExternal(telHref(SUPPORT_PHONE))} className="mx-item flex-row items-center gap-stack rounded-[12px] bg-muted px-item py-stack">
         <SymbolView {...symbolProps("phone")} size={18} tintColor={colors.primary}/>
         <Text className="flex-1 font-ui-bold text-[14px] leading-[20px]">Call to order: {SUPPORT_PHONE}</Text>
@@ -82,11 +85,24 @@ export default function HomeScreen(){
           <EssentialTile kind="food" title="Kivora Food" caption="Order local food" color="#936021" onPress={()=>router.push("/food")}/>
         </ScrollView>
       </View>
-      <FlashBand/>
-      <Collection title="New on Kivora" subtitle="Latest products from local sellers" tone="ink"/>
-      <CategoryStrip categories={all} pending={categories.isPending} failed={categories.isError&&!all.length} retry={()=>void categories.refetch()}/>
-      {featured.map((c,i)=><Collection key={c.id} title={c.name} category={c.name} tone={i===1?"orange":"light"}/>)}
-      <Button variant="tinted" className="mx-item min-h-[48px]" onPress={()=>router.push("/products")}>Browse all products</Button>
-    </ScrollView>
+  </View>;
+  return <View className="flex-1 bg-card">
+    <ShopHeader/>
+    <FlatList<HomeSection>
+      className="flex-1" data={sections} keyExtractor={section=>section.key}
+      initialNumToRender={2} maxToRenderPerBatch={1} windowSize={3} removeClippedSubviews={false}
+      ListHeaderComponent={header}
+      renderItem={({item})=>{
+        if(item.kind==="flash")return <FlashBand/>;
+        if(item.kind==="latest")return <Collection title="New on Kivora" subtitle="Latest products from local sellers" tone="ink"/>;
+        if(item.kind==="categories")return <CategoryStrip categories={all} pending={categories.isPending} failed={categories.isError&&!all.length} retry={()=>void categories.refetch()}/>;
+        if(item.kind==="collection")return <Collection title={item.category.name} category={item.category.name} tone={item.index===1?"orange":"light"}/>;
+        return null;
+      }}
+      ItemSeparatorComponent={()=> <View style={{height:space.item}}/>}
+      ListFooterComponent={<Button variant="tinted" className="mx-item mt-item min-h-[48px]" onPress={()=>router.push("/products")}>Browse all products</Button>}
+      contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}
+      contentContainerStyle={[readable,{paddingTop:space.stack,paddingBottom:bottom+space.group}]}
+      refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.primary} colors={[colors.primary]}/>}/>
   </View>;
 }
