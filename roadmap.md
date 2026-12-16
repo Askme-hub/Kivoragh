@@ -51,5 +51,8 @@
 - [x] Native signed-in phone verification screen; only authenticated SMS request and verification actions enabled alongside existing sign-in. Registration/reset remain disabled.
 - [ ] Verify build, publish service and test with owner's real SMS/account (no test SMS sent during development).
 - [x] Owner approved shared wishlist schema; SQL prepared in `docs/sql/customer-wishlist.sql`.
-- [ ] Owner applies and verifies migration; then connect both clients, with explicit import of former local saved items and account isolation. Until then no wishlist behavior changes.
+- [x] Owner applied and verified the migration: all six checks true (RLS, signed-in operations, anonymous blocked, update blocked, three policies, phone verification RPC).
+- [x] Website and phone share account wishlist membership using authenticated, user-filtered REST requests; guest lists remain local and separate. Explicit import clears acknowledged local favourites only.
+- [ ] Verify both production builds in Lovable; publish website changes and test same-account add/remove in both directions, guest isolation, and account switching. No real customer records were accessed during code tests.
 - [ ] Native profile image picker and remaining security settings; website remains available.
+

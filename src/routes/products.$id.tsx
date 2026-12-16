@@ -1,3 +1,4 @@
+import { useWishlist } from "@/lib/wishlist/provider";
 import { useAuth } from "@/hooks/use-auth";
 import { resolveRegionalDelivery, formatDeliveryDate } from "@/lib/regional-delivery";
 import { useSellerDelivery } from "@/lib/seller-delivery";
@@ -110,9 +111,9 @@ function ProductDetails() {
   const avgRating=reviewData?.avg??null;
   const addToCart = useShop((s) => s.addToCart);
   const updateQty = useShop((s) => s.updateQty);
-  const toggleWishlist = useShop((s) => s.toggleWishlist);
+  const wishlist = useWishlist();
   useEffect(() => { if (data?.id) trackViewed(data.id); }, [data?.id]);
-  const wished = useShop((s) => (data ? s.wishlist.some((w) => w.id === data.id) : false));
+  const wished = !!data && wishlist.items.some(w=>w.id===data.id);
   const cartQty = useShop((s) => (data ? s.cart.find((c) => c.product.id === data.id)?.qty ?? 0 : 0));
 
   if (router.state.isLoading && !data) return <ProductSkeleton />;
@@ -143,9 +144,10 @@ function ProductDetails() {
   const wishlistButton = (
     <button
       type="button"
-      onClick={() => {
-        toggleWishlist(product);
-        toast.success(wished ? "Removed from wishlist" : "Added to wishlist");
+      disabled={!wishlist.ready || wishlist.busy}
+      onClick={async () => {
+        if(await wishlist.setSaved(product,!wished))toast.success(wished ? "Removed from wishlist" : "Added to wishlist");
+        else toast.error("Could not confirm wishlist change. Please try again.");
       }}
       aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
       aria-pressed={wished}
@@ -374,3 +376,4 @@ function RelatedProducts({category,productId}:{category:string;productId:string}
     {!enabled||isPending?<div aria-hidden="true" className="h-36 rounded bg-muted"/>:isError&&!related.length?<button type="button" onClick={()=>void refetch()} className="min-h-11 text-sm font-semibold text-primary">Retry products</button>:<div className="flex snap-x gap-2 overflow-x-auto pb-2 scrollbar-none">{related.map(p=><div key={p.id} className="w-[calc(50%_-_4px)] min-w-[136px] max-w-[210px] shrink-0 snap-start"><ProductCard product={p}/></div>)}</div>}
   </section>;
 }
+

@@ -28,6 +28,7 @@ import { themeInitScript } from "@/lib/theme";
 import { registerServiceWorker } from "@/lib/register-sw";
 import { useEffect } from "react";
 import { AuthProvider } from "@/hooks/use-auth";
+import { WishlistProvider } from "@/lib/wishlist/provider";
 import { OfflineScreen } from "@/components/OfflineScreen";
 import { InstallSheet, InstalledNotificationPrompt } from "@/components/InstallSheet";
 import { CompleteAccountPrompt } from "@/components/CompleteAccountPrompt";
@@ -191,6 +192,7 @@ function RootComponent() {
       <Preloader enabled={!workspace && path === "/"} />
       <RouteProgress />
       <AuthProvider>
+      <WishlistProvider>
       <LiveStockSync />
       <div className={workspace ? "min-h-screen flex flex-col bg-background" : "storefront-shell min-h-dvh flex flex-col bg-background"}>
         {!workspace && <StorefrontMobileHeader />}
@@ -210,6 +212,7 @@ function RootComponent() {
       {!workspace && path === "/account" && <InstalledNotificationPrompt />}
       {!workspace && <CompleteAccountPrompt />}
       <Toaster position="top-center" />
+      </WishlistProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
@@ -219,3 +222,4 @@ function LiveStockSync() {
   useLiveStock();
   return null;
 }
+
