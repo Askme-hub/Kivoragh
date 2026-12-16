@@ -41,7 +41,7 @@ export function loginError(error: unknown): string {
   if (e?.code === "email_not_confirmed") return "Confirm your email before signing in.";
   if (e?.status === 429 || e?.code === "over_request_rate_limit") return "Too many attempts. Please wait and try again.";
   if (e?.name === "AuthRetryableFetchError" || e?.status === 0 || (typeof e?.status === "number" && e.status >= 500)) return "Kivora could not be reached. Check your connection and try again.";
-  return "Could not sign in. Check your details. If you registered with email, use your email address.";
+  return "Could not sign in. Check your phone number or email and your password.";
 }
 export function registrationError(error: unknown): string {
   const e = error as { code?: unknown; status?: unknown; name?: unknown } | null;

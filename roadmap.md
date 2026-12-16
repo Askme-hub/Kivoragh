@@ -14,3 +14,10 @@
 - [x] Mobile navigation and menu — integrated in the friend UI merge; browser QA pending
 - [x] Account and order pages, preserving live features — integrated; regression QA pending
 - [ ] Check phone, desktop and dark appearance — requires browser/device QA
+
+## Phone app Phase 4B
+- [x] Continue with Google in the phone app (one shared session)
+- [x] Phone sign-in service `/api/public/mobile-auth` added from mobile/auth-backend-activation (owner approved 2026-12-16)
+- [ ] Publish the website so installed apps can reach the phone sign-in service — waits on owner
+- [ ] Real sign-in on a phone with an existing account (phone, Google) — waits on owner testing
+- [ ] Continue with Apple in the phone app — not available in Lovable phone apps yet

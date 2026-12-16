@@ -4,11 +4,14 @@ import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type TextInputProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GoogleButton } from "@/components/kivora/GoogleButton";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { lovable, NativeSignInError } from "@/integrations/lovable";
 import { authClient } from "@/lib/auth/client";
-import { loginError, registrationError, signInEmail, validateRegistration, type Registration } from "@/lib/auth/identity";
+import { loginError, normalizePhone, registrationError, signInEmail, validateRegistration, type Registration } from "@/lib/auth/identity";
+import { requestPhoneSession } from "@/lib/auth/phone-login";
 import { useAuth } from "@/lib/auth/provider";
 import { SITE_URL } from "@/lib/config";
 import { useScreenHeader } from "@/lib/header";
@@ -108,7 +111,14 @@ export default function SignInScreen() {
         if (!data.session) { setSent(registration.email); return; }
         toast.show({ message: "Welcome to Kivora", symbol: "checkmark.circle" });
       } else {
-        const { error } = await authClient.signInWithPassword({ email: email!, password });
+        // A phone number goes to Kivora's sign-in service, which finds the account that owns it as the website does.
+        const phoneNumber = identifier.includes("@") ? null : normalizePhone(identifier);
+        const viaPhone = phoneNumber ? await requestPhoneSession(phoneNumber, password) : null;
+        if (viaPhone?.kind === "refused") throw { status: viaPhone.status };
+        const { error } = viaPhone?.kind === "session"
+          ? await authClient.setSession({ access_token: viaPhone.access_token, refresh_token: viaPhone.refresh_token })
+          // Service out of reach: phone-only accounts can still sign in directly.
+          : await authClient.signInWithPassword({ email: email!, password });
         if (error) throw error;
         if (!mounted.current) return;
         setPassword("");
@@ -117,6 +127,26 @@ export default function SignInScreen() {
       accountRoute();
     } catch (error) {
       if (mounted.current) setMessage(signup ? registrationError(error) : loginError(error));
+    } finally { submitting.current = false; if (mounted.current) setBusy(false); }
+  };
+
+  const google = async () => {
+    if (submitting.current || auth.status === "loading" || auth.status === "signed-in") return;
+    submitting.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await lovable.auth.signInWithOAuth("google");
+      if (!mounted.current || result.redirected) return;
+      if (result.error) {
+        // Closing the browser is a choice, not a failure.
+        if (!(result.error instanceof NativeSignInError && result.error.code === "cancelled")) setMessage("Google sign-in did not complete. Please try again.");
+        return;
+      }
+      toast.show({ message: "Signed in to Kivora", symbol: "checkmark.circle" });
+      accountRoute();
+    } catch {
+      if (mounted.current) setMessage("Google sign-in did not complete. Please try again.");
     } finally { submitting.current = false; if (mounted.current) setBusy(false); }
   };
 
@@ -161,9 +191,17 @@ export default function SignInScreen() {
             className={`min-h-[52px] ${busy || auth.status === "loading" || (signup && !agreed) ? "opacity-60" : ""}`} onPress={() => void submit()}>
             {busy ? signup ? "Creating account…" : "Signing in…" : signup ? "Create account" : "Sign in"}
           </Button>
-          {!signup ? <Text className="text-[12px] leading-[18px] text-muted-foreground">For phone-only accounts, enter your registered phone number. If you registered with an email, use that email.</Text> : null}
+          {!signup ? <Text className="text-[12px] leading-[18px] text-muted-foreground">Use the phone number or email on your Kivora account.</Text> : null}
           <TextLink disabled={busy} label={signup ? "Already registered? Sign in" : "New to Kivora? Create an account"} onPress={() => switchMode(signup ? "login" : "signup")} />
         </View>}
+      {!sent && auth.status !== "signed-in" ? <View className="mt-item gap-item">
+        <View className="flex-row items-center gap-stack">
+          <View className="h-px flex-1 bg-border" />
+          <Text className="text-[13px] leading-[18px] text-muted-foreground">or</Text>
+          <View className="h-px flex-1 bg-border" />
+        </View>
+        <GoogleButton disabled={busy || auth.status === "loading"} onPress={() => void google()} />
+      </View> : null}
       {!sent && auth.status !== "signed-in" ? <View className="mt-item gap-inline">
         <TextLink disabled={busy} label={signup ? "Register with only a phone number on Kivora's website" : "Other sign-in methods on Kivora's website"} onPress={() => openSite("/login")} />
         <Text className="text-center text-[12px] leading-[18px] text-muted-foreground">Website sign-ins are separate from this app. You can return here to use your email or phone-only account.</Text>

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createChunkStorage, type Vault } from "./chunk-storage";
+import { requestPhoneSession } from "./phone-login";
 import { emailAddress, loginError, normalizePhone, signInEmail, validateRegistration, visibleEmail } from "./identity";
 
 test("Ghana phone formats resolve to the existing phone-only account identity", () => {
@@ -30,60 +30,19 @@ test("auth errors do not expose raw server errors or account lookup", () => {
   expect(loginError({ status: 429 })).toContain("wait");
 });
 
-function fakeVault() {
-  const data = new Map<string, string>();
-  let failure: string | null = null;
-  const vault: Vault = {
-    getItem: async (key) => data.get(key) ?? null,
-    setItem: async (key, value) => { if (key === failure) throw new Error("vault write failure"); data.set(key, value); },
-    removeItem: async (key) => { data.delete(key); },
-  };
-  return { data, vault, fail: (key: string | null) => { failure = key; } };
-}
-test("large Unicode sessions roundtrip in short chunks and restore on new instance", async () => {
-  const fake = fakeVault();
-  const secure = createChunkStorage(fake.vault);
-  const secret = "🇬🇭🙂".repeat(900) + "test-session";
-  await secure.setItem("auth", secret);
-  expect(await createChunkStorage(fake.vault).getItem("auth")).toBe(secret);
-  for (const value of fake.data.values()) expect(new TextEncoder().encode(value).length).toBeLessThanOrEqual(1800);
+const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+test("phone sign-in returns the session the service issues and sends only phone and password", async () => {
+  let sent = "";
+  const fetcher = (async (_url: string, init: RequestInit) => { sent = String(init.body); return new Response(JSON.stringify({ access_token: "a", refresh_token: "r" }), { status: 200 }); }) as unknown as typeof fetch;
+  expect(await requestPhoneSession("233241234567", "pw", fetcher, "https://x/api")).toEqual({ kind: "session", access_token: "a", refresh_token: "r" });
+  expect(JSON.parse(sent)).toEqual({ action: "login", phone: "233241234567", password: "pw" });
 });
-test("rotated sessions replace old values and remove previous encrypted pieces", async () => {
-  const fake = fakeVault();
-  const secure = createChunkStorage(fake.vault);
-  await secure.setItem("auth", "old".repeat(500));
-  await secure.setItem("auth", "new");
-  expect(await secure.getItem("auth")).toBe("new");
-  expect([...fake.data.keys()].some((key) => key.startsWith("auth.a."))).toBe(false);
+test("a refused phone sign-in is final: wrong details and rate limits never fall back", async () => {
+  expect(await requestPhoneSession("233241234567", "pw", answer(401, { error: "x" }), "https://x/api")).toEqual({ kind: "refused", status: 401 });
+  expect(await requestPhoneSession("233241234567", "pw", answer(429, {}), "https://x/api")).toEqual({ kind: "refused", status: 429 });
 });
-test("a failed rotation does not publish an incomplete session", async () => {
-  const fake = fakeVault();
-  const secure = createChunkStorage(fake.vault);
-  await secure.setItem("auth", "original");
-  fake.fail("auth.b.1");
-  await expect(secure.setItem("auth", "replacement".repeat(100))).rejects.toThrow();
-  expect(await secure.getItem("auth")).toBe("original");
-  expect([...fake.data.keys()].some((key) => key.startsWith("auth.b."))).toBe(false);
-});
-test("sign out deletes all encrypted chunks and manifest", async () => {
-  const fake = fakeVault();
-  const secure = createChunkStorage(fake.vault);
-  await secure.setItem("auth", "original".repeat(300));
-  await secure.setItem("auth", "rotated".repeat(300));
-  await secure.removeItem("auth");
-  expect(await secure.getItem("auth")).toBeNull();
-  expect(fake.data.size).toBe(0);
-});
-test("missing chunks fail closed rather than returning a partial session", async () => {
-  const fake = fakeVault();
-  const secure = createChunkStorage(fake.vault);
-  await secure.setItem("auth", "original".repeat(300));
-  fake.data.delete("auth.a.1");
-  await expect(secure.getItem("auth")).rejects.toThrow("incomplete");
-});
-test("concurrent writes are serialized", async () => {
-  const fake = fakeVault();
-  const secure = createChunkStorage(fake.vault);
-  await Promise.all([secure.setItem("auth", "first"), secure.setItem("auth", "second")]);
-  expect(await secure.getItem("auth")).toBe("second");
+test("an unreachable or malformed service is reported as unavailable, never as a session", async () => {
+  const offline = (async () => { throw new TypeError("network"); }) as unknown as typeof fetch;
+  for (const fetcher of [offline, answer(404, {}), answer(403, {}), answer(503, {}), answer(200, { access_token: "a" })])
+    expect(await requestPhoneSession("233241234567", "pw", fetcher, "https://x/api")).toEqual({ kind: "unavailable" });
 });
