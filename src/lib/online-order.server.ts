@@ -12,17 +12,19 @@ export type OnlineOrderInput = {
   food_order?: { scheduled_for?: string | null };
 };
 
-export async function createPendingOnlineOrder(userId: string, data: OnlineOrderInput) {
+/** Shared authoritative calculation; no order or provider writes. */
+export async function priceOnlineOrder(userId: string, data: OnlineOrderInput, mobileSellerId?: string) {
     // Re-price every item from the database (never trust client prices)
     if (data.items.some((i) => !i.product_id) || new Set(data.items.map(i=>i.product_id)).size !== data.items.length) throw new Error("Invalid or duplicate cart item");
     const { data: dbProds, error: productError } = await supabaseAdmin
-      .from("storefront_product_prices").select("id, name, price, old_price, image_url, stock, approval_status, regular_price, price_status, promotion_ends_at")
+      .from("storefront_product_prices").select("id, name, price, old_price, image_url, stock, approval_status, regular_price, price_status, promotion_ends_at, seller_id, product_type")
       .in("id", data.items.map((i) => i.product_id!));
     if(productError)throw new Error("Could not verify product prices. Please try again.");
     const pmap = new Map((dbProds ?? []).map((p) => [p.id, p]));
     data = { ...data, items: data.items.map((i) => {
       const p = pmap.get(i.product_id!);
       if (!p || p.approval_status !== "approved") throw new Error(`${i.name} is no longer available`);
+      if(mobileSellerId&&(p.seller_id!==mobileSellerId||p.seller_id===userId||p.product_type!=="marketplace"))throw new Error("Product seller or category changed.");
       if(!validStorefrontPrice(p))throw new Error("Product pricing unavailable. Please return to your cart.");
       if (p.stock < i.qty) throw new Error(`Only ${p.stock} unit(s) left for ${p.name}`);
       const price=p.price;
@@ -31,7 +33,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     }) };
 
     // Validate food seller ownership, opening hours and scheduling on the server.
-    const { validateFoodCheckout, saveFoodOrderDetails } = await import("./food-orders.server");
+    const { validateFoodCheckout } = await import("./food-orders.server");
     const foodOrderDetails = await validateFoodCheckout(supabaseAdmin, data.items, data.delivery, data.food_order);
 
     // server-side total (don't trust client)
@@ -55,13 +57,15 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
         .in("id", productIds);
       if(sellerLookupError)throw new Error("Could not verify delivery sellers");
       const sellerIds = [...new Set((prods ?? []).map((p) => p.seller_id).filter(Boolean))] as string[];
+      if(mobileSellerId&&(prods?.length!==productIds.length||sellerIds.length!==1||sellerIds[0]!==mobileSellerId||prods?.some(p=>p.seller_id!==mobileSellerId)))throw new Error("Product seller changed.");
       if(data.delivery.delivery_type==="pickup"&&(sellerIds.length!==1||prods?.length!==productIds.length||prods?.some(p=>!p.seller_id)))throw new Error("Pickup requires products from one seller. Choose door delivery or separate your cart.");
       if (sellerIds.length > 0) {
         const { data: sellers, error: deliveryError } = await supabaseAdmin
           .from("seller_profiles")
-          .select("user_id, door_delivery_fee, pickup_enabled, pickup_fee, pickup_station, pickup_latitude, pickup_longitude")
+          .select("user_id, status, door_delivery_fee, pickup_enabled, pickup_fee, pickup_station, pickup_latitude, pickup_longitude")
           .in("user_id", sellerIds);
         if(deliveryError||sellers?.length!==sellerIds.length)throw new Error("Could not verify seller delivery settings");
+        if(mobileSellerId&&(sellerIds.length!==1||sellerIds[0]!==mobileSellerId||sellers?.[0]?.status!=="approved"))throw new Error("Seller changed or is no longer approved.");
         if (sellers && sellers.length > 0) {
           if (data.delivery.delivery_type === "pickup") {
             const seller=sellers[0];
@@ -98,6 +102,13 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     if(data.expected_order_total!==undefined&&Math.round(total*100)!==Math.round(data.expected_order_total*100))throw new Error("Order total changed. Review your cart and delivery fees before confirming.");
     if (total <= 0) throw new Error("Invalid cart total");
 
+    return { data, total, itemCount, shipping, discount, destination, estimatedDate, zones, foodOrderDetails };
+}
+
+/** The optional ID is reserved by a trusted server-side payment attempt, never a client. */
+export async function createPendingOnlineOrder(userId: string, input: OnlineOrderInput, reservedOrderId?: string, mobileSellerId?: string) {
+    const { data, total, itemCount, shipping, discount, destination, estimatedDate, zones, foodOrderDetails } = await priceOnlineOrder(userId, input, mobileSellerId);
+    const { saveFoodOrderDetails } = await import('./food-orders.server');
     // fetch user email
     const { data: profile } = await supabaseAdmin
       .from("profiles").select("email").eq("id", userId).maybeSingle();
@@ -107,6 +118,7 @@ export async function createPendingOnlineOrder(userId: string, data: OnlineOrder
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .insert({
+        ...(reservedOrderId ? { id: reservedOrderId } : {}),
         user_id: userId,
         total,
         item_count: itemCount,

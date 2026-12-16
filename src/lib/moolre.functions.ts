@@ -116,6 +116,7 @@ export const submitMoolreOtp = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { moolreCollect } = await import("./moolre.server");
     const order = await ownOrder(data.order_id, context.userId);
+    if (order.payment_reference?.startsWith("KV-MOB-")) throw new Error("Resume this payment in the Kivora mobile app.");
     if (order.status === "cancelled" || order.payment_status === "failed" || order.payment_method !== "online") throw new Error("This payment request is closed. Check order status or contact support before paying again.");
     if (order.payment_status === "paid") return { next: "paid" as const };
     if (order.payment_status !== "pending") throw new Error("Payment request is no longer pending.");

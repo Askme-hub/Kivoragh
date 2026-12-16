@@ -73,3 +73,10 @@
 - [x] Configured regional fee and Ghana delivery date; legacy fee only if a live zone can be resolved. Missing data fails closed. Estimated undiscounted subtotal plus shipping, not an authoritative payment quote.
 - [ ] Owner to test in Mobile Beta and on a phone with actual delivery settings and saved addresses.
 - [ ] Native final quote, coupons, credit, eligibility, COD and Moolre order/payment integration, confirmation and recovery. No order or payment is created in this stage; dedicated pickup partnerships remain disabled.
+
+## Phone app Phase 6B — Mobile Money integration (release gated)
+- [x] Native MoMo network selection, authoritative read-only quote, customer-bound payment recovery and order confirmation UI.
+- [x] Private idempotent payment-attempt ledger SQL prepared at `docs/sql/mobile-payment-attempts.sql`; no database access from customers and disabled by default.
+- [x] Server route `/api/public/mobile-payment`: verified session and phone, authoritative item/address/seller/total checks, one active native request per customer, bounded OTP and status-only reconciliation. Ordinary website order pricing and verified finalization are shared.
+- [ ] Apply the migration and confirm all SQL checks; publish website route without enabling the gate. Test server-side quote and availability in Mobile Beta.
+- [ ] Sandbox/staging end-to-end payment, interruption and concurrent website/native checkout review; owner approval required before enabling live collections. No Moolre payment or OTP sent during development. Vouchers, store credit, COD, grouped and food checkout remain deferred in the native app.

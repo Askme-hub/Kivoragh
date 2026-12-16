@@ -6,6 +6,8 @@ import {SymbolView} from "expo-symbols";
 import {Button} from "@/components/ui/Button";
 import {Text} from "@/components/ui/Text";
 import {RemotePhoto} from "@/components/kivora/RemotePhoto";
+import {CheckoutPayment} from "@/components/kivora/CheckoutPayment";
+import type {NativeQuote} from "@/lib/payment/model";
 import {useAuth} from "@/lib/auth/provider";
 import {useAddresses} from "@/lib/account/data";
 import {formatPrice} from "@/lib/catalog/pricing";
@@ -65,6 +67,7 @@ function Review({userId}:{userId:string}){
   const quote=data&&selected&&addressFresh?(method==="door"?quoteDoor(data,selected.region,live.now):quotePickup(data)):null;
   const total=basket.ok&&quote?.kind==="ready"?estimatedTotal(basket.subtotal,quote.fee):null;
   const ready=shop.ready&&basket.ok&&total!==null;
+  const paymentQuote:NativeQuote|null=ready&&basket.ok&&total!==null&&selected?.updated_at&&data&&basket.items.every(i=>i.qty<=99)?{address_id:selected.id,address_updated_at:selected.updated_at,method,pickup_station:method==='pickup'?data.seller.pickup_station:null,expected_total:total,items:basket.items.map(i=>({product_id:i.product.id,qty:i.qty,price:i.product.price}))}:null;
   const busy=!shop.ready||live.refreshing||addresses.isFetching||delivery.isFetching;
   const refresh=()=>{if(ids.length)void live.refetch();void addresses.refetch();if(known.ok)void delivery.refetch();};
   return <View className="flex-1 bg-background">
@@ -111,12 +114,12 @@ function Review({userId}:{userId:string}){
           <Text className="text-[12px] leading-[18px] text-muted-foreground">Before vouchers or store credit. Final price, availability, payment eligibility and delivery will be confirmed by Kivora at checkout.</Text>
         </Panel>
       </>}
-      <Notice>Checkout preview only. No order will be placed and no payment will be taken in this version.</Notice>
+      <CheckoutPayment userId={userId} visible={review} quote={review?paymentQuote:null}/>
     </ScrollView>
     <View className="border-t-hairline border-border bg-card" style={{paddingBottom:Math.max(insets.bottom,space.item)}}>
       <View style={[readable,{paddingHorizontal:space.item,paddingTop:space.item,gap:space.stack}]}>
         {review?<Button variant="tinted" onPress={()=>router.navigate("/(tabs)/cart")}>Back to cart</Button>:<Button disabled={!ready} className={!ready?"opacity-50":""} onPress={()=>setReview(true)}>Review order</Button>}
-        {review?<Text className="text-center text-[12px] text-muted-foreground">Payment is not enabled yet.</Text>:null}
+        {review?<Text className="text-center text-[12px] text-muted-foreground">Check payment status before starting another order.</Text>:null}
         {!ready?<Button variant="ghost" onPress={refresh}>Refresh checkout</Button>:null}
       </View>
     </View>
