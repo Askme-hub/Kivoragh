@@ -1,0 +1,35 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Kivora: Online Shopping",
+        "subtitle": "Groceries, Delivery & Pickup",
+        "description": "Your essentials, all in one place.\n\nKivora brings everyday shopping into a single app. Browse by category, spot new arrivals on the home screen, and find what you need with search.\n\nOpen any product to see its details, read customer reviews, and check seller information and seller replies before you decide.\n\nSave items you like to your wishlist, add the rest to your cart, and choose how you want to receive your order: door delivery or pickup from the seller's shop.\n\nHungry? Visit Kivora Food from the home screen. Prefer to talk to someone? Use the call to order option, or open the help and contact page from your account.\n\nShop at your own pace and keep your favorites close.",
+        "keywords": [
+          "store",
+          "marketplace",
+          "seller",
+          "wishlist",
+          "cart",
+          "categories",
+          "products",
+          "reviews",
+          "buy",
+          "essentials",
+          "food"
+        ],
+        "promoText": ""
+      }
+    }
+  },
+  "play": {
+    "info": {
+      "en-US": {
+        "title": "Kivora: Online Shopping",
+        "shortDescription": "Shop by category, save favorites, and get door delivery or shop pickup.",
+        "fullDescription": "Kivora puts your everyday essentials in one place. Browse the home screen for new arrivals, explore categories, or use search to find exactly what you need.\n\nEvery product page shows details, the category, customer reviews, and information about the seller, including seller replies. That makes it easier to compare options and choose with confidence.\n\nFound something you like? Save it to your wishlist for later, or add it to your cart when you are ready. At checkout you can pick door delivery to your address or collect your order from the seller's shop.\n\nLooking for something to eat? The food section is a tap away from the home screen. If you would rather speak with a person, the call to order option lets you place an order by phone, and the account tab links to help and contact details.\n\nWhat you can do:\n- Shop by category and browse new arrivals\n- Search for products quickly\n- Read customer reviews and seller replies\n- Check seller information before buying\n- Save favorites to a wishlist\n- Manage items in your cart\n- Choose door delivery or seller shop pickup\n- Order food from the dedicated section\n- Call to order or reach help and contact\n\nDownload the app and start shopping the way that suits you."
+      }
+    }
+  }
+}
