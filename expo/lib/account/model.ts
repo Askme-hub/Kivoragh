@@ -5,6 +5,7 @@ export type OwnedRow = { id: string; user_id: string };
 export type Address = OwnedRow & {
   label: string | null; full_name: string; phone: string; region: string; city: string;
   address: string; notes: string | null; delivery_type: string; is_default: boolean;
+  latitude: number | null; longitude: number | null; pickup_station: string | null; updated_at: string | null;
 };
 export type OrderItem = { id: string; name: string; image_url: string | null; qty: number };
 export type OrderHistory = { status: string; created_at: string };
@@ -34,3 +35,4 @@ export function ownedQuery(select: string, userId: string, order: string, page: 
 export function foodDisplayStatus(order: Pick<Order, "status" | "foodStatus">) {
   return ["cancelled", "pending_payment"].includes(order.status) ? order.status : order.foodStatus || order.status;
 }
+
