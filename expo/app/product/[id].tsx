@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyPanel } from "@/components/kivora/EmptyPanel";
 import { Notice } from "@/components/kivora/Notice";
+import { ProductActionBar } from "@/components/kivora/ShoppingActions";
 import { ProductRail, ProductRailSkeleton } from "@/components/kivora/ProductRail";
 import { RemotePhoto } from "@/components/kivora/RemotePhoto";
 import { SectionHeading } from "@/components/kivora/SectionHeading";
@@ -14,6 +15,8 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useProductDetail, useProductPreview, useProductRating, useProductReviews, useRefresh, useSellerBadge, useSellerRating, type Review } from "@/lib/catalog/hooks";
 import { discountPercent, formatPrice, type Product } from "@/lib/catalog/pricing";
+import { useShoppingClock } from "@/lib/shopping/live";
+import { currentPrice } from "@/lib/shopping/model";
 import { isProductId } from "@/lib/catalog/queries";
 import { useScreenHeader } from "@/lib/header";
 import { READABLE_WIDTH, readable } from "@/lib/layout";
@@ -191,6 +194,7 @@ export default function ProductScreen() {
   const reviews = useProductReviews(detail.data?.id);
   const refresh = useRefresh();
   const product = detail.data;
+  const now = useShoppingClock();
 
   if (id && detail.isPending) {
     return (
@@ -229,6 +233,7 @@ export default function ProductScreen() {
           <View className="gap-stack">
             <Gallery key={product.id} product={product} />
             <Overview product={product} />
+            <ProductActionBar product={product} confirmed={detail.isSuccess && !detail.isFetching && now - detail.dataUpdatedAt < 90_000 && currentPrice(product, now)} />
             <View className="gap-stack bg-card p-inset">
               <Text accessibilityRole="header" className="font-ui-bold text-[17px] leading-[22px]">
                 Product details

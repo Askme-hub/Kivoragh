@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Platform, ScrollView } from "react-native";
+import { Platform, ScrollView, type ScrollViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTabBarClearance } from "@/components/floating-tab-bar";
@@ -15,7 +15,7 @@ export function useTabInsets(): { top: number; bottom: number } {
 }
 
 /** The scrolling ground of every tab: safe areas, tab bar clearance and the screen's title in one place. */
-export function TabScreen({ title, children }: { title?: string; children: ReactNode }) {
+export function TabScreen({ title, children, refreshControl }: { title?: string; children: ReactNode; refreshControl?: ScrollViewProps["refreshControl"] }) {
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   // The iPhone tab bar insets the scroll view itself; Android and Quick view take the status bar from here.
@@ -24,6 +24,7 @@ export function TabScreen({ title, children }: { title?: string; children: React
     <ScrollView
       className="flex-1 bg-background"
       contentInsetAdjustmentBehavior="automatic"
+      refreshControl={refreshControl}
       contentContainerStyle={[readable, { flexGrow: 1, paddingTop: top + space.item, paddingBottom: clearance + space.group }]}
     >
       {title ? (
