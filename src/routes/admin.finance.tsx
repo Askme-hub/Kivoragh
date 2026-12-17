@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getAdminFinance } from "@/lib/admin-finance.functions";
+import {AdminPaymentReconciliation} from "@/components/AdminPaymentReconciliation";
 
 export const Route = createFileRoute("/admin/finance")({
   component: AdminFinancePage,
@@ -50,6 +51,7 @@ function AdminFinancePage() {
         <Stat label="Paid out to sellers" value={cedi(data.totalWithdrawn)} />
       </div>
 
+      <AdminPaymentReconciliation />
       <section className="dashboard-panel rounded-2xl border bg-card p-4">
         <h2 className="mb-3 font-display font-semibold">Last 30 days</h2>
         <div className="h-64">
