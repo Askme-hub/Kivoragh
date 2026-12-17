@@ -13,11 +13,11 @@ function creds() {
   return { user, pubkey, account };
 }
 
-async function call(path: string, body: Record<string, unknown>, idempotencyKey?: string) {
+async function call(path: string, body: Record<string, unknown>, idempotencyKey?: string, signal?: AbortSignal) {
   const { user, pubkey } = creds();
   const headers: Record<string, string> = { "Content-Type": "application/json", "X-API-USER": user, "X-API-PUBKEY": pubkey };
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  const res = await fetch(`https://api.moolre.com${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+  const res = await fetch(`https://api.moolre.com${path}`, { method: "POST", headers, body: JSON.stringify(body), signal });
   const json: any = await res.json().catch(() => ({}));
   return json as { status?: number; code?: string; message?: string | null; data?: any; error?: { message?: string }; meta?: {requestid?: unknown} };
 }
@@ -58,7 +58,8 @@ export async function moolreCollect(opts: { channel: MoolreChannel; payer: strin
 export async function moolreStatus(externalref: string): Promise<{ txstatus: 0 | 1 | 2; reason?: string; amount?: number; externalref?: string }> {
   if (externalref.startsWith("KVG-")) throw new Error("Grouped payments require the dedicated payment workflow.");
   const { account } = creds();
-  const r = await call("/open/transact/status", { type: 1, idtype: 1, id: externalref, accountnumber: account });
+  // Bound ordinary status checks only; collection and master payment behavior is unchanged.
+  const r = await call("/open/transact/status", { type: 1, idtype: 1, id: externalref, accountnumber: account }, undefined, AbortSignal.timeout(15_000));
   const tx = Number(r.data?.txstatus ?? 0);
   const amountValue = r.data?.amount;
   const amount = amountValue == null ? undefined : Number(amountValue);
