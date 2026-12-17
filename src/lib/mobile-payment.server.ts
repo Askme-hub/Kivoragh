@@ -97,9 +97,9 @@ async function ensureNoPriorPayment(user:string,auth:ReturnType<typeof client>){
   const grouped=await auth.rpc("pickup_instant_payment_ui",{_group_id:null});
   if(grouped.error||typeof grouped.data?.found!=="boolean")throw new PublicError("Previous payment status could not be verified. Check your orders first.");
   if(grouped.data.found)throw new PublicError("Resolve your existing checkout on the website before placing another order.");
-  const pending=await supabaseAdmin.from("orders").select("id").eq("user_id",user).eq("payment_status","pending").or("status.eq.pending_payment,payment_reference.not.is.null").limit(1);
-  if(pending.error)throw Error("Order unavailable");
-  if(pending.data?.length)throw new PublicError("Check the unfinished payment in My orders before placing another order.");
+  const pending=await db().rpc("ordinary_payment_blocks_mobile",{_user_id:user});
+  if(pending.error||typeof pending.data!=="boolean")throw Error("Order unavailable");
+  if(pending.data)throw new PublicError("Check the unfinished payment in My orders before placing another order.");
 }
 const Address=z.object({id:z.string().uuid(),user_id:z.string().uuid(),full_name:z.string().trim().min(2).max(100),phone:z.string().trim().min(7).max(20).regex(/^[0-9+\-\s()]+$/),region:z.string(),city:z.string().trim().min(2).max(80),address:z.string().trim().min(5).max(500),notes:z.string().max(500).nullable(),delivery_type:z.literal("door"),latitude:z.number().finite().min(-90).max(90).nullable(),longitude:z.number().finite().min(-180).max(180).nullable(),updated_at:z.string()});
 async function prepare(user:string,q:MobileQuote):Promise<{input:OnlineOrderInput;total:number;shipping:number;date:string|null;sellerId:string}>{
