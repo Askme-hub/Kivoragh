@@ -23,13 +23,33 @@ async function append(db:any,actor:string,o:{id:string;reference:string;amount:n
   if(result.error||typeof result.data!=="string")throw Error("Could not record the review. Refresh the order before retrying.");
   return result.data as string;
 }
-export const getAdminPaymentReviews=createServerFn({method:"GET"}).middleware([requireSupabaseAuth])
-  .inputValidator((input:unknown)=>z.object({orderNumber:z.string().trim().max(60)}).strict().parse(input))
-  .handler(async ({context,data}):Promise<PaymentReview[]>=>{
-    const db=await admin(context);
-    const result=await db.rpc("admin_ordinary_payment_reviews",{_actor:context.userId,_order_number:data.orderNumber});
-    if(result.error||!Array.isArray(result.data))throw Error("Payment review migration is not installed or unavailable.");
-    return result.data as PaymentReview[];
+// Use an authenticated POST for the private search result. It changes no state.
+export type AdminReviewListResult={ok:true;reviews:PaymentReview[]}|{ok:false;code:string;message:string};
+export const getAdminPaymentReviews=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((input:unknown)=>{
+    const parsed=z.object({orderNumber:z.string().trim().max(60)}).strict().safeParse(input);
+    return parsed.success?{valid:true as const,orderNumber:parsed.data.orderNumber}:{valid:false as const};
+  })
+  .handler(async ({context,data}):Promise<AdminReviewListResult>=>{
+    if(!data.valid)return {ok:false,code:"REVIEW_INPUT",message:"Payment review search request was invalid."};
+    let db:any;
+    try{db=await admin(context);}catch{
+      return {ok:false,code:"REVIEW_ADMIN",message:"The signed-in administrator could not be verified. Sign in to Admin again."};
+    }
+    try{
+      const result=await db.rpc("admin_ordinary_payment_reviews",{_actor:context.userId,_order_number:data.orderNumber});
+      if(result.error){
+        const code=typeof result.error.code==="string"&&/^[A-Z0-9]{5,10}$/.test(result.error.code)?result.error.code:"RPC";
+        // Only a bounded error code is exposed; never leak SQL or payment data.
+        console.warn("Admin payment review list",{code});
+        return {ok:false,code:"REVIEW_DB_"+code,message:"The payment review database request was refused or unavailable."};
+      }
+      const rows=typeof result.data==="string"?JSON.parse(result.data):result.data;
+      if(!Array.isArray(rows))return {ok:false,code:"REVIEW_RESPONSE",message:"The payment review database returned an unexpected response."};
+      return {ok:true,reviews:rows as PaymentReview[]};
+    }catch{
+      return {ok:false,code:"REVIEW_CONNECTION",message:"The payment review database could not be reached or read."};
+    }
   });
 export const verifyAdminOrdinaryPayment=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((input:unknown)=>z.object({orderId:z.string().uuid()}).strict().parse(input))

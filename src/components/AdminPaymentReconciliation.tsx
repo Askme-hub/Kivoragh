@@ -50,6 +50,8 @@ export function AdminPaymentReconciliation(){
   const [open,setOpen]=useState(false),[search,setSearch]=useState(""),[orderNumber,setOrderNumber]=useState("");
   const fetchReviews=useServerFn(getAdminPaymentReviews);
   const {data,isLoading,error,refetch,isFetching}=useQuery({queryKey:["admin-payment-reviews",orderNumber],queryFn:()=>fetchReviews({data:{orderNumber}}),enabled:open,retry:false});
+  const rows=data?.ok?data.reviews:[];
+  const diagnostic=data&&!data.ok?data:null;
   return <section className="dashboard-panel space-y-4 rounded-2xl border bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><h2 className="font-display font-semibold">Cancelled payment reconciliation</h2><p className="text-sm text-muted-foreground">Review original online payments without requesting new collections.</p></div>
@@ -62,8 +64,8 @@ export function AdminPaymentReconciliation(){
         <button type="submit" className="rounded-md border px-3 py-2 text-sm">Search</button>
         <button type="button" disabled={isFetching} onClick={()=>void refetch()} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Refresh</button>
       </form>
-      {isLoading?<p className="text-sm text-muted-foreground">Loading reviews…</p>:error?<p role="alert" className="text-sm text-destructive">Unable to load reviews. Confirm the reconciliation SQL migration and admin access.</p>:data?.length?<div className="grid gap-3 lg:grid-cols-2">{data.map(o=><ReviewCard key={o.order_id} order={o}/>)}</div>:<p className="text-sm text-muted-foreground">No matching cancelled payments to review.</p>}
-      {data?.length===50&&<p className="text-xs text-muted-foreground">Showing 50 latest records. Search an exact order number for older records.</p>}
+      {isLoading?<p className="text-sm text-muted-foreground">Loading reviews…</p>:error?<p role="alert" className="text-sm text-destructive">Unable to reach the payment review service (REVIEW_REQUEST). Refresh the published dashboard or sign in again.</p>:diagnostic?<p role="alert" className="text-sm text-destructive">{diagnostic.message} ({diagnostic.code})</p>:rows.length?<div className="grid gap-3 lg:grid-cols-2">{rows.map(o=><ReviewCard key={o.order_id} order={o}/>)}</div>:<p className="text-sm text-muted-foreground">No matching cancelled payments to review.</p>}
+      {rows.length===50&&<p className="text-xs text-muted-foreground">Showing 50 latest records. Search an exact order number for older records.</p>}
     </>}
   </section>;
 }
