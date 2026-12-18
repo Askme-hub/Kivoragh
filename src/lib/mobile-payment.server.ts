@@ -159,6 +159,51 @@ async function codPreview(user:string,auth:ReturnType<typeof client>,q:Awaited<R
   return passed("Regional, minimum-total and phone checks passed. Customer risk and order limits must still be verified when placing an order.");
 }
 
+const collectionFields="order_id,order_number,amount";
+const Receipt=z.object({order_id:z.string().uuid(),order_number:z.string().min(1).max(80),amount:z.number().positive().max(100)});
+async function collectionReceipt(user:string,key?:string){
+  if(key){
+    const exact=await db().from("mobile_collection_receipts").select(collectionFields).eq("user_id",user).eq("request_key",key).maybeSingle();
+    if(exact.error)throw Error("Collection receipt unavailable");
+    if(exact.data)return Receipt.parse(exact.data);
+  }
+  const r=await db().from("mobile_collection_receipts").select(collectionFields).eq("user_id",user).is("acknowledged_at",null).maybeSingle();
+  if(r.error)throw Error("Collection receipt unavailable");
+  return r.data?Receipt.parse(r.data):null;
+}
+async function collectionAvailability(user:string){
+  try{
+    const [config,receipt,momo]=await Promise.all([
+      db().from("mobile_collection_config").select("enabled,pilot_user_id,pilot_max_total,pilot_started_at,pilot_expires_at").eq("id",1).maybeSingle(),
+      collectionReceipt(user),db().from("mobile_payment_config").select("enabled").eq("id",1).maybeSingle(),
+    ]);
+    if(config.error||!config.data||momo.error||!momo.data)throw Error("Collection unavailable");
+    const limit=pilotLimit(config.data,user);
+    const spent=limit!==null?await db().from("mobile_collection_receipts").select("order_id").eq("user_id",user).gte("created_at",config.data.pilot_started_at).limit(1):null;
+    if(spent?.error)throw Error("Collection unavailable");
+    return {ready:true,enabled:limit!==null&&!receipt&&!spent?.data?.length&&momo.data.enabled===false,limit,receipt};
+  }catch{return {ready:false,enabled:false,limit:null,receipt:null};}
+}
+async function placeCollection(user:string,auth:ReturnType<typeof client>,q:MobileQuote,key:string){
+  const original=await collectionReceipt(user,key);
+  if(original)return original;
+  const g=await collectionAvailability(user);
+  if(!g.enabled||g.limit===null||q.expected_total>g.limit)throw new PublicError("Pay on Collection is not available for this test.",503);
+  const grouped=await auth.rpc("pickup_instant_payment_ui",{_group_id:null});
+  if(grouped.error||grouped.data?.found!==false)throw new PublicError("Check the existing grouped checkout on the website first.");
+  if(q.method!=="pickup")throw new PublicError("Choose seller shop pickup.");
+  const priced=await prepare(user,q);
+  if(priced.shipping!==0)throw new PublicError("Collection total changed. Review checkout.");
+  const items=priced.input.items.map(i=>({product_id:i.product_id,qty:i.qty})).sort((a,b)=>String(a.product_id).localeCompare(String(b.product_id)));
+  const {data,error}=await db().rpc("mobile_place_shop_collection",{_customer_id:user,_request_key:key,_items:items,_delivery:priced.input.delivery,_expected_total:priced.total});
+  if(error)throw new PublicError("Collection not confirmed. Check My Orders or recover this request before retrying.");
+  const receipt=Receipt.parse(data);
+  if(data.already_created===false){
+    try{const {notifyShopCollection}=await import("./shop-collection-notifications.server");await notifyShopCollection(receipt.order_id);}catch{console.warn("Collection notification dispatch failed",receipt.order_id);}
+  }
+  return receipt;
+}
+
 async function collect(a:Attempt,otp?:string){
   const o=await orderFor(a);
   if(!o||!matchesOrder(a,o)||o.payment_status!=="pending"||o.status!=="pending_payment"){await transition(a,"review");return attempt(a.user_id,a.id);}
@@ -265,18 +310,25 @@ export async function handleMobilePayment(request:Request){
     const auth=client(token),identity=await auth.auth.getUser(token);
     if(identity.error||!identity.data.user)return reply(request,401,{error:"Sign in again."});
     const user=identity.data.user.id,action=input.data;
-    await rate("user:"+user+":"+action.action,action.action==="start"?600:60,action.action==="start"?3:action.action==="otp"?6:30);
-    await rate("global:"+action.action,60,action.action==="start"?20:300);
+    const starting=action.action==="start"||action.action==="collection_place";
+    await rate("user:"+user+":"+action.action,starting?600:60,starting?3:action.action==="otp"?6:30);
+    await rate("global:"+action.action,60,starting?20:300);
     if(action.action==="availability"){
       const g=await gate(user);
       const spent=g.enabled&&g.startedAt?await pilotSpent(user,g.startedAt):false;
       // Never expose the allowlisted customer or private pilot window.
-      return reply(request,200,{ready:g.ready,enabled:g.enabled&&!spent,pilot_limit:g.limit,phone:await phoneFor(user),attempt:view(await recoverable(user))});
+      return reply(request,200,{ready:g.ready,enabled:g.enabled&&!spent,pilot_limit:g.limit,phone:await phoneFor(user),attempt:view(await recoverable(user)),collection:await collectionAvailability(user)});
     }
     if(action.action==="quote"){
       const q=await prepare(user,action.quote);
       const cod=await codPreview(user,auth,q).catch(()=>({status:"unavailable",reason:"Pay on Delivery policy could not be verified. Refresh checkout."}));
       return reply(request,200,{total:q.total,shipping:q.shipping,date:q.date,cod});
+    }
+    if(action.action==="collection_place")return reply(request,200,{receipt:await placeCollection(user,auth,action.quote,action.request_key)});
+    if(action.action==="collection_acknowledge"){
+      const {data,error}=await db().rpc("mobile_acknowledge_shop_collection",{_customer_id:user,_order_id:action.order_id});
+      if(error||data!==true)throw new PublicError("Collection receipt not found.");
+      return reply(request,200,{acknowledged:true});
     }
     if(action.action==="acknowledge")return reply(request,200,await acknowledge(user,action.attempt_id));
     const a=action.action==="start"?await start(user,auth,action.quote,action.request_key,action.channel):action.action==="otp"?await submitOtp(user,action.attempt_id,action.code):await reconcile(user,action.attempt_id);

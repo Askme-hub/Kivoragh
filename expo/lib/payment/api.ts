@@ -1,6 +1,6 @@
 import {authClient} from "@/lib/auth/client";
 import {SITE_URL} from "@/lib/config";
-import {parseAttempt,parseAvailability,parseQuote,type NativeQuote,type Network} from "./model";
+import {parseAttempt,parseCollectionReceipt,parseAvailability,parseQuote,type NativeQuote,type Network} from "./model";
 function url(){return (process.env.EXPO_PUBLIC_LOVABLE_API_URL||SITE_URL).replace(/\/+$/,"")+"/api/public/mobile-payment";}
 async function request(userId:string,body:object){
   const {data,error}=await authClient.getSession();
@@ -20,3 +20,6 @@ export async function checkPayment(userId:string,attempt_id:string){const a=pars
 export async function submitPaymentCode(userId:string,attempt_id:string,code:string){const a=parseAttempt((await request(userId,{action:"otp",attempt_id,code})).attempt);if(a.id!==attempt_id)throw Error("Payment mismatch.");return a;}
 
 export async function acknowledgePayment(userId:string,attempt_id:string){const result=await request(userId,{action:"acknowledge",attempt_id});if(result?.acknowledged!==true)throw Error("Could not confirm payment acknowledgment.");}
+
+export async function placeCollection(userId:string,quote:NativeQuote,request_key:string){return parseCollectionReceipt((await request(userId,{action:"collection_place",quote,request_key})).receipt);}
+export async function acknowledgeCollection(userId:string,order_id:string){const result=await request(userId,{action:"collection_acknowledge",order_id});if(result?.acknowledged!==true)throw Error("Could not acknowledge your order.");}

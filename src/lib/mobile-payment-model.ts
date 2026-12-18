@@ -13,6 +13,8 @@ export const Input=z.discriminatedUnion("action",[
   z.object({action:z.literal("availability")}).strict(),
   z.object({action:z.literal("quote"),quote:Quote}).strict(),
   z.object({action:z.literal("start"),quote:Quote,request_key:Id,channel:Channel}).strict(),
+  z.object({action:z.literal("collection_place"),quote:Quote.refine(q=>q.method==="pickup"&&!!q.pickup_station),request_key:Id}).strict(),
+  z.object({action:z.literal("collection_acknowledge"),order_id:Id}).strict(),
   z.object({action:z.literal("status"),attempt_id:Id}).strict(),
   z.object({action:z.literal("acknowledge"),attempt_id:Id}).strict(),
   z.object({action:z.literal("otp"),attempt_id:Id,code:z.string().regex(/^\d{4,10}$/)}).strict(),
