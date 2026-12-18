@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { areaEnabled,areaLabel,dineInMenuUrl,validTableDetails,type DiningArea,type DiningServices,type DiningTable } from "@/lib/dine-in";
 import { renderDiningCard } from "@/lib/dine-in-card";
+import { DiningOwnerKitchen } from "@/components/DineInKitchen";
 import { DiningStaffCheckin,useDiningCheckins } from "@/components/DineInCheckin";
 import { downloadBlob } from "@/lib/shop-card";
 
@@ -98,5 +99,6 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
    </div>
    <p className="text-xs text-muted-foreground">Cards download as 1500 × 2100 pixel PNGs for a 5 × 7 inch print. Scan-test before printing. If a table label or shop link changes, reprint its card. Disable a table or dining area to stop its public menu.</p>
   </section>
+  <DiningOwnerKitchen sellerId={sellerId}/>
  </div>;
 }
