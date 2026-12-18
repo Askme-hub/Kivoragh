@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { ShopCardStudio } from "@/components/ShopCardStudio";
 import { fetchPublicStore } from "@/lib/stores.functions";
 import { useStoreProducts } from "@/lib/stores";
+import { DineInMenu } from "@/components/DineInMenu";
 import { useCategories, useSubcategories } from "@/lib/categories";
 import { linkedSubcategories, matchesShopTaxonomy, shopCategories } from "@/lib/shop-filters";
 import { StarRating } from "@/components/StarRating";
@@ -42,7 +43,7 @@ const SITE = "https://kivoragh.shop";
 type SortKey = "newest" | "price-asc" | "price-desc" | "name";
 
 export const Route = createFileRoute("/shop/$slug")({
-  validateSearch: (s: Record<string,unknown>): {menu?: boolean} => ({menu:s.menu===true||s.menu==="true"?true:undefined}),
+  validateSearch: (s: Record<string,unknown>): {menu?: boolean;table?:string} => ({menu:s.menu===true||s.menu==="true"?true:undefined,table:s.table===undefined?undefined:typeof s.table==="string"&&s.table.length<=64?s.table:"invalid"}),
   loader: ({ params }) => fetchPublicStore({ data: { slug: params.slug } }),
   head: ({ params, loaderData }) => {
     const store = loaderData as {
@@ -104,6 +105,13 @@ function StoreMissing({ message }: { message: string }) {
 }
 
 function StorePage() {
+  const store=Route.useLoaderData();
+  const {slug}=Route.useParams();
+  const {table}=Route.useSearch();
+  if(table!==undefined&&store)return <DineInMenu key={slug+":"+table} store={store} token={table} slug={slug}/>;
+  return <RegularStorePage/>;
+}
+function RegularStorePage() {
   const store = Route.useLoaderData();
   const { slug } = Route.useParams();
   const {menu}=Route.useSearch();
