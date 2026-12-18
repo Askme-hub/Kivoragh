@@ -1,0 +1,9 @@
+# Native Pay on Collection — Phase 6D
+- Apply mobile-shop-collection.sql in Lovable SQL editor, keeping both pilots disabled. All seven result flags must be true. If the existing transactional RPC signature differs, stop and inspect it; do not bypass the preflight.
+- Publish server, preview app, verify a seller-shop pickup quote and disabled collection button. Door COD remains precheck-only. Website remains on its existing checkout.
+- Before activation, verify a different seller's approved marketplace product, shop pickup enabled, saved address, total <= GH₵100, no active online/grouped checkout and no unacknowledged mobile payment. Existing cancelled unresolved online orders remain unchanged.
+- Owner alone may activate a two-hour single-account one-order collection pilot, after reviewing the migration and choosing an actual test item and cap. Never run online and collection pilots concurrently. Do not generate new MoMo requests.
+- Test one real order, recover with refresh and app reopen, verify order/items, stock behavior, seller hub and notifications. Verify same request key replays without duplicate, and a different account is denied. Check seller correctly sees a cash collection order; never mark paid before actual collection. Disable gate afterward.
+- Acknowledgment only clears the recovery receipt; it never deletes an order or changes payment status. Cart remains unchanged. Notifications are best effort after commit; a process crash during dispatch may leave them undelivered.
+- Door COD needs a separate transactional order-placement safeguard, before actual native placement. The existing website flow is unchanged.
+- No cross-channel guarantee for separate intentionally initiated cash orders on web and mobile; the pilot limits native creation to one per window. Never test against your own shop or a real customer's account without consent.

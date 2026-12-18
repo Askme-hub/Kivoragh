@@ -1,5 +1,5 @@
 import {expect,test} from "bun:test";
-import {isTerminal,parseAttempt,parseAvailability,parseQuote,quoteKey,type NativeQuote} from "./model";
+import {isTerminal,parseAttempt,parseCollectionAvailability,parseCollectionReceipt,parseAvailability,parseQuote,quoteKey,type NativeQuote} from "./model";
 const id="12345678-1234-4234-8234-123456789012";
 const attempt={id,state:"prompt",amount:40,channel:"MTN",otp_remaining:3,order_id:null};
 test("server payment states must be valid and bound to the returned order",()=>{
@@ -35,4 +35,16 @@ test("cash policy is informational and malformed policy is refused",()=>{
  const quote={total:35,shipping:5,date:null};
  expect(parseQuote({...quote,cod:{status:"precheck_passed",reason:"Checks passed"}},35).cod?.status).toBe("precheck_passed");
  expect(()=>parseQuote({...quote,cod:{status:"approved",reason:"approved"}},35)).toThrow();
+});
+
+test("collection availability defaults disabled on an older server and validates receipt",()=>{
+ const base={ready:true,enabled:true,limit:20,receipt:null};
+ expect(parseCollectionAvailability(undefined).enabled).toBe(false);
+ expect(parseCollectionAvailability(base).enabled).toBe(true);
+ expect(parseCollectionAvailability({...base,limit:101}).enabled).toBe(false);
+ const receipt={order_id:id,order_number:"KV123",amount:20};
+ expect(parseCollectionReceipt(receipt)).toEqual(receipt);
+ expect(parseCollectionAvailability({...base,receipt}).enabled).toBe(false);
+ expect(()=>parseCollectionReceipt({...receipt,amount:-1})).toThrow();
+ expect(()=>parseCollectionReceipt({...receipt,order_id:"invalid"})).toThrow();
 });

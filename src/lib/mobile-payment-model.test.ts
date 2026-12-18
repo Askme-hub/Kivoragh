@@ -52,3 +52,13 @@ describe("restricted live pilot",()=>{
    for(const cap of [null,true,"",0,-1,101,Infinity,NaN,0.001])expect(pilotLimit({...config,pilot_max_total:cap},id,now)).toBeNull();
  });
 });
+
+it("accepts only seller-shop collection with a request key and no identity override",()=>{
+ const q={...quote,method:"pickup",pickup_station:"Seller shop"};
+ expect(Input.safeParse({action:"collection_place",quote:q,request_key:id}).success).toBe(true);
+ expect(Input.safeParse({action:"collection_place",quote,request_key:id}).success).toBe(false);
+ expect(Input.safeParse({action:"collection_place",quote:{...q,pickup_station:null},request_key:id}).success).toBe(false);
+ expect(Input.safeParse({action:"collection_place",quote:q,request_key:id,user_id:id}).success).toBe(false);
+ expect(Input.safeParse({action:"collection_acknowledge",order_id:id}).success).toBe(true);
+ expect(Input.safeParse({action:"collection_acknowledge",order_id:id,paid:true}).success).toBe(false);
+});
