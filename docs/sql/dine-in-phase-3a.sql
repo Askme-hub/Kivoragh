@@ -91,7 +91,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.dine_in_guest_meal_quote(_token uuid,_slug text,_secret uuid,_product uuid,_choices uuid[])
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v record;
 BEGIN
  SELECT * INTO v FROM public.dine_in_kitchen_guest(_token,_slug,_secret);
@@ -99,7 +99,7 @@ BEGIN
  SELECT 1 FROM public.products p WHERE p.id=_product AND p.seller_id=v.seller_id AND p.product_type='food' AND p.approval_status='approved' AND p.stock>0)
  THEN RAISE EXCEPTION 'Meal unavailable'; END IF;
  RETURN public.quote_food_customization(_product,_choices);
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.dine_in_submit_kitchen_ticket(_token uuid,_slug text,_secret uuid,_request_id uuid,_items jsonb)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
