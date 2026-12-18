@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { areaEnabled,areaLabel,dineInMenuUrl,validTableDetails,type DiningArea,type DiningServices,type DiningTable } from "@/lib/dine-in";
 import { renderDiningCard } from "@/lib/dine-in-card";
 import {DiningPriceCategoryEditor,useDiningPriceCategories,diningCategoryLabel,BASE_DINING_CATEGORY} from "@/components/DineInPriceCategories";
+import {DiningLiveOwner} from "@/components/DiningLive";
 import { DiningOwnerKitchen } from "@/components/DineInKitchen";
 import { DiningStaffCheckin,useDiningCheckins } from "@/components/DineInCheckin";
 import { downloadBlob } from "@/lib/shop-card";
@@ -68,7 +69,7 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
     <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={services.outdoor_enabled} disabled={busy} onChange={e=>setServiceDraft({...services,outdoor_enabled:e.target.checked})}/><span><strong>Outdoor dining</strong><span className="block text-xs text-muted-foreground">Patio, terrace or garden.</span></span></label>
    </div>
    <button type="button" className={primary} onClick={()=>void saveServices()} disabled={busy||!serviceDraft}>Save dining services</button>
-   <p className="text-xs text-muted-foreground">Your existing delivery and takeaway options remain in Delivery settings. Dine-In offers QR menu viewing and staff-confirmed check-in. No guest orders or payments are enabled.</p>
+   <p className="text-xs text-muted-foreground">Your existing delivery and takeaway options remain in Delivery settings. Dine-In offers QR menu viewing and staff-confirmed check-in. Live ordering and payments require separate pilot approval.</p>
   </section>
   <section className="space-y-3 rounded-xl border border-border bg-card p-4">
    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">Dining tables</h2><p className="text-xs text-muted-foreground">{tables.length} tables · {tables.filter(t=>t.active&&areaEnabled(saved,t.area)).length} active menus</p></div><button type="button" className={primary} disabled={busy||!!draft||(!saved.indoor_enabled&&!saved.outdoor_enabled)||tables.length>=200} onClick={()=>setDraft({id:null,label:"",area:saved.indoor_enabled?"indoor":"outdoor",section:"",active:true})}><Plus size={17}/> Add table</button></div>
@@ -103,6 +104,7 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
    <p className="text-xs text-muted-foreground">Cards download as 1500 × 2100 pixel PNGs for a 5 × 7 inch print. Scan-test before printing. If a table label or shop link changes, reprint its card. Disable a table or dining area to stop its public menu.</p>
   </section>
   {priceCategories.isSuccess?<DiningPriceCategoryEditor sellerId={sellerId} state={priceCategories.data} refresh={()=>priceCategories.refetch()} refreshTables={async()=>{await refresh();await checkins.refetch();}}/>:<section className="rounded-xl border border-border bg-card p-4 text-sm">Dining category pricing unavailable. <button type="button" className="min-h-11 font-semibold text-primary" onClick={()=>void priceCategories.refetch()}>Retry</button></section>}
+  <DiningLiveOwner sellerId={sellerId}/>
   <DiningOwnerKitchen sellerId={sellerId}/>
  </div>;
 }
