@@ -18,35 +18,30 @@ export function useDiningCheckins(sellerId:string){
  },refetchInterval:15000,retry:false});
 }
 export function DiningStaffCheckin({tableId,active,row,available,refresh}:{tableId:string;active:boolean;row?:Checkin;available:boolean;refresh:()=>Promise<unknown>}){
- const [code,setCode]=useState<string|null>(null);
- const [busy,setBusy]=useState(false);
- const lock=useRef(false);
- useEffect(()=>{if(!active||row?.state==="checked_in")setCode(null);},[active,row?.state]);
- useEffect(()=>{if(!code)return;const t=setTimeout(()=>setCode(null),600000);return()=>clearTimeout(t);},[code]);
+ const [busy,setBusy]=useState(false);const lock=useRef(false);
  async function act(end:boolean){
-  if(lock.current)return;lock.current=true;setBusy(true);setCode(null);
+  if(lock.current)return;lock.current=true;setBusy(true);
   try{
-   const {data,error}=await db().rpc(end?"dine_in_end_checkin":"dine_in_issue_checkin",{_id:tableId});
-   if(error||(end?data!==true:typeof data!=="string"||!/^[A-F0-9]{12}$/.test(data)))throw Error("Check-in unavailable. Refresh and try again.");
-   if(!end)setCode(data);
-   await refresh();if(end)toast.success("Check-in ended");
-  }catch(e){toast.error(e instanceof Error?e.message:"Check-in unavailable");}
+   const {data,error}=await db().rpc(end?"dine_in_end_checkin":"dine_in_open_scan",{_id:tableId});
+   if(error||data!==true)throw Error(error?.message==="Previous table bill unresolved"?"Settle the previous table bill first.":"Table action unavailable. Refresh and try again.");
+   await refresh();toast.success(end?"Table closed":"Table open for scanning");
+  }catch(e){toast.error(e instanceof Error?e.message:"Table action unavailable");}
   finally{lock.current=false;setBusy(false);}
  }
  if(!active)return null;
- if(!available)return <p className="text-xs text-muted-foreground">Guest check-in service unavailable.</p>;
+ if(!available)return <p className="text-xs text-muted-foreground">Table service unavailable.</p>;
+ const seated=row?.state==="checked_in",waiting=row?.state==="waiting";
  return <div className="space-y-2 border-t border-border pt-3">
-  <p className="text-sm font-semibold">{row?.state==="checked_in"?"Guest checked in":row?.state==="waiting"?"Waiting for guest":"No active guest"}</p>
-  {row?.state!=="checked_in"?<button type="button" className={btn} disabled={busy} onClick={()=>{if(window.confirm("Confirm the guest is physically at this table before issuing a code."))void act(false);}}>{row?.state==="waiting"?"Replace check-in code":"Start guest check-in"}</button>:null}
-  {code&&row?.state!=="checked_in"?<div className="rounded-lg bg-primary-soft p-3"><p className="text-xs">Show only to the guest at this table. Valid for 10 minutes.</p><p className="select-all break-all font-mono text-lg font-bold tracking-wider">{code}</p></div>:null}
-  {row||code?<button type="button" className={btn} disabled={busy} onClick={()=>{if(window.confirm("End this table's check-in?"))void act(true);}}>End check-in</button>:null}
+  <div className="flex items-center gap-2"><span className={"h-2.5 w-2.5 rounded-full "+(seated?"bg-green-500":waiting?"bg-amber-500":"bg-muted-foreground")}/><p className="text-sm font-bold">{seated?"Occupied":waiting?"Ready to scan":"Available"}</p></div>
+  {!seated?<button type="button" className={primary+" w-full"} disabled={busy} onClick={()=>void act(false)}>{busy?"Opening…":waiting?"Reopen scan window":"Open table"}</button>:null}
+  {waiting?<p className="text-xs text-muted-foreground">Customer scans the printed QR within 3 minutes.</p>:null}
+  {row?<button type="button" className={btn+" w-full"} disabled={busy} onClick={()=>{if(!seated||window.confirm("End this guest’s visit? Make sure their bill is settled."))void act(true);}}>Close table</button>:null}
  </div>;
 }
 export function DiningGuestCheckin({slug,token,products}:{slug:string;token:string;products:Product[]}){
  const key="kivora-dining-v2:"+slug+":"+token;
  const [secret,setSecret]=useState<string|null>(null);
  const [ready,setReady]=useState(false);
- const [code,setCode]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const lock=useRef(false);
@@ -58,27 +53,26 @@ export function DiningGuestCheckin({slug,token,products}:{slug:string;token:stri
  }});
  const checked=!!secret&&!status.isError&&status.data?.credential===secret&&!!status.data.expires&&Date.parse(status.data.expires)>Date.now();
  async function join(){
-  if(lock.current||!ready||!/^[A-F0-9]{12}$/.test(code))return;
+  if(lock.current||!ready)return;
   lock.current=true;setBusy(true);setMessage("");
   try{
    const value=secret??crypto.randomUUID();
-   try{sessionStorage.setItem(key,value);}catch{}
+   sessionStorage.setItem(key,value);
    setSecret(value);
-   const {data,error}=await db().rpc("dine_in_join_checkin",{_token:token,_slug:slug,_code:code,_secret:value});
+   const {data,error}=await db().rpc("dine_in_join_scan",{_token:token,_slug:slug,_secret:value});
    if(error)throw Error("Check-in unavailable. Try again.");
-   if(data!==true)throw Error("Code unavailable or expired. Ask staff for a new code.");
-   setCode("");setMessage("Checking your session…");
+   if(data!==true)throw Error("This table is not open for a new order yet. You can browse the menu while staff opens it.");
+   setMessage("");
   }catch(e){setMessage(e instanceof Error?e.message:"Check-in unavailable");}
   finally{lock.current=false;setBusy(false);}
  }
  useEffect(()=>{if(secret&&ready&&!busy)void status.refetch();},[secret,ready,busy]);
- return <section className="space-y-2 rounded-xl border border-border bg-card p-4">
-  <h2 className="font-bold">{checked?"You're checked in":"Check in at this table"}</h2>
-  {checked?<><p className="text-sm text-muted-foreground">Your table is confirmed.</p><button type="button" className={btn} onClick={()=>{try{sessionStorage.removeItem(key);}catch{}setSecret(null);setMessage("Ask staff to end your session before a new guest checks in.");}}>Forget this device</button></>:<>
-   <p className="text-sm text-muted-foreground">Ask restaurant staff for a one-time code. No account or phone number needed. You can browse without checking in.</p>
-   <label className="block text-xs font-semibold">Check-in code<input autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} value={code} onChange={e=>setCode(e.target.value.toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,12))} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-mono" placeholder="12-character code"/></label>
-   <button type="button" disabled={!ready||busy||code.length!==12} className={primary} onClick={()=>void join()}>{busy?"Checking in…":"Check in"}</button>
-   {status.isError?<p role="status" className="text-xs text-muted-foreground">Could not verify session. Try again or ask staff.</p>:null}
+ return <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+  {checked?<><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-green-500"/><h2 className="font-bold">Your table is ready</h2></div><p className="text-sm text-muted-foreground">Order your food and drinks below.</p></>:<>
+   <h2 className="text-lg font-bold">Ready to order?</h2>
+   <p className="text-sm text-muted-foreground">No account needed. Once your table is open, you can order right here.</p>
+   <button type="button" disabled={!ready||busy} className={primary+" w-full"} onClick={()=>void join()}>{busy?"Opening your menu…":"Start order"}</button>
+   {status.isError?<p role="status" className="text-xs text-muted-foreground">Could not verify the table. Try again.</p>:null}
    {message?<p role="status" className="text-sm">{message}</p>:null}
   </>}
   {checked&&secret?<><DiningGuestOrdering key={secret} slug={slug} token={token} secret={secret} products={products}/><DiningMomoControls key={secret+':momo'} token={token} slug={slug} secret={secret}/></>:null}
