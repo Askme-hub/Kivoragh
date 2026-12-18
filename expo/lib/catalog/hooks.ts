@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/config";
 
 import type { FlashSale } from "./flash";
 import { toProduct, type PricedRow, type Product } from "./pricing";
-import { byIdsQuery, detailQuery, listingQuery, PAGE_SIZE, searchTerms, type ListingFilter } from "./queries";
+import { byIdsQuery, detailQuery, listingQuery, storeFacetQuery, PAGE_SIZE, searchTerms, type ListingFilter } from "./queries";
 import { createRatingBatcher, type RatingRow } from "./ratings";
 import { callFunction, readRows } from "./rest";
 
@@ -93,6 +93,24 @@ export function useSubcategories(categoryId: string | undefined) {
 
 // ── Products ────────────────────────────────────────────────────────────────
 
+export type StoreFacet={category:string|null;subcategory_id:string|null};
+export function useStoreFacets(sellerId:string|undefined,productType:"marketplace"|"food"){
+  return useQuery({
+    queryKey:["products","store-facets",sellerId,productType],
+    enabled:!!sellerId,
+    refetchInterval:PRICE_REFRESH_MS,
+    queryFn:async({signal})=>{
+      const unique=new Map<string,StoreFacet>();
+      const size=500;
+      for(let offset=0;;offset+=size){
+        const {rows}=await readRows<StoreFacet>("storefront_product_prices",storeFacetQuery(sellerId!,productType,offset,size),{signal});
+        for(const row of rows)unique.set(JSON.stringify([row.category,row.subcategory_id]),row);
+        if(rows.length<size)break;
+      }
+      return [...unique.values()];
+    }
+  });
+}
 /** A listing read one page at a time; the next page starts after the rows actually received. */
 export function useListing(filter: ListingFilter, enabled = true) {
   return useInfiniteQuery({

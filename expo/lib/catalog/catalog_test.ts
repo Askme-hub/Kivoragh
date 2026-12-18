@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { countdownLabel, flashOffers, secondsLeft } from "./flash";
 import { discountPercent, formatPrice, toProduct, validStorefrontPrice, type PricedRow } from "./pricing";
-import { byIdsQuery, detailQuery, isProductId, listingQuery, searchTerms } from "./queries";
+import { byIdsQuery, detailQuery, isProductId, listingQuery, storeFacetQuery, searchTerms } from "./queries";
 
 const row: PricedRow = {
   id: "92ae23b0-0c0c-4c05-8578-c6b34d870c97",
@@ -93,4 +93,19 @@ describe("flash sales", () => {
     expect(secondsLeft(sale.ends_at, Date.parse(sale.ends_at) + 5000)).toBe(0);
     expect(countdownLabel(3725)).toBe("01h : 02m : 05s");
   });
+});
+
+test("seller taxonomy and narrowed listing keep seller, product type and availability rules",()=>{
+ const facets=new URLSearchParams(storeFacetQuery("seller","marketplace",500));
+ expect(facets.get("select")).toBe("category,subcategory_id");
+ expect(facets.get("seller_id")).toBe("eq.seller");
+ expect(facets.get("product_type")).toBe("eq.marketplace");
+ expect(facets.get("approval_status")).toBe("eq.approved");
+ expect(facets.get("stock")).toBe("gt.0");
+ expect(facets.get("price")).toBe("not.is.null");
+ expect(facets.get("offset")).toBe("500");
+ const listing=new URLSearchParams(listingQuery({sellerId:"seller",category:"Phones & Tablets",subcategoryId:"linked-id",productType:"marketplace"},0));
+ expect(listing.get("category")).toBe("eq.Phones & Tablets");
+ expect(listing.get("subcategory_id")).toBe("eq.linked-id");
+ expect(listing.get("seller_id")).toBe("eq.seller");
 });

@@ -25,6 +25,8 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { ShopCardStudio } from "@/components/ShopCardStudio";
 import { fetchPublicStore } from "@/lib/stores.functions";
 import { useStoreProducts } from "@/lib/stores";
+import { useCategories, useSubcategories } from "@/lib/categories";
+import { linkedSubcategories, matchesShopTaxonomy, shopCategories } from "@/lib/shop-filters";
 import { StarRating } from "@/components/StarRating";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
@@ -111,12 +113,14 @@ function StorePage() {
 
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
+  const [subcat, setSubcat] = useState<string | null>(null);
+  const chooseCategory=(value:string|null)=>{setCat(value);setSubcat(null);};
   const [sort, setSort] = useState<SortKey>("newest");
   const [limit, setLimit] = useState(24);
   const [tab, setTab] = useState<"products" | "menu" | "reviews" | "about">(menu?"menu":"products");
 
-  useEffect(() => { setQ(""); setCat(null); setSort("newest"); setTab(menu?"menu":"products"); setLimit(24); }, [slug,menu]);
-  useEffect(() => { setLimit(24); }, [q, cat, sort, tab]);
+  useEffect(() => { setQ(""); setCat(null); setSubcat(null); setSort("newest"); setTab(menu?"menu":"products"); setLimit(24); }, [slug,menu]);
+  useEffect(() => { setLimit(24); }, [q, cat, subcat, sort, tab]);
 
   const { data: foodSellers } = useQuery({
     queryKey: ["public-food-sellers"],
@@ -139,20 +143,18 @@ function StorePage() {
   );
 
   const activeProducts=useMemo(()=>(products??[]).filter(p=>tab==="menu"?!!food&&p.productType==="food":p.productType==="marketplace"),[products,tab,food]);
-  const categories = useMemo(
-    () =>
-      Array.from(
-        new Set(activeProducts.map((p) => p.category).filter(Boolean)),
-      ) as string[],
-    [activeProducts],
-  );
+  const categories=useMemo(()=>shopCategories(activeProducts),[activeProducts]);
+  const taxonomy=useCategories();
+  const parent=taxonomy.data?.find(c=>c.name===cat);
+  const subcategories=useSubcategories(parent?.id);
+  const subOptions=useMemo(()=>linkedSubcategories(activeProducts,cat,subcategories.data??[]),[activeProducts,cat,subcategories.data]);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     let list = activeProducts.filter(
       (p) =>
         (p.stock ?? 0) > 0 &&
-        (!cat || p.category === cat) &&
+        matchesShopTaxonomy(p,cat,subcat) &&
         (!term ||
           p.name.toLowerCase().includes(term) ||
           (p.description ?? "").toLowerCase().includes(term)),
@@ -172,7 +174,7 @@ function StorePage() {
         break;
     }
     return list;
-  }, [activeProducts, q, cat, sort]);
+  }, [activeProducts, q, cat, subcat, sort]);
 
   if (!store) {
     return (
@@ -281,7 +283,7 @@ function StorePage() {
               <button
                 key={k}
                 type="button"
-                onClick={() => {setTab(k);setCat(null);setQ("");}}
+                onClick={() => {setTab(k);chooseCategory(null);setQ("");}}
                 aria-pressed={tab === k}
                 className={`min-h-12 min-w-0 border-b-[3px] px-1 py-2 text-sm font-medium transition ${
                   tab === k
@@ -329,13 +331,13 @@ function StorePage() {
                 <span className="text-xs text-muted-foreground">Available products only</span>
               </div>
             </div>
-            {(q || cat || sort !== "newest" ) && <button type="button" onClick={() => { setQ(""); setCat(null); setSort("newest"); }} className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary"><X size={15}/> Reset filters</button>}
+            {(q || cat || subcat || sort !== "newest" ) && <button type="button" onClick={() => { setQ(""); chooseCategory(null); setSort("newest"); }} className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary"><X size={15}/> Reset filters</button>}
 
             {categories.length > 0 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div role="group" aria-label="Filter by category" className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button
                   type="button"
-                  onClick={() => setCat(null)}
+                  onClick={() => chooseCategory(null)}
                   aria-pressed={!cat}
                   className={`min-h-11 max-w-[220px] shrink-0 truncate rounded-full px-4 py-2 text-xs font-bold transition ${
                     !cat
@@ -343,13 +345,13 @@ function StorePage() {
                       : "border border-border bg-card text-muted-foreground hover:border-primary/40"
                   }`}
                 >
-                  All
+                  All categories
                 </button>
                 {categories.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    onClick={() => setCat(c === cat ? null : c)}
+                    onClick={() => chooseCategory(c === cat ? null : c)}
                     aria-pressed={cat === c}
                     className={`min-h-11 max-w-[220px] shrink-0 truncate rounded-full px-4 py-2 text-xs font-bold transition ${
                       cat === c
@@ -363,6 +365,17 @@ function StorePage() {
               </div>
             )}
 
+            {cat && (subOptions.length>0||subcat) && (
+              <label className="mt-3 flex flex-col gap-1 rounded-md bg-card p-3 text-xs font-semibold text-muted-foreground sm:max-w-sm">
+                Subcategory
+                <select aria-label="Filter by subcategory" value={subcat??""} onChange={e=>setSubcat(e.target.value||null)} className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground outline-none focus:border-primary">
+                  <option value="">All subcategories</option>
+                  {subcat&&!subOptions.some(s=>s.id===subcat)&&<option value={subcat}>Previously selected</option>}
+                  {subOptions.map(s=><option key={s.id} value={s.id}>{s.group_name} — {s.name}</option>)}
+                </select>
+              </label>
+            )}
+            {cat&&(taxonomy.isError||subcategories.isError)&&<button type="button" className="mt-2 min-h-11 text-sm font-semibold text-primary" onClick={()=>{void taxonomy.refetch();if(parent)void subcategories.refetch();}}>Retry subcategories</button>}
             <div className="mt-3">
               {isLoading ? (
                 <div className="reference-listing-grid grid min-w-0 grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
@@ -382,7 +395,7 @@ function StorePage() {
                   }
                   description={
                     products && products.length > 0
-                      ? "Try a different search or category."
+                      ? "Try a different search, category or subcategory."
                       : `${store.shop_name} hasn't listed any products yet. Check back soon.`
                   }
                 />
