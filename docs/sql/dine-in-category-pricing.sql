@@ -151,7 +151,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.dine_in_guest_meal_quote(_token uuid,_slug text,_secret uuid,_product uuid,_choices uuid[])
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v record;
 BEGIN
  SELECT * INTO v FROM public.dine_in_kitchen_guest(_token,_slug,_secret);
@@ -159,62 +159,6 @@ BEGIN
  SELECT 1 FROM public.products p WHERE p.id=_product AND p.seller_id=v.seller_id AND p.product_type='food' AND p.approval_status='approved' AND p.stock>0)
  THEN RAISE EXCEPTION 'Meal unavailable'; END IF;
  RETURN public.dine_in_category_quote(v.table_id,_product,_choices);
-END $;
-
-CREATE OR REPLACE FUNCTION public.dine_in_submit_kitchen_ticket(_token uuid,_slug text,_secret uuid,_request_id uuid,_items jsonb)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE v record; DECLARE existing public.dine_in_kitchen_tickets%ROWTYPE;
-DECLARE line jsonb; DECLARE pid uuid; DECLARE choices uuid[]; DECLARE qty int; DECLARE q jsonb;
-DECLARE expected numeric; DECLARE subtotal numeric:=0; DECLARE result uuid;
-DECLARE snapshot jsonb:='[]'::jsonb; DECLARE total_units int:=0;
-BEGIN
- IF _request_id IS NULL OR _request_id='00000000-0000-0000-0000-000000000000' OR _items IS NULL
- OR jsonb_typeof(_items)<>'array' OR octet_length(_items::text)>24000 THEN RAISE EXCEPTION 'Invalid ticket'; END IF;
- IF jsonb_array_length(_items) NOT BETWEEN 1 AND 12 THEN RAISE EXCEPTION 'Invalid ticket size'; END IF;
- SELECT * INTO v FROM public.dine_in_kitchen_guest(_token,_slug,_secret);
- IF NOT FOUND THEN RAISE EXCEPTION 'Check in again'; END IF;
- -- Match phase 2 lock order. Serialize a visit and QR/table revocation.
- PERFORM 1 FROM public.dine_in_settings WHERE seller_id=v.seller_id FOR UPDATE;
- PERFORM 1 FROM public.dine_in_tables WHERE id=v.table_id FOR UPDATE;
- SELECT * INTO v FROM public.dine_in_kitchen_guest(_token,_slug,_secret);
- IF NOT FOUND THEN RAISE EXCEPTION 'Check in again'; END IF;
- SELECT * INTO existing FROM public.dine_in_kitchen_tickets WHERE visit_id=v.visit_id AND request_id=_request_id;
- IF FOUND THEN
-  IF existing.requested_items IS DISTINCT FROM _items THEN RAISE EXCEPTION 'Request already used'; END IF;
-  RETURN existing.id;
- END IF;
- -- Lock the pilot row to prevent enable/disable racing a new ticket.
- PERFORM 1 FROM public.dine_in_kitchen_pilot WHERE seller_id=v.seller_id AND enabled FOR UPDATE;
- IF NOT FOUND OR NOT public.dine_in_kitchen_enabled(v.seller_id) THEN RAISE EXCEPTION 'Kitchen pilot disabled'; END IF;
- IF (SELECT count(*) FROM public.dine_in_kitchen_tickets WHERE visit_id=v.visit_id)>=10 THEN RAISE EXCEPTION 'Visit ticket limit'; END IF;
- FOR line IN SELECT value FROM jsonb_array_elements(_items) LOOP
-  IF jsonb_typeof(line)<>'object' OR jsonb_typeof(line->'product_id') IS DISTINCT FROM 'string'
-  OR jsonb_typeof(line->'qty') IS DISTINCT FROM 'number' OR jsonb_typeof(line->'unit_price') IS DISTINCT FROM 'number'
-  OR jsonb_typeof(line->'choice_ids') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Invalid item'; END IF;
-  IF jsonb_array_length(line->'choice_ids')>100 OR (line->>'qty') !~ '^[1-9][0-9]?$' THEN RAISE EXCEPTION 'Invalid quantity or choices'; END IF;
-  pid:=(line->>'product_id')::uuid; qty:=(line->>'qty')::int; expected:=(line->>'unit_price')::numeric;
-  IF qty>10 OR expected<=0 OR expected>1000 OR expected<>round(expected,2) THEN RAISE EXCEPTION 'Invalid quantity or price'; END IF;
-  total_units:=total_units+qty;
-  IF total_units>30 THEN RAISE EXCEPTION 'Ticket quantity limit'; END IF;
-  SELECT COALESCE(array_agg(x::uuid),'{}'::uuid[]) INTO choices FROM jsonb_array_elements_text(line->'choice_ids') a(x);
-  IF NOT EXISTS(SELECT 1 FROM public.products p WHERE p.id=pid AND p.seller_id=v.seller_id AND p.product_type='food' AND p.approval_status='approved') THEN RAISE EXCEPTION 'Meal unavailable'; END IF;
-  q:=public.quote_food_customization(pid,choices);
-  IF q->>'seller_id' IS DISTINCT FROM v.seller_id::text OR q->>'product_id' IS DISTINCT FROM pid::text
-  OR q->>'currency' IS DISTINCT FROM 'GHS' OR (q->>'success') IS DISTINCT FROM 'true'
-  OR (q->>'unit_price')::numeric IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Meal price changed; review cart'; END IF;
-  IF (q->>'available_stock')::int < qty THEN RAISE EXCEPTION 'Meal stock unavailable'; END IF;
-  subtotal:=subtotal+qty*expected;
-  snapshot:=snapshot||jsonb_build_array(jsonb_build_object('product_id',pid,'name',q->>'product_name','qty',qty,'unit_price',expected,'options',q->'selected_options'));
- END LOOP;
- -- Aggregate different customizations of the same product. This is a stock
- -- availability check only, not a stock reservation or inventory deduction.
- IF EXISTS(SELECT 1 FROM (SELECT (x->>'product_id')::uuid AS id,sum((x->>'qty')::int) AS qty
- FROM jsonb_array_elements(snapshot) e(x) GROUP BY 1) r LEFT JOIN public.products p ON p.id=r.id
- WHERE p.id IS NULL OR p.stock<r.qty) THEN RAISE EXCEPTION 'Meal stock unavailable'; END IF;
- IF subtotal<=0 OR subtotal>1000 OR subtotal+COALESCE((SELECT sum(k.total) FROM public.dine_in_kitchen_tickets k WHERE k.visit_id=v.visit_id AND k.state<>'cancelled'),0)>1000 THEN RAISE EXCEPTION 'Pilot amount limit'; END IF;
- INSERT INTO public.dine_in_kitchen_tickets(visit_id,table_id,seller_id,table_label,request_id,requested_items,items,total)
- VALUES(v.visit_id,v.table_id,v.seller_id,v.table_label,_request_id,_items,snapshot,subtotal) RETURNING id INTO result;
- RETURN result;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.dine_in_submit_kitchen_ticket(_token uuid,_slug text,_secret uuid,_request_id uuid,_items jsonb)
