@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { X, ImagePlus, Loader2, ChevronDown, Camera, Globe, Star } from "lucide-react";
+import { X, ImagePlus, Loader2, ChevronDown, Camera, Globe, Star, Sparkles } from "lucide-react";
 import { MealOptionsEditor } from "@/components/MealOptionsEditor";
 import { ImageFinder } from "@/components/ImageFinder";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,6 +61,11 @@ export function ProductForm({
   const [linkUrl, setLinkUrl] = useState("");
   const addImage = (u: string) => setImages((l) => (l.includes(u) || l.length >= MAX_PHOTOS ? l : [...l, u]));
   const [uploading, setUploading] = useState(false);
+  // Automatic clean-up: each cleaned photo remembers the seller's own photo so they can switch back.
+  const [autoClean, setAutoClean] = useState(true);
+  const originals = useRef(new Map<string, File>());
+  const [pairs, setPairs] = useState<Record<string, { cleaned: string; original?: string }>>({});
+  const [swapping, setSwapping] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showMore, setShowMore] = useState(true);
@@ -82,6 +87,33 @@ export function ProductForm({
     if (initial?.old_price || initial?.description || (initial?.stock ?? 1) !== 1) setShowMore(true);
   }, [initial]);
 
+  const storePhoto=async(body:Blob,extension:string|undefined)=>{
+    if(!user)throw Error("Please log in first");
+    const ext=(extension||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"jpg";
+    const path=user.id+"/products/"+crypto.randomUUID()+"."+ext;
+    const {error}=await supabase.storage.from("product-images").upload(path,body,{upsert:false,contentType:body.type||"image/jpeg"});
+    if(error)throw error;
+    return supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+  };
+
+  // Switch one photo between the cleaned version and the seller's own photo.
+  const swapPhoto=async(shown:string)=>{
+    const pair=Object.values(pairs).find(p=>p.cleaned===shown||p.original===shown);
+    if(!pair||swapping||uploadLock.current||saveLock.current)return;
+    setSwapping(shown);
+    try{
+      let next:string;
+      if(shown===pair.cleaned){
+        const file=originals.current.get(pair.cleaned);
+        if(!pair.original&&!file)return;
+        next=pair.original??await storePhoto(file as File,(file as File).name.split(".").pop());
+        setPairs(p=>({...p,[pair.cleaned]:{cleaned:pair.cleaned,original:next}}));
+      }else next=pair.cleaned;
+      setImages(l=>l.map(u=>u===shown?next:u));
+    }catch(err){toast.error(err instanceof Error?err.message:"Could not switch photo");}
+    finally{setSwapping(null);}
+  };
+
   const uploadFiles=async(files:File[])=>{
     if(uploadLock.current||saveLock.current||!user)return;
     const room=MAX_PHOTOS-images.length;
@@ -90,22 +122,27 @@ export function ProductForm({
     if(!batch.length)return;
     if(files.length>room)toast.info("Only "+room+" photo slots remain.");
     uploadLock.current=true;setUploading(true);setProgress({done:0,total:batch.length});
-    let done=0,success=0;
+    let done=0,success=0,cleanedCount=0,keptAsTaken=0,cleanFailed=0;
     try{
       for(const file of batch){
         try{
           if(!file.type.startsWith("image/"))throw Error("Choose an image file");
           if(file.size>MAX_MB*1024*1024)throw Error("Image exceeds "+MAX_MB+" MB");
-          const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"jpg";
-          const path=user.id+"/products/"+crypto.randomUUID()+"."+ext;
-          const {error}=await supabase.storage.from("product-images").upload(path,file,{upsert:false,contentType:file.type});
-          if(error)throw error;
-          const {data}=supabase.storage.from("product-images").getPublicUrl(path);
-          addImage(data.publicUrl);success++;
+          let body:Blob=file,cleaned=false;
+          if(autoClean){
+            const {cleanProductPhoto}=await import("@/lib/studio-photo-run");
+            const result=await cleanProductPhoto(file);
+            if(result.cleaned){body=result.blob;cleaned=true;}else if(result.reason==="unavailable")cleanFailed++;else keptAsTaken++;
+          }
+          const url=await storePhoto(body,cleaned?(body.type==="image/webp"?"webp":"jpg"):file.name.split(".").pop());
+          if(cleaned){originals.current.set(url,file);setPairs(p=>({...p,[url]:{cleaned:url}}));cleanedCount++;}
+          addImage(url);success++;
         }catch(err){toast.error(file.name+": "+(err instanceof Error?err.message:"Upload failed"));}
         finally{done++;setProgress({done,total:batch.length});}
       }
-      if(success)toast.success(success+" photo(s) added");
+      if(success)toast.success(success+" photo(s) added"+(cleanedCount?" · "+cleanedCount+" cleaned up":""));
+      if(keptAsTaken)toast.info(keptAsTaken+" photo(s) kept as taken: the product was hard to separate from the background.");
+      if(cleanFailed)toast.info("Photo clean-up was not available, so "+cleanFailed+" photo(s) were added as taken.");
     }finally{uploadLock.current=false;setUploading(false);setProgress(null);}
   };
 
@@ -193,6 +230,10 @@ export function ProductForm({
                   ) : (
                     <button type="button" disabled={uploading} aria-label={`Set photo ${k+1} as cover`} onClick={() => setImages((l) => [u, ...l.filter((x) => x !== u)])} className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-card/90 px-1.5 py-0.5 text-[10px] font-semibold"><Star size={10} /> Cover</button>
                   )}
+                  {(()=>{const pair=Object.values(pairs).find(p=>p.cleaned===u||p.original===u);if(!pair)return null;const isCleaned=pair.cleaned===u;return(
+                    <button type="button" disabled={uploading||swapping!==null} aria-label={isCleaned?`Use my original photo ${k+1}`:`Use cleaned photo ${k+1}`} onClick={()=>void swapPhoto(u)} className="absolute inset-x-1 bottom-1 flex min-h-8 items-center justify-center gap-1 rounded-lg bg-card/95 px-1.5 text-[11px] font-semibold shadow-soft disabled:opacity-60">
+                      {swapping===u?<Loader2 size={12} className="animate-spin"/>:<Sparkles size={12} className={isCleaned?"text-primary":"text-muted-foreground"}/>}{isCleaned?"Use my original":"Use cleaned"}
+                    </button>);})()}
                   <button type="button" disabled={uploading} aria-label={`Remove photo ${k+1}`} onClick={() => setImages((l) => l.filter((x) => x !== u))} className="absolute right-1 top-1 rounded-full bg-destructive p-2 text-destructive-foreground"><X size={12} /></button>
                 </div>
               ))}
@@ -209,7 +250,11 @@ export function ProductForm({
               <Globe size={16} /> Find online
             </button>
           </div>
-          {progress&&<div role="status" className="mt-3 space-y-1"><p className="text-xs">Uploading photos: {progress.done} of {progress.total} completed</p><progress className="h-2 w-full accent-primary" value={progress.done} max={progress.total}/></div>}
+          {progress&&<div role="status" className="mt-3 space-y-1"><p className="text-xs">{autoClean?"Cleaning up and uploading photos":"Uploading photos"}: {progress.done} of {progress.total} completed</p><progress className="h-2 w-full accent-primary" value={progress.done} max={progress.total}/></div>}
+          <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-2 rounded-lg bg-muted/60 p-2.5 text-left">
+            <input type="checkbox" checked={autoClean} disabled={uploading} onChange={e=>setAutoClean(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
+            <span className="min-w-0 text-xs"><span className="flex items-center gap-1 font-semibold text-foreground"><Sparkles size={13} className="text-primary" /> Clean up my photos automatically</span><span className="block text-muted-foreground">Removes the background and centres your product on white. Your real item is never redrawn, and you can switch any photo back.</span></span>
+          </label>
           <p className="mt-2 text-center text-xs text-muted-foreground">{images.length}/{MAX_PHOTOS} photos · Image files up to {MAX_MB}MB each</p>
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void uploadFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void uploadFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
