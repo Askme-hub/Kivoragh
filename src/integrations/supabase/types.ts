@@ -911,6 +911,40 @@ export type Database = {
         }
         Relationships: []
       }
+      customer_wishlist_items: {
+        Row: {
+          created_at: string
+          product_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_wishlist_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_wishlist_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       delivery_zones: {
         Row: {
           eta: string
@@ -1660,6 +1694,144 @@ export type Database = {
         }
         Relationships: []
       }
+      mobile_collection_config: {
+        Row: {
+          enabled: boolean
+          id: number
+          pilot_expires_at: string | null
+          pilot_max_total: number
+          pilot_started_at: string | null
+          pilot_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id: number
+          pilot_expires_at?: string | null
+          pilot_max_total?: number
+          pilot_started_at?: string | null
+          pilot_user_id?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: number
+          pilot_expires_at?: string | null
+          pilot_max_total?: number
+          pilot_started_at?: string | null
+          pilot_user_id?: string | null
+        }
+        Relationships: []
+      }
+      mobile_collection_receipts: {
+        Row: {
+          acknowledged_at: string | null
+          amount: number
+          created_at: string
+          order_id: string
+          order_number: string
+          request_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          amount: number
+          created_at?: string
+          order_id: string
+          order_number: string
+          request_key: string
+          user_id: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          amount?: number
+          created_at?: string
+          order_id?: string
+          order_number?: string
+          request_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mobile_collection_receipts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mobile_payment_attempts: {
+        Row: {
+          acknowledged_at: string | null
+          amount: number
+          channel: string
+          created_at: string
+          id: string
+          otp_attempts: number
+          payer: string
+          request_key: string
+          state: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          amount: number
+          channel: string
+          created_at?: string
+          id?: string
+          otp_attempts?: number
+          payer: string
+          request_key: string
+          state?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          amount?: number
+          channel?: string
+          created_at?: string
+          id?: string
+          otp_attempts?: number
+          payer?: string
+          request_key?: string
+          state?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mobile_payment_config: {
+        Row: {
+          enabled: boolean
+          id: number
+          pilot_expires_at: string | null
+          pilot_max_total: number
+          pilot_started_at: string | null
+          pilot_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id: number
+          pilot_expires_at?: string | null
+          pilot_max_total?: number
+          pilot_started_at?: string | null
+          pilot_user_id?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: number
+          pilot_expires_at?: string | null
+          pilot_max_total?: number
+          pilot_started_at?: string | null
+          pilot_user_id?: string | null
+        }
+        Relationships: []
+      }
       mobile_phone_challenges: {
         Row: {
           attempts: number
@@ -2099,6 +2271,57 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ordinary_payment_review_events: {
+        Row: {
+          actor_id: string
+          amount: number
+          created_at: string
+          database_actor: string
+          evidence_id: string | null
+          evidence_reference: string | null
+          id: string
+          kind: string
+          note: string
+          order_id: string
+          reference: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          amount: number
+          created_at?: string
+          database_actor?: string
+          evidence_id?: string | null
+          evidence_reference?: string | null
+          id?: string
+          kind: string
+          note: string
+          order_id: string
+          reference: string
+        }
+        Update: {
+          actor_id?: string
+          amount?: number
+          created_at?: string
+          database_actor?: string
+          evidence_id?: string | null
+          evidence_reference?: string | null
+          id?: string
+          kind?: string
+          note?: string
+          order_id?: string
+          reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ordinary_payment_review_events_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "ordinary_payment_review_events"
             referencedColumns: ["id"]
           },
         ]
@@ -5430,6 +5653,22 @@ export type Database = {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["subscription_plan"]
       }
+      admin_ordinary_payment_event: {
+        Args: {
+          _actor: string
+          _amount: number
+          _evidence_reference: string
+          _kind: string
+          _note: string
+          _order_id: string
+          _reference: string
+        }
+        Returns: string
+      }
+      admin_ordinary_payment_reviews: {
+        Args: { _actor: string; _order_number?: string }
+        Returns: Json
+      }
       apply_store_credit_to_order: {
         Args: { _order_id: string; _requested_amount?: number }
         Returns: {
@@ -5709,6 +5948,10 @@ export type Database = {
         Args: { _action: string; _membership_id: string }
         Returns: Json
       }
+      mobile_acknowledge_shop_collection: {
+        Args: { _customer_id: string; _order_id: string }
+        Returns: boolean
+      }
       mobile_auth_rate_hit: {
         Args: { p_bucket: string; p_limit: number; p_seconds: number }
         Returns: boolean
@@ -5716,6 +5959,16 @@ export type Database = {
       mobile_claim_recovery: {
         Args: { p_challenge: string; p_hash: string; p_phone: string }
         Returns: string
+      }
+      mobile_place_shop_collection: {
+        Args: {
+          _customer_id: string
+          _delivery: Json
+          _expected_total: number
+          _items: Json
+          _request_key: string
+        }
+        Returns: Json
       }
       mobile_verify_phone: {
         Args: {
@@ -5735,6 +5988,22 @@ export type Database = {
       open_staff_pos_shift: {
         Args: { _opening_cash: number; _seller_id: string; _shift_id: string }
         Returns: Json
+      }
+      ordinary_cancelled_reviewable: {
+        Args: { _order_id: string }
+        Returns: boolean
+      }
+      ordinary_payment_blocks_mobile: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      ordinary_payment_support_closed: {
+        Args: { _amount: number; _order_id: string; _reference: string }
+        Returns: boolean
+      }
+      owner_close_ordinary_nonpayment: {
+        Args: { _confirmation: string; _evidence_id: string }
+        Returns: string
       }
       pickup_accept_invite: { Args: { _token: string }; Returns: Json }
       pickup_admin_decide_station_withdrawal: {
