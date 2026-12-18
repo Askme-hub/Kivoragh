@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {toast} from "sonner";
 import {supabase} from "@/integrations/supabase/client";
+import {DiningGuestKitchen} from "@/components/DineInKitchen";
+import type {Product} from "@/lib/store";
 import {validTableToken} from "@/lib/dine-in";
 const db=()=>supabase as any;
 const btn="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold disabled:opacity-50";
@@ -39,7 +41,7 @@ export function DiningStaffCheckin({tableId,active,row,available,refresh}:{table
   {row||code?<button type="button" className={btn} disabled={busy} onClick={()=>{if(window.confirm("End this table's check-in?"))void act(true);}}>End check-in</button>:null}
  </div>;
 }
-export function DiningGuestCheckin({slug,token}:{slug:string;token:string}){
+export function DiningGuestCheckin({slug,token,products}:{slug:string;token:string;products:Product[]}){
  const key="kivora-dining-v2:"+slug+":"+token;
  const [secret,setSecret]=useState<string|null>(null);
  const [ready,setReady]=useState(false);
@@ -71,13 +73,13 @@ export function DiningGuestCheckin({slug,token}:{slug:string;token:string}){
  useEffect(()=>{if(secret&&ready&&!busy)void status.refetch();},[secret,ready,busy]);
  return <section className="space-y-2 rounded-xl border border-border bg-card p-4">
   <h2 className="font-bold">{checked?"You're checked in":"Check in at this table"}</h2>
-  {checked?<><p className="text-sm text-muted-foreground">Your table is confirmed. Ask staff to place your order.</p><button type="button" className={btn} onClick={()=>{try{sessionStorage.removeItem(key);}catch{}setSecret(null);setMessage("Ask staff to end your session before a new guest checks in.");}}>Forget this device</button></>:<>
+  {checked?<><p className="text-sm text-muted-foreground">Your table is confirmed.</p><button type="button" className={btn} onClick={()=>{try{sessionStorage.removeItem(key);}catch{}setSecret(null);setMessage("Ask staff to end your session before a new guest checks in.");}}>Forget this device</button></>:<>
    <p className="text-sm text-muted-foreground">Ask restaurant staff for a one-time code. No account or phone number needed. You can browse without checking in.</p>
    <label className="block text-xs font-semibold">Check-in code<input autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} value={code} onChange={e=>setCode(e.target.value.toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,12))} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-mono" placeholder="12-character code"/></label>
    <button type="button" disabled={!ready||busy||code.length!==12} className={primary} onClick={()=>void join()}>{busy?"Checking in…":"Check in"}</button>
    {status.isError?<p role="status" className="text-xs text-muted-foreground">Could not verify session. Try again or ask staff.</p>:null}
    {message?<p role="status" className="text-sm">{message}</p>:null}
   </>}
-  <p className="text-xs text-muted-foreground">Table ordering and payments are not available yet.</p>
+  {checked&&secret?<DiningGuestKitchen key={secret} slug={slug} token={token} secret={secret} products={products}/>:null}
  </section>;
 }
