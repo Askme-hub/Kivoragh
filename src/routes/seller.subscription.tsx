@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Check, Loader2, Send, Sparkles, CalendarClock, Package, Percent, Receipt, RefreshCw, X } from "lucide-react";
+import { RestaurantPlanSellerPreview } from "@/components/RestaurantSubscriptionPlans";
 import { useAuth } from "@/hooks/use-auth";
 import {
   getPlan, subscriptionState, usePlans, useSellerProductCount, useSellerSubscription, useSubscriptionPayments, type PlanId,
@@ -49,6 +50,8 @@ function SubscriptionPage() {
         <h1 className="font-display text-2xl md:text-3xl font-bold">Grow faster with the right plan</h1>
         <p className="text-sm text-muted-foreground mt-1">Lower commission, more products and better visibility for your shop.</p>
       </header>
+
+      <RestaurantPlanSellerPreview sellerId={user?.id}/>
 
       {st.expired && sub && sub.plan !== "free" && (
         <div className="rounded-xl border border-danger/30 bg-danger-soft text-danger-ink px-4 py-3 text-sm font-medium">
