@@ -14,7 +14,7 @@ type Group={id:string;name:string;min_choices:number;max_choices:number;choices:
 type Line={product_id:string;qty:number;unit_price:number;choice_ids:string[]};
 type CartLine=Line&{name:string;labels:string[]};
 type TicketLine={product_id:string;name:string;qty:number;unit_price:number;options:{choice_name:string;group_name:string}[]};
-type Ticket={id:string;request_id?:string;table_label?:string;state:string;total:number;items:TicketLine[];created_at:string};
+type Ticket={id:string;request_id?:string;table_label?:string;dining_category?:string;state:string;total:number;items:TicketLine[];created_at:string};
 type GuestState={visit_id:string;enabled:boolean;tickets:Ticket[]};
 type Pending={request:string;items:Line[]};
 const label:Record<string,string>={received:"Received",accepted:"Accepted",preparing:"Preparing",ready:"Ready",served:"Served",cancelled:"Cancelled"};
@@ -22,7 +22,7 @@ const next:Record<string,string[]>={received:["accepted","cancelled"],accepted:[
 
 function TicketCard({ticket,controls}:{ticket:Ticket;controls?:ReactNode}){
  return <article className="space-y-2 rounded-xl border border-border bg-background p-3">
-  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-bold">{ticket.table_label??"Test ticket"} · {ticket.id.slice(0,8).toUpperCase()}</p><p className="text-xs text-muted-foreground">{new Date(ticket.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</p></div><span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">{label[ticket.state]??ticket.state}</span></div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-bold">{ticket.table_label??"Test ticket"} · {ticket.id.slice(0,8).toUpperCase()}</p>{ticket.dining_category?<p className="text-xs font-semibold text-primary">{ticket.dining_category}</p>:null}<p className="text-xs text-muted-foreground">{new Date(ticket.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</p></div><span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">{label[ticket.state]??ticket.state}</span></div>
   {ticket.items.map((item,i)=><div key={item.product_id+":"+i} className="flex justify-between gap-3 text-sm"><div><p>{item.qty} × {item.name}</p>{item.options?.length?<p className="text-xs text-muted-foreground">{item.options.map(o=>o.choice_name).join(", ")}</p>:null}</div><span className="shrink-0 font-semibold">{money(item.unit_price*item.qty)}</span></div>)}
   <div className="flex justify-between border-t border-border pt-2 text-sm font-bold"><span>Test subtotal</span><span>{money(ticket.total)}</span></div>
   {controls}
