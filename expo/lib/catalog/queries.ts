@@ -47,6 +47,10 @@ function orderFor(sort: CatalogueSort): string {
   return "created_at.desc,id.asc";
 }
 
+/** Lightweight taxonomy data for a seller's available products, independent of listing pages. */
+export function storeFacetQuery(sellerId:string,productType:"marketplace"|"food",offset:number,limit=500):string{
+  return encode([["select","category,subcategory_id"],...available(),["seller_id",`eq.${sellerId}`],["product_type",`eq.${productType}`],["order","id.asc"],["limit",String(limit)],["offset",String(offset)]]);
+}
 export interface ListingFilter {
   category?: string;
   subcategoryId?: string;

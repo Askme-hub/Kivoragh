@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { Chips } from "@/components/kivora/Chips";
 import { EmptyPanel } from "@/components/kivora/EmptyPanel";
@@ -10,7 +10,7 @@ import { ProductList } from "@/components/kivora/ProductList";
 import { RemotePhoto } from "@/components/kivora/RemotePhoto";
 import { VerifiedBadge } from "@/components/kivora/VerifiedBadge";
 import { Text } from "@/components/ui/Text";
-import { flattenListing, usePublicStore, useListing, useRefresh, useSellerRating, type PublicStore } from "@/lib/catalog/hooks";
+import { flattenListing, usePublicStore, useListing, useRefresh, useSellerRating, useCategories, useSubcategories, useStoreFacets, type PublicStore } from "@/lib/catalog/hooks";
 import { useScreenHeader } from "@/lib/header";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
@@ -65,6 +65,11 @@ export default function ShopScreen() {
   const store = usePublicStore(slug);
   const header = useScreenHeader(store.data?.shop_name ?? "Store");
   const [chosen, setChosen] = useState<Side>(params.side === "food" ? "food" : "marketplace");
+  const [category,setCategory]=useState("");
+  const [subcategory,setSubcategory]=useState("");
+  const chooseCategory=(next:string)=>{setCategory(next);setSubcategory("");};
+  const chooseSide=(next:Side)=>{setChosen(next);chooseCategory("");};
+  useEffect(()=>{setChosen(params.side==="food"?"food":"marketplace");setCategory("");setSubcategory("");},[slug,params.side]);
   const refresh = useRefresh();
 
   const sellerId = store.data?.user_id;
@@ -76,8 +81,18 @@ export default function ShopScreen() {
   const hasFood = foodItems.items.length > 0;
   // Open on the side that has something when the other is empty.
   const side: Side = chosen === "food" ? (shop.isSuccess && food.isSuccess && !hasFood && hasShop ? "marketplace" : "food") : shop.isSuccess && food.isSuccess && !hasShop && hasFood ? "food" : "marketplace";
-  const listing = side === "food" ? food : shop;
-  const current = side === "food" ? foodItems : shopItems;
+  useEffect(()=>{setCategory("");setSubcategory("");},[side]);
+  const facets=useStoreFacets(sellerId,side);
+  const taxonomy=useCategories();
+  const parent=taxonomy.data?.find(c=>c.name===category);
+  const subcategories=useSubcategories(parent?.id);
+  const categoryNames=[...new Set((facets.data??[]).flatMap(row=>row.category?[row.category]:[]))].sort((a,b)=>a.localeCompare(b));
+  const linked=new Set((facets.data??[]).filter(row=>row.category===category).map(row=>row.subcategory_id));
+  const subOptions=(subcategories.data??[]).filter(row=>linked.has(row.id));
+  const narrowed=!!category;
+  const filtered=useListing({sellerId,productType:side,category:category||undefined,subcategoryId:subcategory||undefined},!!sellerId&&narrowed);
+  const listing=narrowed?filtered:side==="food"?food:shop;
+  const current=narrowed?flattenListing(filtered.data?.pages):side==="food"?foodItems:shopItems;
 
   if (store.isPending) {
     return (
@@ -110,13 +125,23 @@ export default function ShopScreen() {
         <Chips
           label="What to browse"
           value={side}
-          onChange={setChosen}
+          onChange={chooseSide}
           options={[
             { value: "marketplace", label: "Products" },
             { value: "food", label: "Food menu" },
           ]}
         />
       ) : null}
+      {categoryNames.length>0||category?<View className="gap-stack">
+        <Text className="px-inset text-[13px] font-ui-medium">Category</Text>
+        <Chips label="Filter store by category" value={category} onChange={chooseCategory} options={[{value:"",label:"All categories"},...categoryNames.map(name=>({value:name,label:name}))]}/>
+      </View>:null}
+      {category&&(subOptions.length>0||subcategory)?<View className="gap-stack">
+        <Text className="px-inset text-[13px] font-ui-medium">Subcategory</Text>
+        <Chips label="Filter store by subcategory" value={subcategory} onChange={setSubcategory} options={[{value:"",label:"All subcategories"},...subOptions.map(s=>({value:s.id,label:s.group_name+" · "+s.name}))]}/>
+      </View>:null}
+      {category?<Pressable accessibilityRole="button" onPress={()=>chooseCategory("")} className="mx-item min-h-[44px] items-center justify-center rounded-control border-hairline border-border bg-card"><Text className="font-ui-medium text-primary">Clear filters</Text></Pressable>:null}
+      {facets.isError||taxonomy.isError||subcategories.isError?<Pressable accessibilityRole="button" onPress={()=>{void facets.refetch();void taxonomy.refetch();if(parent)void subcategories.refetch();}} className="mx-item min-h-[44px] justify-center"><Text className="font-ui-medium text-primary">Retry filters</Text></Pressable>:null}
       {current.total !== null && current.total > 0 ? (
         <Text className="px-inset text-[13px] leading-[18px] text-muted-foreground">
           {current.total} {side === "food" ? (current.total === 1 ? "menu item" : "menu items") : current.total === 1 ? "product" : "products"} available
@@ -133,7 +158,7 @@ export default function ShopScreen() {
         loading={listing.isPending}
         failed={listing.isError && !listing.data}
         onRetry={() => void listing.refetch()}
-        empty={<Notice message="This store has nothing available to buy right now." />}
+        empty={<Notice message={narrowed?"No products match these filters. Try another category or clear filters.":"This store has nothing available to buy right now."} />}
         header={top}
         onEndReached={() => {
           if (listing.hasNextPage && !listing.isFetchingNextPage) void listing.fetchNextPage();

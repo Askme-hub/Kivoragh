@@ -58,17 +58,23 @@ export function useStoreProducts(sellerId: string | undefined) {
   return useQuery({
     queryKey: ["store-products", sellerId,"available"],
     refetchInterval: PRICE_REFRESH_MS,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("storefront_product_prices")
-        .select(PRICED_PRODUCT_FIELDS)
-        .not("price","is",null)
-        .eq("seller_id", sellerId!)
-        .eq("approval_status", "approved")
-        .gt("stock",0)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data??[]).map(toPricedProduct);
+    queryFn: async ({signal}) => {
+      // Store filters must include products beyond the Data API's row cap.
+      const size=500;
+      const items: Array<ReturnType<typeof toPricedProduct> & {subcategoryId?:string}>=[];
+      for(let offset=0;;offset+=size){
+        const {data,error}=await supabase.from("storefront_product_prices")
+          .select(`${PRICED_PRODUCT_FIELDS},subcategory_id`)
+          .not("price","is",null).eq("seller_id",sellerId!)
+          .eq("approval_status","approved").gt("stock",0)
+          .order("created_at",{ascending:false}).order("id",{ascending:true})
+          .range(offset,offset+size-1).abortSignal(signal);
+        if(error)throw error;
+        const rows=data??[];
+        items.push(...rows.map(row=>({...toPricedProduct(row),subcategoryId:row.subcategory_id??undefined})));
+        if(rows.length<size)break;
+      }
+      return [...new Map(items.map(item=>[item.id,item])).values()];
     },
     enabled: !!sellerId,
   });
