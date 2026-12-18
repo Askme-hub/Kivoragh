@@ -79,6 +79,7 @@ import { Route as SubscriptionCallbackRouteImport } from './routes/subscription.
 import { Route as ApiPublicMobileAuthRouteImport } from './routes/api/public/mobile-auth'
 import { Route as ApiPublicMobilePaymentRouteImport } from './routes/api/public/mobile-payment'
 import { Route as ApiPublicMoolreWebhookRouteImport } from './routes/api/public/moolre-webhook'
+import { Route as ApiPublicDiningSmsWorkerRouteImport } from './routes/api/public/dining-sms-worker'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as OrdersStatusIdRouteImport } from './routes/orders.status.$id'
 import { Route as SellerOrdersIndexRouteImport } from './routes/seller.orders.index'
@@ -441,6 +442,11 @@ const ApiPublicMoolreWebhookRoute = ApiPublicMoolreWebhookRouteImport.update({
   path: '/api/public/moolre-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicDiningSmsWorkerRoute = ApiPublicDiningSmsWorkerRouteImport.update({
+  id: '/api/public/dining-sms-worker',
+  path: '/api/public/dining-sms-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaystackWebhookRoute =
   ApiPublicPaystackWebhookRouteImport.update({
     id: '/api/public/paystack-webhook',
@@ -569,6 +575,7 @@ export interface FileRoutesByFullPath {
   '/api/public/mobile-auth': typeof ApiPublicMobileAuthRoute
   '/api/public/mobile-payment': typeof ApiPublicMobilePaymentRoute
   '/api/public/moolre-webhook': typeof ApiPublicMoolreWebhookRoute
+  '/api/public/dining-sms-worker': typeof ApiPublicDiningSmsWorkerRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/orders/status/$id': typeof OrdersStatusIdRoute
   '/seller/orders/$id': typeof SellerOrdersIdRoute
@@ -648,6 +655,7 @@ export interface FileRoutesByTo {
   '/api/public/mobile-auth': typeof ApiPublicMobileAuthRoute
   '/api/public/mobile-payment': typeof ApiPublicMobilePaymentRoute
   '/api/public/moolre-webhook': typeof ApiPublicMoolreWebhookRoute
+  '/api/public/dining-sms-worker': typeof ApiPublicDiningSmsWorkerRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/orders/status/$id': typeof OrdersStatusIdRoute
   '/seller/orders/$id': typeof SellerOrdersIdRoute
@@ -732,6 +740,7 @@ export interface FileRoutesById {
   '/api/public/mobile-auth': typeof ApiPublicMobileAuthRoute
   '/api/public/mobile-payment': typeof ApiPublicMobilePaymentRoute
   '/api/public/moolre-webhook': typeof ApiPublicMoolreWebhookRoute
+  '/api/public/dining-sms-worker': typeof ApiPublicDiningSmsWorkerRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/orders/status/$id': typeof OrdersStatusIdRoute
   '/seller/orders/$id': typeof SellerOrdersIdRoute
@@ -817,6 +826,7 @@ export interface FileRouteTypes {
     | '/api/public/mobile-auth'
     | '/api/public/mobile-payment'
     | '/api/public/moolre-webhook'
+    | '/api/public/dining-sms-worker'
     | '/api/public/paystack-webhook'
     | '/orders/status/$id'
     | '/seller/orders/$id'
@@ -896,6 +906,7 @@ export interface FileRouteTypes {
     | '/api/public/mobile-auth'
     | '/api/public/mobile-payment'
     | '/api/public/moolre-webhook'
+    | '/api/public/dining-sms-worker'
     | '/api/public/paystack-webhook'
     | '/orders/status/$id'
     | '/seller/orders/$id'
@@ -979,6 +990,7 @@ export interface FileRouteTypes {
     | '/api/public/mobile-auth'
     | '/api/public/mobile-payment'
     | '/api/public/moolre-webhook'
+    | '/api/public/dining-sms-worker'
     | '/api/public/paystack-webhook'
     | '/orders/status/$id'
     | '/seller/orders/$id'
@@ -1031,6 +1043,7 @@ export interface RootRouteChildren {
   ApiPublicMobileAuthRoute: typeof ApiPublicMobileAuthRoute
   ApiPublicMobilePaymentRoute: typeof ApiPublicMobilePaymentRoute
   ApiPublicMoolreWebhookRoute: typeof ApiPublicMoolreWebhookRoute
+  ApiPublicDiningSmsWorkerRoute: typeof ApiPublicDiningSmsWorkerRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -1528,6 +1541,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMoolreWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/dining-sms-worker': {
+      id: '/api/public/dining-sms-worker'
+      path: '/api/public/dining-sms-worker'
+      fullPath: '/api/public/dining-sms-worker'
+      preLoaderRoute: typeof ApiPublicDiningSmsWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/paystack-webhook': {
       id: '/api/public/paystack-webhook'
       path: '/api/public/paystack-webhook'
@@ -1763,6 +1783,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMobileAuthRoute: ApiPublicMobileAuthRoute,
   ApiPublicMobilePaymentRoute: ApiPublicMobilePaymentRoute,
   ApiPublicMoolreWebhookRoute: ApiPublicMoolreWebhookRoute,
+  ApiPublicDiningSmsWorkerRoute: ApiPublicDiningSmsWorkerRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

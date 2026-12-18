@@ -53,3 +53,11 @@ export async function dispatchDiningSmsForGuest(i:Cred){
  const {data:scope}=await db.rpc("dine_in_sms_guest_scope",{...args(i),_revoke:false});
  if(scope?.enabled)await dispatchDiningSms(scope.seller_id,scope.visit_id);
 }
+
+/** Scheduled worker: maintain expired jobs even when sending is disabled. */
+export async function runDiningSmsWorker(){
+ const {data:scopes,error}=await db.rpc("dine_in_sms_worker_scopes");
+ if(error||!Array.isArray(scopes))throw Error("Worker unavailable");
+ if(active())for(const seller of scopes)await dispatchDiningSms(seller,null);
+ return {ok:true};
+}
