@@ -42,7 +42,7 @@ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION public.dine_in_request_test_bill(_token uuid,_slug text,_secret uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE v record; DECLARE existing public.dine_in_test_bills%ROWTYPE; DECLARE total numeric; DECLARE ids uuid[];
+DECLARE v record; DECLARE existing public.dine_in_test_bills%ROWTYPE; DECLARE v_total numeric; DECLARE ids uuid[];
 BEGIN
  SELECT * INTO v FROM public.dine_in_kitchen_guest(_token,_slug,_secret);
  IF NOT FOUND THEN RAISE EXCEPTION 'Check in again'; END IF;
@@ -58,10 +58,10 @@ BEGIN
  IF NOT public.dine_in_bill_enabled(v.seller_id) THEN RAISE EXCEPTION 'Test checkout disabled'; END IF;
  PERFORM 1 FROM public.dine_in_kitchen_tickets WHERE visit_id=v.visit_id AND seller_id=v.seller_id ORDER BY id FOR UPDATE;
  IF EXISTS(SELECT 1 FROM public.dine_in_kitchen_tickets WHERE visit_id=v.visit_id AND seller_id=v.seller_id AND state NOT IN ('served','cancelled')) THEN RAISE EXCEPTION 'Wait until all test tickets are served or cancelled'; END IF;
- SELECT sum(total),array_agg(id ORDER BY id) INTO total,ids FROM public.dine_in_kitchen_tickets WHERE visit_id=v.visit_id AND seller_id=v.seller_id AND state='served';
- IF total IS NULL OR total<=0 OR total>1000 THEN RAISE EXCEPTION 'No eligible served test tickets'; END IF;
+ SELECT sum(k.total),array_agg(k.id ORDER BY k.id) INTO v_total,ids FROM public.dine_in_kitchen_tickets k WHERE k.visit_id=v.visit_id AND k.seller_id=v.seller_id AND k.state='served';
+ IF v_total IS NULL OR v_total<=0 OR v_total>1000 THEN RAISE EXCEPTION 'No eligible served test tickets'; END IF;
  INSERT INTO public.dine_in_test_bills(visit_id,seller_id,table_id,table_label,ticket_ids,amount)
- VALUES(v.visit_id,v.seller_id,v.table_id,v.table_label,ids,total);
+ VALUES(v.visit_id,v.seller_id,v.table_id,v.table_label,ids,v_total);
  RETURN public.dine_in_test_bill_summary(v.visit_id,v.seller_id);
 END $$;
 -- Never allows a new ticket on an already-requested visit, even if the browser is stale.
