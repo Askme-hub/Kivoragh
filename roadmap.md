@@ -87,3 +87,5 @@
 - [x] Review 48 generated pictures against originals; share one pair between duplicate listings.
 - [x] Add two pictures to each of 25 listings, retaining seller originals and approval statuses.
 - [x] All 48 picture URLs return valid images; clothing, perfume and phone galleries display both new pictures and seller originals in the website.
+- [x] Studio pictures for the last 12 products (2 each, sellers' originals kept after them)
+- [x] Search matches subcategories on the website and in the phone app

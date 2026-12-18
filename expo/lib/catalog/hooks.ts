@@ -9,6 +9,7 @@ import { toProduct, type PricedRow, type Product } from "./pricing";
 import { byIdsQuery, detailQuery, listingQuery, storeFacetQuery, PAGE_SIZE, searchTerms, type ListingFilter } from "./queries";
 import { createRatingBatcher, type RatingRow } from "./ratings";
 import { callFunction, readRows } from "./rest";
+import type { SearchSection } from "./sections";
 
 /** Prices and stock are read again this often while a screen is open, as on the website. */
 const PRICE_REFRESH_MS = 60_000;
@@ -87,6 +88,22 @@ export function useSubcategories(categoryId: string | undefined) {
     queryFn: async ({ signal }) => {
       const query = `select=id,group_name,name,image_url&category_id=eq.${categoryId}&order=group_name.asc,sort_order.asc,name.asc,id.asc`;
       return (await readRows<Subcategory>("category_subcategories", query, { signal })).rows;
+    },
+  });
+}
+
+/** Every subcategory, read once, so search can match section names. */
+export function useAllSubcategories() {
+  return useQuery({
+    queryKey: ["subcategories", "all"],
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      const all: SearchSection[] = [];
+      for (;;) {
+        const { rows } = await readRows<SearchSection>("category_subcategories", `select=id,category_name,group_name,name,image_url&order=id.asc&limit=1000&offset=${all.length}`, { signal });
+        all.push(...rows);
+        if (rows.length < 1000) return all;
+      }
     },
   });
 }

@@ -88,6 +88,24 @@ export function useSubcategories(categoryId?:string){
     },
   });
 }
+/** Every subcategory, read once, so search can match section names. */
+export function useAllSubcategories(){
+  return useQuery({
+    queryKey:[...SUBCATEGORIES_KEY,"all"],
+    staleTime:5*60_000,
+    queryFn:async({signal}):Promise<Subcategory[]>=>{
+      const all:Subcategory[]=[];
+      for(;;){
+        const {data,error}=await supabase.from("category_subcategories")
+          .select("id,category_id,category_name,group_name,name,image_url,sort_order")
+          .order("id",{ascending:true}).range(all.length,all.length+999).abortSignal(signal);
+        if(error)throw error;
+        all.push(...(data??[]));
+        if(!data?.length||data.length<1000)return all;
+      }
+    },
+  });
+}
 export function groupSubcategories(items:Subcategory[]){
   const groups=new Map<string,Subcategory[]>();
   for(const item of items){

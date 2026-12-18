@@ -56,6 +56,8 @@ export interface ListingFilter {
   subcategoryId?: string;
   sellerId?: string;
   search?: string;
+  /** For each search word, the subcategories it names (see sections.ts); their products match that word too. */
+  sectionIds?: string[][];
   productType?: "marketplace" | "food";
   sort?: CatalogueSort;
 }
@@ -66,9 +68,11 @@ export function listingQuery(filter: ListingFilter, offset: number, limit = PAGE
   if (filter.category) pairs.push(["category", `eq.${filter.category}`]);
   if (filter.subcategoryId) pairs.push(["subcategory_id", `eq.${filter.subcategoryId}`]);
   if (filter.sellerId) pairs.push(["seller_id", `eq.${filter.sellerId}`]);
-  for (const term of searchTerms(filter.search ?? "")) {
-    pairs.push(["or", `(name.ilike.*${term}*,category.ilike.*${term}*,description.ilike.*${term}*)`]);
-  }
+  searchTerms(filter.search ?? "").forEach((term, i) => {
+    const ids = filter.sectionIds?.[i] ?? [];
+    const section = ids.length ? `,subcategory_id.in.(${ids.join(",")})` : "";
+    pairs.push(["or", `(name.ilike.*${term}*,category.ilike.*${term}*,description.ilike.*${term}*${section})`]);
+  });
   pairs.push(["order", orderFor(filter.sort ?? "newest")], ["limit", String(limit)], ["offset", String(offset)]);
   return encode(pairs);
 }
