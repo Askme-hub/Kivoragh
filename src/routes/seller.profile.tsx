@@ -8,6 +8,7 @@ import { useSellerProfile } from "@/hooks/use-seller";
 import { RegionalDeliverySettings } from "@/components/RegionalDeliverySettings";
 import { SellerVerification } from "@/components/SellerVerification";
 import { ShopCardStudio } from "@/components/ShopCardStudio";
+import { DineInSettings } from "@/components/DineInSettings";
 import { canvasToBlob, renderShopCover, renderShopLogo } from "@/lib/shop-card";
 
 export const Route = createFileRoute("/seller/profile")({ component: SellerProfilePage });
@@ -122,7 +123,7 @@ function SellerProfilePage() {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(lock.current||uploadLock.current)return;
+    if(lock.current||uploadLock.current||tab==="dining")return;
     if(!shop.trim()){setTab("business");return toast.error("Enter your shop name");}
     if(tab==="food"&&!foodReady)return toast.error("Food settings unavailable");
     if(tab==="delivery"&&(!Number.isFinite(Number(doorFee))||Number(doorFee)<0||!Number.isFinite(Number(pickupFee))||Number(pickupFee)<0))return toast.error("Enter valid delivery fees");
@@ -171,7 +172,7 @@ function SellerProfilePage() {
       <p className="text-xs text-muted-foreground">Shop / Settings</p><h1 className="text-2xl font-bold">Shop settings</h1>
       <p className="text-xs text-muted-foreground">Status: <span className="font-bold uppercase">{profile.status}</span></p>
 
-      <div className="flex flex-wrap gap-2">{[{id:"business",label:"Business information"},{id:"branding",label:"Branding"},{id:"delivery",label:"Delivery"},{id:"food",label:"Food & groceries"},{id:"verification",label:"Verification"}].map(t=><button key={t.id} type="button" disabled={busy||!!uploading} aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={"min-h-11 rounded-lg border px-3 text-sm font-semibold "+(tab===t.id?"bg-primary text-primary-foreground border-primary":"bg-card border-border")}>{t.label}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{[{id:"business",label:"Business information"},{id:"branding",label:"Branding"},{id:"delivery",label:"Delivery"},{id:"food",label:"Food & groceries"},{id:"dining",label:"Dine-In"},{id:"verification",label:"Verification"}].map(t=><button key={t.id} type="button" disabled={busy||!!uploading} aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={"min-h-11 rounded-lg border px-3 text-sm font-semibold "+(tab===t.id?"bg-primary text-primary-foreground border-primary":"bg-card border-border")}>{t.label}</button>)}</div>
       {tab==="verification"&&<SellerVerification
         userId={user.id}
         status={profile.status}
@@ -288,6 +289,9 @@ function SellerProfilePage() {
         </div>}
       </div>}
 
+      {tab==="dining"&&(foodReady&&foodSeller&&profile.status==="approved"&&(profile as any).slug?
+        <DineInSettings key={user.id} sellerId={user.id} shopName={profile.shop_name||"Restaurant"} slug={(profile as any).slug} logo={(profile as any).logo_url}/>:
+        <section className="rounded-xl border border-border bg-card p-4"><h2 className="font-bold">Kivora Dine-In</h2><p className="mt-2 text-sm text-muted-foreground">Approved food sellers can create dining tables and QR menus. Enable and save Food & groceries first, then return here.</p><button type="button" className="mt-2 min-h-11 text-sm font-semibold text-primary" onClick={()=>setTab("food")}>Food & groceries settings</button></section>)}
       {tab==="delivery"&&<RegionalDeliverySettings key={user.id} sellerId={user.id}/>}
       {tab==="delivery"&&<div className="space-y-3 rounded-xl border border-border bg-card p-4">
 
@@ -340,7 +344,7 @@ function SellerProfilePage() {
         )}
       </div>}
 
-      {tab!=="verification"&&<button disabled={busy||!!uploading||(tab==="food"&&!foodReady)} className="w-full bg-primary text-primary-foreground font-bold py-3 rounded-md disabled:opacity-60">
+      {tab!=="verification"&&tab!=="dining"&&<button disabled={busy||!!uploading||(tab==="food"&&!foodReady)} className="w-full bg-primary text-primary-foreground font-bold py-3 rounded-md disabled:opacity-60">
         {busy ? "Saving…" : "Save changes"}
       </button>}
     </form>
