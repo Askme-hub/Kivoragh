@@ -42,6 +42,7 @@ DO $$
 DECLARE f record;
 DECLARE normalized text;
 DECLARE rewritten text;
+DECLARE reviewed_count integer := 0;
 BEGIN
  FOR f IN
    SELECT p.oid,p.proname,p.proowner,p.prosecdef,p.prosrc
@@ -53,23 +54,30 @@ BEGIN
    normalized := regexp_replace(normalized,'(public[.])?has_role[(]auth[.]uid[(][)],','','gi');
    IF normalized !~* 'has_role[(]' THEN CONTINUE; END IF;
    IF f.proname NOT IN (
-     'release_seller_escrow','pos_guest_scanner_action_internal',
-     'guard_cancelled_order_items','record_pos_sale',
-     'owner_close_ordinary_nonpayment','admin_ordinary_payment_event',
-     'admin_ordinary_payment_reviews','get_or_create_my_referral_code',
-     'claim_referral_code','record_signup_referral',
-     'pickup_seller_order_context','cod_admin_set_minimum_order',
-     'guard_seller_approval','guard_order_item_financial_fields'
+     'admin_ordinary_payment_event',
+     'admin_ordinary_payment_reviews',
+     'claim_referral_code',
+     'create_pos_scanner_session',
+     'create_subscription_payment_intent',
+     'finalize_verified_subscription_payment',
+     'get_or_create_my_referral_code',
+     'is_approved_store_owner',
+     'owner_close_ordinary_nonpayment',
+     'pos_guest_scanner_action_internal',
+     'record_pos_sale',
+     'record_signup_referral'
    ) OR NOT f.prosecdef OR f.proowner<>current_user::regrole::oid
    THEN RAISE EXCEPTION 'Unexpected internal caller: %. Stop for review.',f.proname;
    END IF;
    rewritten := regexp_replace(pg_get_functiondef(f.oid),
-      'public[.]has_role[[:space:]]*[(]','kivora_role_private.has_role(','gi');
+      '(^|[^[:alnum:]_.])(public[.])?has_role[[:space:]]*[(]',E'\\1kivora_role_private.has_role(','gi');
    IF rewritten=pg_get_functiondef(f.oid) THEN
      RAISE EXCEPTION 'Unexpected role call syntax: %',f.proname;
    END IF;
    EXECUTE rewritten;
+   reviewed_count := reviewed_count + 1;
  END LOOP;
+ IF reviewed_count<>12 THEN RAISE EXCEPTION 'Expected 12 reviewed internal role callers, got %',reviewed_count; END IF;
 END $$;
 
 -- API and policy function retains its existing identity and call signature.
