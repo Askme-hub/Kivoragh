@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { areaEnabled,areaLabel,dineInMenuUrl,validTableDetails,type DiningArea,type DiningServices,type DiningTable } from "@/lib/dine-in";
 import { renderDiningCard } from "@/lib/dine-in-card";
+import { DiningStaffCheckin,useDiningCheckins } from "@/components/DineInCheckin";
 import { downloadBlob } from "@/lib/shop-card";
 
 const field="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground";
@@ -26,6 +27,7 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
    return {services:(services.data??OFF) as DiningServices,tables:(tables.data??[]) as DiningTable[]};
   }
  });
+ const checkins=useDiningCheckins(sellerId);
  const [draft,setDraft]=useState<Draft|null>(null);
  const [serviceDraft,setServiceDraft]=useState<DiningServices|null>(null);
  const [busy,setBusy]=useState(false);
@@ -63,7 +65,7 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
     <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={services.outdoor_enabled} disabled={busy} onChange={e=>setServiceDraft({...services,outdoor_enabled:e.target.checked})}/><span><strong>Outdoor dining</strong><span className="block text-xs text-muted-foreground">Patio, terrace or garden.</span></span></label>
    </div>
    <button type="button" className={primary} onClick={()=>void saveServices()} disabled={busy||!serviceDraft}>Save dining services</button>
-   <p className="text-xs text-muted-foreground">Your existing delivery and takeaway options remain in Delivery settings. Dine-In currently offers QR menu viewing only; no guest orders or payments are enabled.</p>
+   <p className="text-xs text-muted-foreground">Your existing delivery and takeaway options remain in Delivery settings. Dine-In offers QR menu viewing and staff-confirmed check-in. No guest orders or payments are enabled.</p>
   </section>
   <section className="space-y-3 rounded-xl border border-border bg-card p-4">
    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">Dining tables</h2><p className="text-xs text-muted-foreground">{tables.length} tables · {tables.filter(t=>t.active&&areaEnabled(saved,t.area)).length} active menus</p></div><button type="button" className={primary} disabled={busy||!!draft||(!saved.indoor_enabled&&!saved.outdoor_enabled)||tables.length>=200} onClick={()=>setDraft({id:null,label:"",area:saved.indoor_enabled?"indoor":"outdoor",section:"",active:true})}><Plus size={17}/> Add table</button></div>
@@ -90,6 +92,7 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
        <button type="button" className={btn} disabled={busy||!active} onClick={()=>void run(async()=>{const blob=await renderDiningCard({name:shopName,slug,logo},table);downloadBlob(blob,"kivora-menu-"+table.id+".png");})}><Download size={16}/> Print card</button>
        <button type="button" className={btn} disabled={busy||!!draft} onClick={()=>{if(window.confirm("Replace this QR code? Previously printed cards for this table will stop working."))void run(async()=>{const {data,error}=await db().rpc("dine_in_rotate_table_code",{_id:table.id});if(error||data!==true)throw Error("Code could not be replaced");await refresh();toast.success("New code ready. Reprint this table card.");});}}><RefreshCw size={15}/> Replace QR</button>
       </div>
+      <DiningStaffCheckin tableId={table.id} active={active} row={checkins.data?.find(c=>c.table_id===table.id)} available={checkins.isSuccess} refresh={()=>checkins.refetch()}/>
      </article>;
     })}
    </div>

@@ -5,9 +5,10 @@ import { MapPin,Search,Utensils } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { areaLabel,validTableToken,type DiningContext } from "@/lib/dine-in";
 import { useStoreProducts,type PublicStore } from "@/lib/stores";
+import { DiningGuestCheckin } from "@/components/DineInCheckin";
 import { shopCategories } from "@/lib/shop-filters";
 
-/** Public browsing only. This does not create a guest session or permit table orders. */
+/** Public menu with staff-confirmed check-in; no ordering. */
 export function DineInMenu({store,token,slug}:{store:PublicStore;token:string;slug:string}){
  const valid=validTableToken(token);
  const context=useQuery({
@@ -45,7 +46,7 @@ export function DineInMenu({store,token,slug}:{store:PublicStore;token:string;sl
     {context.isError?<button type="button" onClick={()=>void context.refetch()} className="min-h-11 font-semibold text-primary">Retry</button>:null}
     <Link to="/shop/$slug" params={{slug}} search={{menu:true}} className="block min-h-11 rounded-lg bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">Browse regular menu</Link>
    </section>:<>
-    <p className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">Enjoy browsing the menu. Table ordering and payment are not available yet; please ask restaurant staff to place your order.</p>
+    <DiningGuestCheckin slug={slug} token={token}/>
     <div className="relative"><Search size={18} className="absolute left-3 top-4 text-muted-foreground"/><input type="search" aria-label="Search food and drinks" placeholder="Search the menu" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-12 w-full rounded-xl border border-border bg-card pl-10 pr-3 text-sm"/></div>
     {categories.length>0?<div className="flex gap-2 overflow-x-auto pb-1" aria-label="Menu categories">{["",...categories].map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)} className={"shrink-0 rounded-full border px-4 min-h-11 text-sm font-semibold "+(category===c?"border-primary bg-primary text-primary-foreground":"border-border bg-card")}>{c||"All"}</button>)}</div>:null}
     {products.isLoading?<div className="grid gap-2 sm:grid-cols-2">{Array.from({length:4},(_,i)=><div key={i} className="h-32 animate-pulse rounded-xl bg-muted"/>)}</div>:products.isError?<div className="rounded-xl bg-card p-4 text-sm">Menu could not be loaded. <button className="min-h-11 text-primary font-semibold" type="button" onClick={()=>void products.refetch()}>Retry</button></div>:filtered.length===0?<div className="rounded-xl bg-card p-4 text-sm text-muted-foreground">No available menu items match your selection.</div>:<div className="grid gap-3 sm:grid-cols-2">
