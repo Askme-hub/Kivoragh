@@ -17,7 +17,7 @@ async function optionalImage(url:string|undefined|null){
  });
 }
 /** 5 x 7 inch card at 300 pixels per inch; crisp black QR with four-module quiet zone. */
-export async function renderDiningCard(shop:{name:string;slug:string;logo?:string|null},table:DiningTable){
+export async function renderDiningCard(shop:{name:string;slug:string;logo?:string|null},table:DiningTable,category?:string){
  const canvas=document.createElement("canvas");canvas.width=1500;canvas.height=2100;
  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Unable to draw menu card");
  ctx.fillStyle="#fff7ed";ctx.fillRect(0,0,1500,2100);
@@ -28,7 +28,7 @@ export async function renderDiningCard(shop:{name:string;slug:string;logo?:strin
  else{ctx.fillStyle="#f97316";ctx.beginPath();ctx.arc(750,180,94,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";fit(ctx,shop.name.trim().slice(0,2).toUpperCase(),78,160);ctx.fillText(shop.name.trim().slice(0,2).toUpperCase(),750,180);}
  ctx.fillStyle="#22201e";fit(ctx,shop.name,85,1340);ctx.fillText(shop.name,750,340);
  const label=table.label;fit(ctx,label,144,1340);ctx.fillText(label,750,555);
- ctx.fillStyle="#64574c";const location=[areaLabel(table.area),table.section].filter(Boolean).join(" · ");fit(ctx,location,54,1330,500);ctx.fillText(location,750,665);
+ ctx.fillStyle="#64574c";const location=[category,areaLabel(table.area),table.section].filter(Boolean).join(" · ");fit(ctx,location,54,1330,500);ctx.fillText(location,750,665);
  const qr=QRCode.create(dineInMenuUrl(shop.slug,table.qr_token),{errorCorrectionLevel:"H"});
  const modules=qr.modules.size,cell=Math.floor(920/(modules+8)),size=cell*(modules+8),left=Math.floor((1500-size)/2),top=760;
  ctx.fillStyle="#fff";ctx.fillRect(left,top,size,size);ctx.fillStyle="#000";

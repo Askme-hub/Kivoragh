@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { areaEnabled,areaLabel,dineInMenuUrl,validTableDetails,type DiningArea,type DiningServices,type DiningTable } from "@/lib/dine-in";
 import { renderDiningCard } from "@/lib/dine-in-card";
+import {DiningPriceCategoryEditor,useDiningPriceCategories,diningCategoryLabel,BASE_DINING_CATEGORY} from "@/components/DineInPriceCategories";
 import { DiningOwnerKitchen } from "@/components/DineInKitchen";
 import { DiningStaffCheckin,useDiningCheckins } from "@/components/DineInCheckin";
 import { downloadBlob } from "@/lib/shop-card";
@@ -29,6 +30,7 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
   }
  });
  const checkins=useDiningCheckins(sellerId);
+ const priceCategories=useDiningPriceCategories(sellerId);
  const [draft,setDraft]=useState<Draft|null>(null);
  const [serviceDraft,setServiceDraft]=useState<DiningServices|null>(null);
  const [busy,setBusy]=useState(false);
@@ -86,11 +88,12 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
     {tables.map(table=>{
      const active=table.active&&areaEnabled(saved,table.area);
      return <article className="space-y-3 rounded-lg border border-border p-3" key={table.id}>
-      <div className="flex items-start justify-between gap-2"><div><h3 className="break-words font-bold">{table.label}</h3><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin size={14}/>{[areaLabel(table.area),table.section].filter(Boolean).join(" · ")}</p></div><span className={"shrink-0 rounded-full px-2 py-1 text-xs font-semibold "+(active?"bg-success/10 text-success-ink":"bg-muted text-muted-foreground")}>{active?"Menu active":"Disabled"}</span></div>
+      <div className="flex items-start justify-between gap-2"><div><h3 className="break-words font-bold">{table.label}</h3><p className="text-xs font-semibold text-primary">{priceCategories.isSuccess?diningCategoryLabel(priceCategories.data,table.id):"Pricing unverified"}</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin size={14}/>{[areaLabel(table.area),table.section].filter(Boolean).join(" · ")}</p></div><span className={"shrink-0 rounded-full px-2 py-1 text-xs font-semibold "+(active?"bg-success/10 text-success-ink":"bg-muted text-muted-foreground")}>{active?"Menu active":"Disabled"}</span></div>
+      {priceCategories.isSuccess?<label className="block text-xs font-semibold">Dining category<select className={field} value={priceCategories.data.assignments[table.id]??""} disabled={busy||!!draft} onChange={e=>{const selected=e.target.value;if(window.confirm("Changing category replaces this table QR and ends its current check-in. Reprint the card. Continue?"))void run(async()=>{const {data,error}=await db().rpc("dine_in_assign_price_category",{_table:table.id,_category:selected||null});if(error||data!==true)throw Error("Category assignment failed");await priceCategories.refetch();await refresh();await checkins.refetch();toast.success("Category assigned. Reprint QR card.");});}}><option value="">{BASE_DINING_CATEGORY}</option>{priceCategories.data.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>:null}
       <div className="flex flex-wrap gap-2">
        <button type="button" className={btn} disabled={busy||!!draft} onClick={()=>setDraft({id:table.id,label:table.label,area:table.area,section:table.section,active:table.active})}>Edit</button>
        <a href={dineInMenuUrl(slug,table.qr_token)} target="_blank" rel="noopener noreferrer" className={btn}><QrCode size={16}/> Scan preview</a>
-       <button type="button" className={btn} disabled={busy||!active} onClick={()=>void run(async()=>{const blob=await renderDiningCard({name:shopName,slug,logo},table);downloadBlob(blob,"kivora-menu-"+table.id+".png");})}><Download size={16}/> Print card</button>
+       <button type="button" className={btn} disabled={busy||!active||!priceCategories.isSuccess} onClick={()=>void run(async()=>{const blob=await renderDiningCard({name:shopName,slug,logo},table,diningCategoryLabel(priceCategories.data,table.id));downloadBlob(blob,"kivora-menu-"+table.id+".png");})}><Download size={16}/> Print card</button>
        <button type="button" className={btn} disabled={busy||!!draft} onClick={()=>{if(window.confirm("Replace this QR code? Previously printed cards for this table will stop working."))void run(async()=>{const {data,error}=await db().rpc("dine_in_rotate_table_code",{_id:table.id});if(error||data!==true)throw Error("Code could not be replaced");await refresh();toast.success("New code ready. Reprint this table card.");});}}><RefreshCw size={15}/> Replace QR</button>
       </div>
       <DiningStaffCheckin tableId={table.id} active={active} row={checkins.data?.find(c=>c.table_id===table.id)} available={checkins.isSuccess} refresh={()=>checkins.refetch()}/>
@@ -99,6 +102,7 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
    </div>
    <p className="text-xs text-muted-foreground">Cards download as 1500 × 2100 pixel PNGs for a 5 × 7 inch print. Scan-test before printing. If a table label or shop link changes, reprint its card. Disable a table or dining area to stop its public menu.</p>
   </section>
+  {priceCategories.isSuccess?<DiningPriceCategoryEditor sellerId={sellerId} state={priceCategories.data} refresh={()=>priceCategories.refetch()} refreshTables={async()=>{await refresh();await checkins.refetch();}}/>:<section className="rounded-xl border border-border bg-card p-4 text-sm">Dining category pricing unavailable. <button type="button" className="min-h-11 font-semibold text-primary" onClick={()=>void priceCategories.refetch()}>Retry</button></section>}
   <DiningOwnerKitchen sellerId={sellerId}/>
  </div>;
 }
