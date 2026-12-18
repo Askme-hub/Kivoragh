@@ -1,3 +1,4 @@
+import {DiningMomoControls} from "@/components/DiningMomoControls";
 import {useEffect,useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {toast} from "sonner";
@@ -80,6 +81,6 @@ export function DiningGuestCheckin({slug,token,products}:{slug:string;token:stri
    {status.isError?<p role="status" className="text-xs text-muted-foreground">Could not verify session. Try again or ask staff.</p>:null}
    {message?<p role="status" className="text-sm">{message}</p>:null}
   </>}
-  {checked&&secret?<DiningGuestKitchen key={secret} slug={slug} token={token} secret={secret} products={products}/>:null}
+  {checked&&secret?<><DiningGuestKitchen key={secret} slug={slug} token={token} secret={secret} products={products}/><DiningMomoControls key={secret+':momo'} token={token} slug={slug} secret={secret}/></>:null}
  </section>;
 }
