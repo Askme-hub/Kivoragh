@@ -976,6 +976,614 @@ export type Database = {
         }
         Relationships: []
       }
+      dine_in_bill_pilot: {
+        Row: {
+          enabled: boolean
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          seller_id: string
+        }
+        Update: {
+          enabled?: boolean
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      dine_in_checkins: {
+        Row: {
+          attempts: number
+          guest_hash: string | null
+          invite_expires: string
+          invite_hash: string | null
+          qr_token: string
+          session_expires: string | null
+          table_id: string
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          guest_hash?: string | null
+          invite_expires: string
+          invite_hash?: string | null
+          qr_token: string
+          session_expires?: string | null
+          table_id: string
+          visit_id?: string
+        }
+        Update: {
+          attempts?: number
+          guest_hash?: string | null
+          invite_expires?: string
+          invite_hash?: string | null
+          qr_token?: string
+          session_expires?: string | null
+          table_id?: string
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_checkins_table_id_fkey"
+            columns: ["table_id"]
+            isOneToOne: true
+            referencedRelation: "dine_in_tables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dine_in_kitchen_events: {
+        Row: {
+          actor: string
+          created_at: string
+          id: string
+          state: string
+          ticket_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          created_at?: string
+          id?: string
+          state: string
+          ticket_id: string
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          id?: string
+          state?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_kitchen_events_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "dine_in_kitchen_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dine_in_kitchen_pilot: {
+        Row: {
+          enabled: boolean
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          seller_id: string
+        }
+        Update: {
+          enabled?: boolean
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      dine_in_kitchen_tickets: {
+        Row: {
+          created_at: string
+          dining_category: string
+          id: string
+          items: NonNullable<Json>
+          request_id: string
+          requested_items: NonNullable<Json>
+          seller_id: string
+          state: string
+          table_id: string
+          table_label: string
+          total: number
+          updated_at: string
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dining_category?: string
+          id?: string
+          items: NonNullable<Json>
+          request_id: string
+          requested_items: NonNullable<Json>
+          seller_id: string
+          state?: string
+          table_id: string
+          table_label: string
+          total: number
+          updated_at?: string
+          visit_id: string
+        }
+        Update: {
+          created_at?: string
+          dining_category?: string
+          id?: string
+          items?: NonNullable<Json>
+          request_id?: string
+          requested_items?: NonNullable<Json>
+          seller_id?: string
+          state?: string
+          table_id?: string
+          table_label?: string
+          total?: number
+          updated_at?: string
+          visit_id?: string
+        }
+        Relationships: []
+      }
+      dine_in_live_bills: {
+        Row: {
+          amount: number
+          order_ids: string[]
+          received_at: string | null
+          received_by: string | null
+          requested_at: string
+          seller_id: string
+          state: string
+          table_id: string
+          table_label: string
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          order_ids: string[]
+          received_at?: string | null
+          received_by?: string | null
+          requested_at?: string
+          seller_id: string
+          state?: string
+          table_id: string
+          table_label: string
+          visit_id: string
+        }
+        Update: {
+          amount?: number
+          order_ids?: string[]
+          received_at?: string | null
+          received_by?: string | null
+          requested_at?: string
+          seller_id?: string
+          state?: string
+          table_id?: string
+          table_label?: string
+          visit_id?: string
+        }
+        Relationships: []
+      }
+      dine_in_live_config: {
+        Row: {
+          cash_enabled: boolean
+          momo_enabled: boolean
+          momo_fee_fixed: number | null
+          momo_fee_percent: number | null
+          ordering_enabled: boolean
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cash_enabled?: boolean
+          momo_enabled?: boolean
+          momo_fee_fixed?: number | null
+          momo_fee_percent?: number | null
+          ordering_enabled?: boolean
+          seller_id: string
+        }
+        Update: {
+          cash_enabled?: boolean
+          momo_enabled?: boolean
+          momo_fee_fixed?: number | null
+          momo_fee_percent?: number | null
+          ordering_enabled?: boolean
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      dine_in_live_events: {
+        Row: {
+          actor: string | null
+          created_at: string
+          id: string
+          order_id: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          created_at?: string
+          id?: string
+          order_id: string
+          state: string
+        }
+        Update: {
+          actor?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_live_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "dine_in_live_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dine_in_live_orders: {
+        Row: {
+          created_at: string
+          dining_category: string
+          id: string
+          items: NonNullable<Json>
+          request_id: string
+          requested_items: NonNullable<Json>
+          seller_id: string
+          state: string
+          table_id: string
+          table_label: string
+          total: number
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dining_category: string
+          id?: string
+          items: NonNullable<Json>
+          request_id: string
+          requested_items: NonNullable<Json>
+          seller_id: string
+          state?: string
+          table_id: string
+          table_label: string
+          total: number
+          visit_id: string
+        }
+        Update: {
+          created_at?: string
+          dining_category?: string
+          id?: string
+          items?: NonNullable<Json>
+          request_id?: string
+          requested_items?: NonNullable<Json>
+          seller_id?: string
+          state?: string
+          table_id?: string
+          table_label?: string
+          total?: number
+          visit_id?: string
+        }
+        Relationships: []
+      }
+      dine_in_live_reservations: {
+        Row: {
+          order_id: string
+          product_id: string
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          order_id: string
+          product_id: string
+          quantity: number
+        }
+        Update: {
+          order_id?: string
+          product_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_live_reservations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "dine_in_live_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dine_in_live_reservations_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dine_in_live_reservations_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dine_in_momo_events: {
+        Row: {
+          created_at: string
+          event: string
+          id: string
+          reference: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event: string
+          id?: string
+          reference: string
+        }
+        Update: {
+          created_at?: string
+          event?: string
+          id?: string
+          reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_momo_events_reference_fkey"
+            columns: ["reference"]
+            isOneToOne: false
+            referencedRelation: "dine_in_momo_intents"
+            referencedColumns: ["reference"]
+          },
+        ]
+      }
+      dine_in_momo_intents: {
+        Row: {
+          bill_amount: number
+          claimed_at: string | null
+          collection_amount: number
+          created_at: string
+          customer_fee: number
+          provider_transaction_id: string | null
+          reference: string
+          resolved_at: string | null
+          seller_id: string
+          state: string
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bill_amount: number
+          claimed_at?: string | null
+          collection_amount: number
+          created_at?: string
+          customer_fee?: number
+          provider_transaction_id?: string | null
+          reference: string
+          resolved_at?: string | null
+          seller_id: string
+          state?: string
+          visit_id: string
+        }
+        Update: {
+          bill_amount?: number
+          claimed_at?: string | null
+          collection_amount?: number
+          created_at?: string
+          customer_fee?: number
+          provider_transaction_id?: string | null
+          reference?: string
+          resolved_at?: string | null
+          seller_id?: string
+          state?: string
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_momo_intents_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: true
+            referencedRelation: "dine_in_live_bills"
+            referencedColumns: ["visit_id"]
+          },
+        ]
+      }
+      dine_in_price_categories: {
+        Row: {
+          adjustment_percent: number
+          id: string
+          name: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          adjustment_percent?: number
+          id?: string
+          name: string
+          seller_id: string
+        }
+        Update: {
+          adjustment_percent?: number
+          id?: string
+          name?: string
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      dine_in_price_overrides: {
+        Row: {
+          base_price: number
+          category_id: string
+          product_id: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_price: number
+          category_id: string
+          product_id: string
+          seller_id: string
+        }
+        Update: {
+          base_price?: number
+          category_id?: string
+          product_id?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_price_overrides_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dine_in_price_overrides_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "storefront_product_prices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dine_in_price_overrides_seller_id_category_id_fkey"
+            columns: ["seller_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "dine_in_price_categories"
+            referencedColumns: ["seller_id", "id"]
+          },
+        ]
+      }
+      dine_in_settings: {
+        Row: {
+          indoor_enabled: boolean
+          outdoor_enabled: boolean
+          seller_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          indoor_enabled?: boolean
+          outdoor_enabled?: boolean
+          seller_id: string
+          updated_at?: string
+        }
+        Update: {
+          indoor_enabled?: boolean
+          outdoor_enabled?: boolean
+          seller_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      dine_in_tables: {
+        Row: {
+          active: boolean
+          area: string
+          created_at: string
+          id: string
+          label: string
+          price_category_id: string | null
+          qr_token: string
+          section: string
+          seller_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          area: string
+          created_at?: string
+          id?: string
+          label: string
+          price_category_id?: string | null
+          qr_token?: string
+          section?: string
+          seller_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          area?: string
+          created_at?: string
+          id?: string
+          label?: string
+          price_category_id?: string | null
+          qr_token?: string
+          section?: string
+          seller_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dine_in_table_price_category_fkey"
+            columns: ["seller_id", "price_category_id"]
+            isOneToOne: false
+            referencedRelation: "dine_in_price_categories"
+            referencedColumns: ["seller_id", "id"]
+          },
+          {
+            foreignKeyName: "dine_in_tables_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "dine_in_settings"
+            referencedColumns: ["seller_id"]
+          },
+        ]
+      }
+      dine_in_test_bills: {
+        Row: {
+          amount: number
+          closed_at: string | null
+          closed_by: string | null
+          requested_at: string
+          seller_id: string
+          state: string
+          table_id: string
+          table_label: string
+          ticket_ids: string[]
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          closed_at?: string | null
+          closed_by?: string | null
+          requested_at?: string
+          seller_id: string
+          state?: string
+          table_id: string
+          table_label: string
+          ticket_ids: string[]
+          visit_id: string
+        }
+        Update: {
+          amount?: number
+          closed_at?: string | null
+          closed_by?: string | null
+          requested_at?: string
+          seller_id?: string
+          state?: string
+          table_id?: string
+          table_label?: string
+          ticket_ids?: string[]
+          visit_id?: string
+        }
+        Relationships: []
+      }
       door_cod_checkout_plans: {
         Row: {
           amount_due: number
@@ -4712,6 +5320,164 @@ export type Database = {
         }
         Relationships: []
       }
+      restaurant_plan_assignment_events: {
+        Row: {
+          action: string
+          actor: string
+          after_value: NonNullable<Json>
+          before_value: Json | null
+          created_at: string
+          id: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor: string
+          after_value: NonNullable<Json>
+          before_value?: Json | null
+          created_at?: string
+          id?: string
+          seller_id: string
+        }
+        Update: {
+          action?: string
+          actor?: string
+          after_value?: NonNullable<Json>
+          before_value?: Json | null
+          created_at?: string
+          id?: string
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      restaurant_plan_assignments: {
+        Row: {
+          expires_at: string
+          features: NonNullable<Json>
+          plan_id: string
+          plan_name: string
+          revoked: boolean
+          seller_id: string
+          table_limit: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          features: NonNullable<Json>
+          plan_id: string
+          plan_name: string
+          revoked?: boolean
+          seller_id: string
+          table_limit: number
+          updated_at?: string
+        }
+        Update: {
+          expires_at?: string
+          features?: NonNullable<Json>
+          plan_id?: string
+          plan_name?: string
+          revoked?: boolean
+          seller_id?: string
+          table_limit?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurant_plan_assignments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      restaurant_subscription_plan_events: {
+        Row: {
+          actor: string
+          after_value: NonNullable<Json>
+          before_value: NonNullable<Json>
+          created_at: string
+          id: string
+          plan_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          after_value: NonNullable<Json>
+          before_value: NonNullable<Json>
+          created_at?: string
+          id?: string
+          plan_id: string
+        }
+        Update: {
+          actor?: string
+          after_value?: NonNullable<Json>
+          before_value?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          plan_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurant_subscription_plan_events_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      restaurant_subscription_plans: {
+        Row: {
+          branch_limit: number
+          features: NonNullable<Json>
+          id: string
+          monthly_price: number
+          name: string
+          preview_visible: boolean
+          sms_allowance: number
+          sort_order: number
+          staff_limit: number
+          table_limit: number
+          trial_days: number
+          updated_at: string
+          yearly_price: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          branch_limit: number
+          features: NonNullable<Json>
+          id: string
+          monthly_price: number
+          name: string
+          preview_visible?: boolean
+          sms_allowance: number
+          sort_order: number
+          staff_limit: number
+          table_limit: number
+          trial_days: number
+          updated_at?: string
+          yearly_price?: number | null
+        }
+        Update: {
+          branch_limit?: number
+          features?: NonNullable<Json>
+          id?: string
+          monthly_price?: number
+          name?: string
+          preview_visible?: boolean
+          sms_allowance?: number
+          sort_order?: number
+          staff_limit?: number
+          table_limit?: number
+          trial_days?: number
+          updated_at?: string
+          yearly_price?: number | null
+        }
+        Relationships: []
+      }
       reviews: {
         Row: {
           body: string | null
@@ -5820,6 +6586,216 @@ export type Database = {
         }
         Returns: boolean
       }
+      dine_in_assign_price_category: {
+        Args: { _category: string; _table: string }
+        Returns: boolean
+      }
+      dine_in_bill_enabled: { Args: { _seller: string }; Returns: boolean }
+      dine_in_category_base: {
+        Args: { _base: number; _product: string; _table: string }
+        Returns: number
+      }
+      dine_in_category_label: { Args: { _table: string }; Returns: string }
+      dine_in_category_owner_state: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      dine_in_category_quote: {
+        Args: { _choices: string[]; _product: string; _table: string }
+        Returns: Json
+      }
+      dine_in_checkin_available: {
+        Args: { _id: string; _token: string }
+        Returns: boolean
+      }
+      dine_in_end_checkin: { Args: { _id: string }; Returns: boolean }
+      dine_in_guest_bill: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: Json
+      }
+      dine_in_guest_checkin: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: string
+      }
+      dine_in_guest_kitchen_state: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: Json
+      }
+      dine_in_guest_meal_options: {
+        Args: {
+          _product: string
+          _secret: string
+          _slug: string
+          _token: string
+        }
+        Returns: Json
+      }
+      dine_in_guest_meal_quote: {
+        Args: {
+          _choices: string[]
+          _product: string
+          _secret: string
+          _slug: string
+          _token: string
+        }
+        Returns: Json
+      }
+      dine_in_issue_checkin: { Args: { _id: string }; Returns: string }
+      dine_in_join_checkin: {
+        Args: { _code: string; _secret: string; _slug: string; _token: string }
+        Returns: boolean
+      }
+      dine_in_kitchen_enabled: { Args: { _seller: string }; Returns: boolean }
+      dine_in_kitchen_guest: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: {
+          seller_id: string
+          table_id: string
+          table_label: string
+          visit_id: string
+        }[]
+      }
+      dine_in_live_enabled: { Args: { _seller: string }; Returns: boolean }
+      dine_in_live_guest_status: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: Json
+      }
+      dine_in_live_owner_advance: {
+        Args: { _id: string; _next: string }
+        Returns: boolean
+      }
+      dine_in_live_owner_cash_received: {
+        Args: { _amount: number; _visit: string }
+        Returns: boolean
+      }
+      dine_in_live_owner_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      dine_in_live_request_cash_bill: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: Json
+      }
+      dine_in_momo_claim: { Args: { _reference: string }; Returns: boolean }
+      dine_in_momo_intent_for_service: {
+        Args: { _reference: string }
+        Returns: Json
+      }
+      dine_in_momo_prepare: {
+        Args: {
+          _expected_fee: number
+          _expected_total: number
+          _secret: string
+          _slug: string
+          _token: string
+        }
+        Returns: Json
+      }
+      dine_in_momo_quote: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: Json
+      }
+      dine_in_momo_record_verified: {
+        Args: {
+          _account_matches: boolean
+          _amount: number
+          _currency: string
+          _observed_reference: string
+          _reference: string
+          _status: number
+          _transaction_id: string
+        }
+        Returns: string
+      }
+      dine_in_owner_advance_ticket: {
+        Args: { _id: string; _next: string }
+        Returns: boolean
+      }
+      dine_in_owner_checkins: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          expires_at: string
+          state: string
+          table_id: string
+        }[]
+      }
+      dine_in_owner_close_test_bill: {
+        Args: { _visit: string }
+        Returns: boolean
+      }
+      dine_in_owner_kitchen: { Args: Record<PropertyKey, never>; Returns: Json }
+      dine_in_owner_test_bills: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      dine_in_price_owner: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      dine_in_remove_price_category: { Args: { _id: string }; Returns: boolean }
+      dine_in_request_test_bill: {
+        Args: { _secret: string; _slug: string; _token: string }
+        Returns: Json
+      }
+      dine_in_resolve_table: {
+        Args: { _slug: string; _token: string }
+        Returns: {
+          area: string
+          section: string
+          table_label: string
+        }[]
+      }
+      dine_in_rotate_table_code: { Args: { _id: string }; Returns: boolean }
+      dine_in_save_price_category: {
+        Args: { _id: string; _name: string; _percent: number }
+        Returns: string
+      }
+      dine_in_save_price_override: {
+        Args: { _category: string; _price: number; _product: string }
+        Returns: boolean
+      }
+      dine_in_save_services: {
+        Args: { _indoor: boolean; _outdoor: boolean }
+        Returns: boolean
+      }
+      dine_in_save_table: {
+        Args: {
+          _active: boolean
+          _area: string
+          _id: string
+          _label: string
+          _section: string
+        }
+        Returns: string
+      }
+      dine_in_submit_kitchen_ticket: {
+        Args: {
+          _items: Json
+          _request_id: string
+          _secret: string
+          _slug: string
+          _token: string
+        }
+        Returns: string
+      }
+      dine_in_submit_live_order: {
+        Args: {
+          _items: Json
+          _request_id: string
+          _secret: string
+          _slug: string
+          _token: string
+        }
+        Returns: string
+      }
+      dine_in_table_prices: {
+        Args: { _ids: string[]; _slug: string; _token: string }
+        Returns: Json
+      }
+      dine_in_test_bill_summary: {
+        Args: { _seller: string; _visit: string }
+        Returns: Json
+      }
       door_cod_confirm_cash_collection: {
         Args: { _amount_received: number; _code: string; _order_id: string }
         Returns: Json
@@ -6760,6 +7736,58 @@ export type Database = {
       }
       reserve_checkout_group_payment: {
         Args: { _channel: string; _customer_id: string; _group_id: string }
+        Returns: Json
+      }
+      restaurant_assignment_admin_find: {
+        Args: { _search: string }
+        Returns: Json
+      }
+      restaurant_assignment_admin_set: {
+        Args: {
+          _days: number
+          _plan: string
+          _revoke: boolean
+          _seller: string
+          _version: string
+        }
+        Returns: Json
+      }
+      restaurant_assignment_feature: {
+        Args: { _feature: string; _seller: string }
+        Returns: boolean
+      }
+      restaurant_assignment_seller_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      restaurant_assignment_status: { Args: { _seller: string }; Returns: Json }
+      restaurant_plan_admin_list: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      restaurant_plan_admin_save: {
+        Args: {
+          _branches: number
+          _features: Json
+          _id: string
+          _monthly: number
+          _name: string
+          _preview: boolean
+          _sms: number
+          _staff: number
+          _tables: number
+          _trial: number
+          _version: string
+          _yearly: number
+        }
+        Returns: Json
+      }
+      restaurant_plan_is_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      restaurant_plan_seller_preview: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       review_staff_pos_shift: {
