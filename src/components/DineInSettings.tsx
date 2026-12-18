@@ -62,15 +62,16 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
  if(query.isPending)return <div className="rounded-xl border border-border bg-card p-4 text-sm">Loading dining settings…</div>;
  if(query.isError&&!query.data)return <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h2 className="font-bold">Kivora Dine-In</h2><p className="text-sm text-muted-foreground">Dining settings are unavailable. The owner may need to install the Dine-In database update.</p><button type="button" className={btn} onClick={()=>void query.refetch()}>Retry</button></section>;
  return <div className="space-y-4">
-  <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-   <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-primary-soft text-primary"><Utensils size={22}/></div><div><h2 className="font-bold">Kivora Dine-In</h2><p className="text-xs text-muted-foreground">Create scannable menus for customers visiting your restaurant.</p></div></div>
+  <header className="flex items-center gap-3 rounded-xl border border-border bg-card p-4"><div className="grid h-11 w-11 place-items-center rounded-xl bg-primary-soft text-primary"><Utensils size={22}/></div><div><h2 className="font-bold">Restaurant service</h2><p className="text-xs text-muted-foreground">Open a table when guests arrive, then manage their orders in the kitchen.</p></div></header>
+  <details className="space-y-3 rounded-xl border border-border bg-card p-4" open={!saved.indoor_enabled&&!saved.outdoor_enabled}>
+   <summary className="cursor-pointer font-semibold">Dining area setup</summary>
    <div className="grid gap-2 sm:grid-cols-2">
     <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={services.indoor_enabled} disabled={busy} onChange={e=>setServiceDraft({...services,indoor_enabled:e.target.checked})}/><span><strong>Indoor dining</strong><span className="block text-xs text-muted-foreground">Main restaurant, floors or VIP rooms.</span></span></label>
     <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={services.outdoor_enabled} disabled={busy} onChange={e=>setServiceDraft({...services,outdoor_enabled:e.target.checked})}/><span><strong>Outdoor dining</strong><span className="block text-xs text-muted-foreground">Patio, terrace or garden.</span></span></label>
    </div>
    <button type="button" className={primary} onClick={()=>void saveServices()} disabled={busy||!serviceDraft}>Save dining services</button>
-   <p className="text-xs text-muted-foreground">Your existing delivery and takeaway options remain in Delivery settings. Dine-In offers QR menu viewing and staff-confirmed check-in. Live ordering and payments require separate pilot approval.</p>
-  </section>
+   <p className="text-xs text-muted-foreground">Enable your dining areas once. Live ordering and payments require pilot approval.</p>
+  </details>
   <section className="space-y-3 rounded-xl border border-border bg-card p-4">
    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">Dining tables</h2><p className="text-xs text-muted-foreground">{tables.length} tables · {tables.filter(t=>t.active&&areaEnabled(saved,t.area)).length} active menus</p></div><button type="button" className={primary} disabled={busy||!!draft||(!saved.indoor_enabled&&!saved.outdoor_enabled)||tables.length>=200} onClick={()=>setDraft({id:null,label:"",area:saved.indoor_enabled?"indoor":"outdoor",section:"",active:true})}><Plus size={17}/> Add table</button></div>
    {!saved.indoor_enabled&&!saved.outdoor_enabled?<p className="text-sm text-muted-foreground">Enable and save at least one dining area to activate tables.</p>:null}
@@ -90,6 +91,8 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
      const active=table.active&&areaEnabled(saved,table.area);
      return <article className="space-y-3 rounded-lg border border-border p-3" key={table.id}>
       <div className="flex items-start justify-between gap-2"><div><h3 className="break-words font-bold">{table.label}</h3><p className="text-xs font-semibold text-primary">{priceCategories.isSuccess?diningCategoryLabel(priceCategories.data,table.id):"Pricing unverified"}</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin size={14}/>{[areaLabel(table.area),table.section].filter(Boolean).join(" · ")}</p></div><span className={"shrink-0 rounded-full px-2 py-1 text-xs font-semibold "+(active?"bg-success/10 text-success-ink":"bg-muted text-muted-foreground")}>{active?"Menu active":"Disabled"}</span></div>
+      <DiningStaffCheckin tableId={table.id} active={active} row={checkins.data?.find(c=>c.table_id===table.id)} available={checkins.isSuccess} refresh={()=>checkins.refetch()}/>
+      <details className="space-y-2 border-t border-border pt-2"><summary className="cursor-pointer text-sm font-semibold">Table settings & QR</summary>
       {priceCategories.isSuccess?<label className="block text-xs font-semibold">Dining category<select className={field} value={priceCategories.data.assignments[table.id]??""} disabled={busy||!!draft} onChange={e=>{const selected=e.target.value;if(window.confirm("Changing category replaces this table QR and ends its current check-in. Reprint the card. Continue?"))void run(async()=>{const {data,error}=await db().rpc("dine_in_assign_price_category",{_table:table.id,_category:selected||null});if(error||data!==true)throw Error("Category assignment failed");await priceCategories.refetch();await refresh();await checkins.refetch();toast.success("Category assigned. Reprint QR card.");});}}><option value="">{BASE_DINING_CATEGORY}</option>{priceCategories.data.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>:null}
       <div className="flex flex-wrap gap-2">
        <button type="button" className={btn} disabled={busy||!!draft} onClick={()=>setDraft({id:table.id,label:table.label,area:table.area,section:table.section,active:table.active})}>Edit</button>
@@ -97,14 +100,16 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
        <button type="button" className={btn} disabled={busy||!active||!priceCategories.isSuccess} onClick={()=>void run(async()=>{const blob=await renderDiningCard({name:shopName,slug,logo},table,diningCategoryLabel(priceCategories.data,table.id));downloadBlob(blob,"kivora-menu-"+table.id+".png");})}><Download size={16}/> Print card</button>
        <button type="button" className={btn} disabled={busy||!!draft} onClick={()=>{if(window.confirm("Replace this QR code? Previously printed cards for this table will stop working."))void run(async()=>{const {data,error}=await db().rpc("dine_in_rotate_table_code",{_id:table.id});if(error||data!==true)throw Error("Code could not be replaced");await refresh();toast.success("New code ready. Reprint this table card.");});}}><RefreshCw size={15}/> Replace QR</button>
       </div>
-      <DiningStaffCheckin tableId={table.id} active={active} row={checkins.data?.find(c=>c.table_id===table.id)} available={checkins.isSuccess} refresh={()=>checkins.refetch()}/>
+      </details>
      </article>;
     })}
    </div>
-   <p className="text-xs text-muted-foreground">Cards download as 1500 × 2100 pixel PNGs for a 5 × 7 inch print. Scan-test before printing. If a table label or shop link changes, reprint its card. Disable a table or dining area to stop its public menu.</p>
+
   </section>
-  {priceCategories.isSuccess?<DiningPriceCategoryEditor sellerId={sellerId} state={priceCategories.data} refresh={()=>priceCategories.refetch()} refreshTables={async()=>{await refresh();await checkins.refetch();}}/>:<section className="rounded-xl border border-border bg-card p-4 text-sm">Dining category pricing unavailable. <button type="button" className="min-h-11 font-semibold text-primary" onClick={()=>void priceCategories.refetch()}>Retry</button></section>}
   <DiningLiveOwner sellerId={sellerId}/>
-  <DiningOwnerKitchen sellerId={sellerId}/>
+  <details className="space-y-3 rounded-xl border border-border bg-card p-4"><summary className="cursor-pointer font-semibold">Dining prices & categories</summary>
+  {priceCategories.isSuccess?<DiningPriceCategoryEditor sellerId={sellerId} state={priceCategories.data} refresh={()=>priceCategories.refetch()} refreshTables={async()=>{await refresh();await checkins.refetch();}}/>:<section className="rounded-xl border border-border bg-card p-4 text-sm">Dining category pricing unavailable. <button type="button" className="min-h-11 font-semibold text-primary" onClick={()=>void priceCategories.refetch()}>Retry</button></section>}
+  </details>
+  <details className="space-y-3 rounded-xl border border-border bg-card p-4"><summary className="cursor-pointer font-semibold">Test kitchen (setup only)</summary><DiningOwnerKitchen sellerId={sellerId}/></details>
  </div>;
 }
