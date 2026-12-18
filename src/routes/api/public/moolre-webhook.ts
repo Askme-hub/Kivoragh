@@ -26,6 +26,13 @@ export const Route = createFileRoute("/api/public/moolre-webhook")({
           return new Response(outcome, { status: outcome === "finalized" ? 200 : 503 });
         }
 
+        // Restaurant references never fall through to ordinary orders or subscriptions.
+        if (ref.startsWith("KVD-")) {
+          const { reconcileDiningPayment } = await import("@/lib/dining-payment.server");
+          const outcome = await reconcileDiningPayment(ref);
+          return new Response(outcome, { status: ["paid","already_paid","failed","already_failed","review"].includes(outcome) ? 200 : 503 });
+        }
+
         // Seller-plan callbacks use the original immutable price.
         if (ref.startsWith("SUB-")) {
           const { loadSubscriptionIntent, activateSubscription, recordSubscriptionFailure } = await import("@/lib/subscription-activate.server");

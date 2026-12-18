@@ -135,3 +135,13 @@ export async function moolrePickupCollect(opts:{channel:MoolreChannel;payer:stri
  if(r.code==="TR099"||r.code==="TP18")return "prompt" as const;
  return "review" as const;
 }
+
+/** Dining-only authoritative status lookup. Missing fields fail closed in the verifier. */
+export async function moolreDiningStatus(reference:string){
+ if(!/^KVD-[a-f0-9]{32}$/.test(reference))throw new Error("Invalid dining reference");
+ const {account}=creds();
+ const r=await call("/open/transact/status",{type:1,idtype:1,id:reference,accountnumber:account},undefined,AbortSignal.timeout(15_000));
+ const d=r.data;
+ return {txstatus:d?.txstatus,reference:d?.externalref,transactionId:d?.transactionid,
+  accountMatches:String(d?.accountnumber??"")===account,amount:d?.amount,currency:d?.currency};
+}
