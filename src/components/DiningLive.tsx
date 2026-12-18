@@ -6,6 +6,8 @@ import {toast} from "sonner";
 import {supabase} from "@/integrations/supabase/client";
 import type {Product} from "@/lib/store";
 import {diningLiveAction} from "@/lib/dining-live.functions";
+import {DiningGuestSms} from "@/components/DiningGuestSms";
+import {diningOwnerSmsDrain} from "@/lib/dining-sms.functions";
 import {DiningGuestKitchen} from "@/components/DineInKitchen";
 const db=()=>supabase as any;
 const btn="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold disabled:opacity-50";
@@ -46,7 +48,7 @@ export function DiningGuestOrdering({slug,token,secret,products}:{slug:string;to
  if(q.isLoading)return <p className="text-sm">Checking ordering availability…</p>;
  if(q.isError||!q.data||!q.data.visit_id)return <p className="text-sm">Ordering unavailable. Ask staff.</p>;
  if(!q.data.enabled&&!q.data.orders.length&&!q.data.bill)return <DiningGuestKitchen slug={slug} token={token} secret={secret} products={products}/>;
- return <LiveCart key={q.data.visit_id} args={args} products={products} visit={q.data} refresh={()=>q.refetch()}/>;
+ return <><DiningGuestSms key={q.data.visit_id+":sms"} token={token} slug={slug} secret={secret}/><LiveCart key={q.data.visit_id} args={args} products={products} visit={q.data} refresh={()=>q.refetch()}/></>;
 }
 function LiveBill({visit,args,busy,refresh}:{visit:GuestState;args:{token:string;slug:string;secret:string};busy:boolean;refresh:()=>Promise<unknown>}){
  const action=useServerFn(diningLiveAction);const lock=useRef(false);const [working,setWorking]=useState(false);
@@ -141,9 +143,14 @@ function LiveCart({args,products,visit,refresh}:{args:{_token:string;_slug:strin
 }
 
 export function DiningLiveOwner({sellerId}:{sellerId:string}){
+ const drain=useServerFn(diningOwnerSmsDrain);
  const q=useQuery({queryKey:["dine-in-live-owner",sellerId],queryFn:async()=>{
   const {data,error}=await db().rpc("dine_in_live_owner_status");
-  if(error)throw Error("Restaurant kitchen unavailable");return data as OwnerState;
+  if(error)throw Error("Restaurant kitchen unavailable");
+  if(data?.enabled||data?.orders?.length){
+   void supabase.auth.getSession().then(({data:session})=>{const token=session.session?.access_token;if(token)return drain({headers:{Authorization:"Bearer "+token}});}).catch(()=>{});
+  }
+  return data as OwnerState;
  },retry:false,refetchInterval:10000});
  const lock=useRef(false);const [busy,setBusy]=useState(false);const [amounts,setAmounts]=useState<Record<string,string>>({});
  async function run(fn:string,args:Record<string,unknown>){

@@ -19,5 +19,8 @@ export const diningLiveAction=createServerFn({method:"POST"}).inputValidator(v=>
  await db.rpc("dine_in_live_request_cash_bill",args);
  // Only definitive database refusal may release a pending idempotency key.
  if(result.error)return {ok:false,refused:result.error.code==="P0001"};
+ if(data.action==="submit"){
+  try{const {dispatchDiningSmsForGuest}=await import("./dining-sms.server");await dispatchDiningSmsForGuest(data);}catch{/* committed order remains authoritative */}
+ }
  return {ok:true,value:result.data};
 });

@@ -12,5 +12,8 @@ export async function reconcileDiningPayment(reference:string){
  const evidence=verifiedDiningEvidence(status,reference,intent.collection_amount);
  if(!evidence)return "unresolved";
  const {data,error:writeError}=await db.rpc("dine_in_momo_record_verified",{_reference:reference,_observed_reference:evidence.reference,_amount:evidence.amountGhs,_currency:"GHS",_account_matches:true,_status:evidence.status,_transaction_id:evidence.transactionId});
+ if(!writeError&&typeof data==="string"){
+  try{const {dispatchDiningSms}=await import("./dining-sms.server");await dispatchDiningSms(intent.seller_id,intent.visit_id);}catch{/* verified settlement remains authoritative */}
+ }
  return writeError||typeof data!=="string"?"unresolved":data;
 }
