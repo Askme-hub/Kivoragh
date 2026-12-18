@@ -82,3 +82,8 @@
 - [ ] Sandbox/staging end-to-end payment, interruption and concurrent website/native checkout review; owner approval required before enabling live collections. No Moolre payment or OTP sent during development. Vouchers, store credit, COD, grouped and food checkout remain deferred in the native app.
 
 - Phase 6C: prepare an account-scoped one-attempt live MoMo pilot (disabled by default) and native cash eligibility review. SQL migration, database behavior tests, published server and manual owner-authorized test still required. Native cash placement deferred until transactional/idempotent order creation is verified.
+
+## Seller product photo upgrade
+- [x] Review 48 generated pictures against originals; share one pair between duplicate listings.
+- [x] Add two pictures to each of 25 listings, retaining seller originals and approval statuses.
+- [x] All 48 picture URLs return valid images; clothing, perfume and phone galleries display both new pictures and seller originals in the website.
