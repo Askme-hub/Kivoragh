@@ -226,25 +226,25 @@ BEGIN
  BEGIN PERFORM public.dining_team_action(mid,req,'cash',due+1); EXCEPTION WHEN raise_exception THEN refused:=true; END;
  IF NOT refused THEN RAISE EXCEPTION 'Wrong amount accepted'; END IF;
  PERFORM set_config('team.cashier',mid::text,true);
-END $;
+END $$;
 RESET ROLE;
 SAVEPOINT pending_check;
 INSERT INTO public.dine_in_prepay(request_id,table_id,seller_id,slug,fee,amount,payer_digest,channel)
 SELECT id,table_id,seller_id,current_setting('kitchen_test.slug'),0,total,repeat('a',64),'MTN'
 FROM public.dine_in_direct_requests WHERE id=current_setting('kitchen_test.request')::uuid;
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 DECLARE mid uuid:=current_setting('team.cashier')::uuid; req uuid:=current_setting('kitchen_test.request')::uuid;
  due numeric:=(current_setting('kitchen_test.items')::jsonb->0->>'unit_price')::numeric; refused boolean:=false;
 BEGIN
  IF jsonb_array_length(public.dining_team_queue(mid))<>0 THEN RAISE EXCEPTION 'Cash shown while MoMo pending'; END IF;
  BEGIN PERFORM public.dining_team_action(mid,req,'cash',due); EXCEPTION WHEN raise_exception THEN refused:=true; END;
  IF NOT refused THEN RAISE EXCEPTION 'Cash accepted while MoMo pending'; END IF;
-END $;
+END $$;
 RESET ROLE;
 ROLLBACK TO SAVEPOINT pending_check;
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 DECLARE mid uuid:=current_setting('team.cashier')::uuid; req uuid:=current_setting('kitchen_test.request')::uuid;
  due numeric:=(current_setting('kitchen_test.items')::jsonb->0->>'unit_price')::numeric; refused boolean:=false;
 BEGIN
