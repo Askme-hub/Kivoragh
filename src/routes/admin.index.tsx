@@ -3,7 +3,7 @@ import { AdminCodPolicy } from "@/components/AdminCodPolicy";
 import { AdminPickupStations } from "@/components/AdminPickupStations";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowRight, Box, Clock, PackageCheck, ShoppingBag, Store, Users, RefreshCw, Wallet, Truck, Image, TicketPercent, Crown, Mail, ShieldCheck, Flag, LifeBuoy, FileText, BadgeCheck, ChevronRight } from "lucide-react";
+import { ChefHat, ArrowDownToLine, ArrowRight, Box, Clock, PackageCheck, ShoppingBag, Store, Users, RefreshCw, Wallet, Truck, Image, TicketPercent, Crown, Mail, ShieldCheck, Flag, LifeBuoy, FileText, BadgeCheck, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 const formatGHC = (value: number) => `GH₵ ${value.toLocaleString("en-GH", {minimumFractionDigits:2,maximumFractionDigits:2})}`;
 
@@ -109,7 +109,10 @@ function AdminOverview() {
       <AdminPickupStations />
       <AdminPickupRadius />
       <AdminCodPolicy />
-      <section className="rounded-2xl border border-border bg-card p-3 sm:p-5"><h2 className="font-display text-lg font-bold">Quick actions</h2><div className="mt-3 grid min-w-0 grid-cols-2 gap-2 min-[360px]:grid-cols-4 2xl:grid-cols-8">{actions.map(({to,label,icon:Icon})=><Link key={to} to={to} className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center hover:bg-primary-soft"><Icon size={22} className="text-primary"/><span className="break-words text-xs font-semibold">{label}</span></Link>)}</div></section>
+      <section className="rounded-2xl border border-border bg-card p-3 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-lg font-bold">Quick actions</h2>
+        <Link to="/admin/restaurants" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary-soft px-3 text-sm font-semibold text-primary"><ChefHat size={18}/> Restaurant plans</Link>
+      </div><div className="mt-3 grid min-w-0 grid-cols-2 gap-2 min-[360px]:grid-cols-4 2xl:grid-cols-8">{actions.map(({to,label,icon:Icon})=><Link key={to} to={to} className="flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-muted/50 px-1 py-3 text-center hover:bg-primary-soft"><Icon size={22} className="text-primary"/><span className="break-words text-xs font-semibold">{label}</span></Link>)}</div></section>
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(260px,.8fr)]">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-lg font-bold">Recent orders</h2><Link to="/admin/orders" className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary">View all <ArrowRight size={15}/></Link></div>

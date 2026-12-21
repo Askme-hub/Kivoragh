@@ -1,5 +1,5 @@
 import { usePortal } from "@/components/PortalLanding";
-import { Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
+import { ChefHat, Crown, Sparkles, ShieldCheck, Truck, Calculator, BellRing, BadgeCheck } from "lucide-react";
 import { PushToggle } from "@/components/PushToggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -331,7 +331,10 @@ function Overview({ userId, shopName, slug }: { userId: string; shopName: string
 
       {/* Tools */}
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-        <div className="flex items-center justify-between px-1 pb-3"><h2 className="text-sm font-bold">Quick actions</h2><span className="text-[11px] font-medium text-muted-foreground">Manage your shop</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-3"><h2 className="text-sm font-bold">Quick actions</h2><div className="flex flex-wrap items-center gap-2">
+          <Link to="/seller/restaurant" search={{tab:"orders"}} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-primary/10 px-3 text-sm font-semibold text-primary"><ChefHat size={17}/> Restaurant</Link>
+          <Link to="/seller/restaurant" search={{tab:"plan"}} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 text-sm font-semibold"><Crown size={17}/> Restaurant plan</Link>
+        </div></div>
         <div className="grid min-w-0 grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2 xl:grid-cols-5">
           {tools.map((t) => {
             const Icon = t.icon;
