@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { areaLabel,validTableToken,type DiningContext } from "@/lib/dine-in";
 import { useStoreProducts,type PublicStore } from "@/lib/stores";
 import { DiningGuestCheckin } from "@/components/DineInCheckin";
+import { DiningDirectGuest,useDiningDirectAvailability } from "@/components/DiningDirectGuest";
 import { shopCategories } from "@/lib/shop-filters";
 
 /** Public menu with staff-confirmed check-in; no ordering. */
@@ -27,6 +28,9 @@ export function DineInMenu({store,token,slug}:{store:PublicStore;token:string;sl
  const products=useStoreProducts(verified?store.user_id:undefined);
  const [search,setSearch]=useState("");
  const [category,setCategory]=useState("");
+ const [selected,setSelected]=useState("");
+ const direct=useDiningDirectAvailability(slug,token,verified);
+ const directEnabled=direct.isSuccess&&direct.data===true;
  const baseItems=(products.data??[]).filter(p=>p.productType==="food"&&(p.stock??0)>0);
  const ids=baseItems.map(p=>p.id).sort();
  const tablePrices=useQuery({queryKey:["dine-in-category-prices",slug,token,ids],enabled:verified&&products.isSuccess,staleTime:0,refetchInterval:15000,retry:false,queryFn:async()=>{
@@ -59,13 +63,14 @@ export function DineInMenu({store,token,slug}:{store:PublicStore;token:string;sl
     {context.isError?<button type="button" onClick={()=>void context.refetch()} className="min-h-11 font-semibold text-primary">Retry</button>:null}
     <Link to="/shop/$slug" params={{slug}} search={{menu:true}} className="block min-h-11 rounded-lg bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">Browse regular menu</Link>
    </section>:<>
-    {tablePrices.isSuccess?<DiningGuestCheckin slug={slug} token={token} products={items}/>:null}
+    <DiningDirectGuest key={slug+":"+token} slug={slug} token={token} products={items} enabled={directEnabled&&tablePrices.isSuccess} selected={selected} onSelect={setSelected}/>
+    <details className="rounded-lg border border-border bg-card p-3"><summary className="cursor-pointer text-sm text-muted-foreground">Existing check-in session</summary><div className="mt-2"><DiningGuestCheckin slug={slug} token={token} products={items} recoveryOnly/> </div></details>
     <div className="relative"><Search size={18} className="absolute left-3 top-4 text-muted-foreground"/><input type="search" aria-label="Search food and drinks" placeholder="Search the menu" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-12 w-full rounded-xl border border-border bg-card pl-10 pr-3 text-sm"/></div>
     {categories.length>0?<div className="flex gap-2 overflow-x-auto pb-1" aria-label="Menu categories">{["",...categories].map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)} className={"shrink-0 rounded-full border px-4 min-h-11 text-sm font-semibold "+(category===c?"border-primary bg-primary text-primary-foreground":"border-border bg-card")}>{c||"All"}</button>)}</div>:null}
     {products.isLoading||tablePrices.isLoading?<div className="grid gap-2 sm:grid-cols-2">{Array.from({length:4},(_,i)=><div key={i} className="h-32 animate-pulse rounded-xl bg-muted"/>)}</div>:products.isError||tablePrices.isError?<div className="rounded-xl bg-card p-4 text-sm">Dining menu prices could not be verified. <button className="min-h-11 text-primary font-semibold" type="button" onClick={()=>{void products.refetch();void tablePrices.refetch();}}>Retry</button></div>:filtered.length===0?<div className="rounded-xl bg-card p-4 text-sm text-muted-foreground">No available menu items match your selection.</div>:<div className="grid gap-3 sm:grid-cols-2">
      {filtered.map(p=><article key={p.id} className="flex min-w-0 gap-3 rounded-xl border border-border bg-card p-3">
       <div className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">{p.image?<img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center text-muted-foreground"><Utensils size={23}/></div>}</div>
-      <div className="min-w-0 flex-1"><h3 className="break-words font-bold">{p.name}</h3>{p.description?<p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{p.description}</p>:null}<p className="mt-2 font-bold text-primary">GH₵ {p.price.toLocaleString("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2})}</p></div>
+      <div className="min-w-0 flex-1"><h3 className="break-words font-bold">{p.name}</h3>{p.description?<p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{p.description}</p>:null}<p className="mt-2 font-bold text-primary">GH₵ {p.price.toLocaleString("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2})}</p>{directEnabled?<button type="button" className="mt-2 min-h-10 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground" onClick={()=>{setSelected(p.id);document.getElementById("dining-order")?.scrollIntoView({behavior:"smooth",block:"start"});}}>Choose</button>:null}</div>
      </article>)}
     </div>}
    </>}

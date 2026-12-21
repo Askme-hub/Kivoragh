@@ -42,7 +42,7 @@ export function DiningStaffCheckin({tableId,active,row,available,refresh}:{table
   {row||code?<button type="button" className={btn} disabled={busy} onClick={()=>{if(window.confirm("End this table's check-in?"))void act(true);}}>End check-in</button>:null}
  </div>;
 }
-export function DiningGuestCheckin({slug,token,products}:{slug:string;token:string;products:Product[]}){
+export function DiningGuestCheckin({slug,token,products,recoveryOnly=false}:{slug:string;token:string;products:Product[];recoveryOnly?:boolean}){
  const key="kivora-dining-v2:"+slug+":"+token;
  const [secret,setSecret]=useState<string|null>(null);
  const [ready,setReady]=useState(false);
@@ -58,7 +58,7 @@ export function DiningGuestCheckin({slug,token,products}:{slug:string;token:stri
  }});
  const checked=!!secret&&!status.isError&&status.data?.credential===secret&&!!status.data.expires&&Date.parse(status.data.expires)>Date.now();
  async function join(){
-  if(lock.current||!ready||!/^[A-F0-9]{12}$/.test(code))return;
+  if(recoveryOnly||lock.current||!ready||!/^[A-F0-9]{12}$/.test(code))return;
   lock.current=true;setBusy(true);setMessage("");
   try{
    const value=secret??crypto.randomUUID();
@@ -72,6 +72,7 @@ export function DiningGuestCheckin({slug,token,products}:{slug:string;token:stri
   finally{lock.current=false;setBusy(false);}
  }
  useEffect(()=>{if(secret&&ready&&!busy)void status.refetch();},[secret,ready,busy]);
+ if(recoveryOnly&&!checked)return <p className="text-sm text-muted-foreground">{!ready||status.isFetching?"Checking previous visit…":"No active visit on this device."}</p>;
  return <section className="space-y-2 rounded-xl border border-border bg-card p-4">
   <h2 className="font-bold">{checked?"You're checked in":"Check in at this table"}</h2>
   {checked?<><p className="text-sm text-muted-foreground">Your table is confirmed.</p><button type="button" className={btn} onClick={()=>{try{sessionStorage.removeItem(key);}catch{}setSecret(null);setMessage("Ask staff to end your session before a new guest checks in.");}}>Forget this device</button></>:<>
