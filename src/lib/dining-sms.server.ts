@@ -56,6 +56,8 @@ export async function dispatchDiningSmsForGuest(i:Cred){
 
 /** Scheduled worker: maintain expired jobs even when sending is disabled. */
 export async function runDiningSmsWorker(){
+ const {error:cleanupError}=await db.rpc("dine_in_direct_cleanup");
+ if(cleanupError&&cleanupError.code!=="PGRST202")throw Error("Dining contact cleanup unavailable");
  const {data:scopes,error}=await db.rpc("dine_in_sms_worker_scopes");
  if(error||!Array.isArray(scopes))throw Error("Worker unavailable");
  if(active())for(const seller of scopes)await dispatchDiningSms(seller,null);

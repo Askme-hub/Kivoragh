@@ -20,3 +20,5 @@
 - Seller product photo clean-up runs on the seller's own device (`src/lib/studio-photo-run.ts`, loaded only by a dynamic import from the upload handler; rules in `src/lib/studio-photo.ts`): no server call and no AI credits, and any failure or doubtful cut-out uploads the seller's photo unchanged.
 
 - Restaurant services have a dedicated seller workspace at `/seller/restaurant` (Orders, Tables & menu, Restaurant plan) and separate admin plan management at `/admin/restaurants`. The ordinary marketplace subscription screens link to these pages; restaurant previews remain opt-in and billing remains disabled. Legacy check-in/test controls are retained under Shop profile until a separately tested direct guest ordering flow replaces them. Do not infer payment or staff permissions from plan previews.
+
+- Code-free dining cash requests use a private request ledger and the existing live order reservation/settlement functions. A QR request is not a kitchen order until the restaurant owner confirms presence. Keep direct and live flags disabled pending the rollback test and supervised launch. Prepaid MoMo and staff permissions are not implied by this cash workflow.
