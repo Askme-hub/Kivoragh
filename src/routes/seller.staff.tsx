@@ -1,3 +1,4 @@
+import { DiningTeam } from "@/components/DiningTeam";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState,useRef } from "react";
@@ -79,13 +80,14 @@ function StaffPage() {
       <header className="rounded-3xl bg-[linear-gradient(120deg,#23163d,#482878)] p-5 text-white">
         <Users size={30} className="text-white/90" />
         <h1 className="mt-3 font-display text-2xl font-bold">Staff & Permissions</h1>
-        <p className="mt-1 text-sm text-white/75">Invite your cashiers and manage their membership without sharing your seller password.</p>
-        <p className="mt-3 text-xs text-white/75">Active employees can open their assigned store’s cashier POS.</p>
+        <p className="mt-1 text-sm text-white/75">Manage retail cashiers and restaurant staff with separate permissions.</p>
+        <p className="mt-3 text-xs text-white/75">Use Restaurant for waiters, kitchen staff and restaurant cashiers.</p>
       </header>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[[ "Active", "active" ], ["Awaiting approval", "pending"], ["Invited", "invited"], ["Suspended", "suspended"]].map(([label,status]) => <div key={status} className="rounded-2xl border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{query.isSuccess ? rows.filter(r=>r.status===status).length : "—"}</p></div>)}
       </div>
-      <div className="flex flex-wrap gap-2">{[{id:"members",label:"Employees"},{id:"performance",label:"Sales performance"},{id:"shifts",label:"Shifts & cash"}].map(t=><button key={t.id} type="button" disabled={!!busy} aria-pressed={tab===t.id} onClick={()=>{setTab(t.id);setInvite(null);}} className={"min-h-11 flex-1 rounded-lg border px-3 text-sm font-semibold "+(tab===t.id?"bg-primary text-primary-foreground border-primary":"bg-card border-border")}>{t.label}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{[{id:"members",label:"Employees"},{id:"restaurant",label:"Restaurant"},{id:"performance",label:"Sales performance"},{id:"shifts",label:"Shifts & cash"}].map(t=><button key={t.id} type="button" disabled={!!busy} aria-pressed={tab===t.id} onClick={()=>{setTab(t.id);setInvite(null);}} className={"min-h-11 flex-1 rounded-lg border px-3 text-sm font-semibold "+(tab===t.id?"bg-primary text-primary-foreground border-primary":"bg-card border-border")}>{t.label}</button>)}</div>
+      {tab==="restaurant"&&user&&<DiningTeam owner key={user.id} userId={user.id}/>}
       {tab==="members"&&<><section className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <h2 className="flex items-center gap-2 font-bold"><UserPlus size={20} className="text-primary"/> Invite a cashier</h2>
         <form onSubmit={e=>{e.preventDefault();void create();}} className="flex flex-col gap-2 sm:flex-row sm:items-end">
