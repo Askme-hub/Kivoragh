@@ -138,7 +138,7 @@ export async function moolrePickupCollect(opts:{channel:MoolreChannel;payer:stri
 
 /** Dining-only authoritative status lookup. Missing fields fail closed in the verifier. */
 export async function moolreDiningStatus(reference:string){
- if(!/^KVD-[a-f0-9]{32}$/.test(reference))throw new Error("Invalid dining reference");
+ if(!/^KV[DP]-[a-f0-9]{32}$/.test(reference))throw new Error("Invalid dining reference");
  const {account}=creds();
  const r=await call("/open/transact/status",{type:1,idtype:1,id:reference,accountnumber:account},undefined,AbortSignal.timeout(15_000));
  const d=r.data;
@@ -149,7 +149,7 @@ export async function moolreDiningStatus(reference:string){
 /** One server-claimed dining collection step; never loops or retries. */
 export async function moolreDiningSend(opts:{reference:string;channel:MoolreChannel;payer:string;amount:number;otp?:string;continuation?:boolean}){
  if(process.env.KIVORA_DINING_MOMO_COLLECTION_ENABLED!=="true" || process.env.KIVORA_DINING_MOMO_RECONCILIATION_ENABLED!=="true")throw new Error("Restaurant payment disabled");
- if(!/^KVD-[a-f0-9]{32}$/.test(opts.reference)||!/^0[0-9]{9}$/.test(opts.payer)||!["MTN","TELECEL","AT"].includes(opts.channel)||!Number.isFinite(opts.amount)||opts.amount<=0||opts.amount>1110||Math.abs(opts.amount*100-Math.round(opts.amount*100))>0.00001|| (opts.otp!==undefined&&!/^\d{4,10}$/.test(opts.otp)) || (opts.continuation&&opts.otp!==undefined))throw new Error("Invalid dining collection");
+ if(!/^KV[DP]-[a-f0-9]{32}$/.test(opts.reference)||!/^0[0-9]{9}$/.test(opts.payer)||!["MTN","TELECEL","AT"].includes(opts.channel)||!Number.isFinite(opts.amount)||opts.amount<=0||opts.amount>1110||Math.abs(opts.amount*100-Math.round(opts.amount*100))>0.00001|| (opts.otp!==undefined&&!/^\d{4,10}$/.test(opts.otp)) || (opts.continuation&&opts.otp!==undefined))throw new Error("Invalid dining collection");
  const {account}=creds();
  const body:Record<string,unknown>={type:1,channel:opts.channel,currency:"GHS",payer:opts.payer,amount:opts.amount.toFixed(2),externalref:opts.reference,accountnumber:account,reference:"Kivora restaurant"};
  if(opts.otp!==undefined)body.otpcode=opts.otp;

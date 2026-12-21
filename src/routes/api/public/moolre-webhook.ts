@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/public/moolre-webhook")({
         }
 
         // Restaurant references never fall through to ordinary orders or subscriptions.
-        if (ref.startsWith("KVD-")) {
+        if (ref.startsWith("KVD-") || ref.startsWith("KVP-")) {
           const { reconcileDiningPayment } = await import("@/lib/dining-payment.server");
           const outcome = await reconcileDiningPayment(ref);
           return new Response(outcome, { status: ["paid","already_paid","failed","already_failed","review"].includes(outcome) ? 200 : 503 });
