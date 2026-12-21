@@ -11,7 +11,7 @@ import {
   TicketPercent,
   Calculator,
   Users,
-  LayoutDashboard, MapPin, Sparkles,
+  LayoutDashboard, MapPin, Sparkles, ChefHat,
 } from "lucide-react";
 import { SubscriptionAlert } from "@/components/SubscriptionAlert";
 import { WorkspaceShell, type WorkspaceItem } from "@/components/WorkspaceShell";
@@ -62,7 +62,7 @@ function SellerLayout() {
   }
 
   // POS opens as a full-screen terminal without the workspace sidebar
-  if (path === "/seller/pos" || path.startsWith("/seller/pos/")) {
+  if (path === "/seller/restaurant" || path === "/seller/pos" || path.startsWith("/seller/pos/")) {
     return <Outlet />;
   }
 
@@ -76,6 +76,7 @@ function SellerLayout() {
     { to: "/seller/orders", label: "Orders", icon: ShoppingBag, group: "Operations", quick: true },
     { to: "/seller/pickup", label: "Pickup & logistics", icon: MapPin, group: "Operations", quick: true },
     { to: "/seller/pos", label: "POS", icon: Calculator, group: "Operations" },
+    { to: "/seller/restaurant", label: "Restaurant", icon: ChefHat, group: "Operations" },
 
     // Money
     { to: "/seller/wallet", label: "Wallet", icon: Wallet, group: "Finance", quick: true },

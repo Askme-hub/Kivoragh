@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { listSubscriptionIntents, reconcileSubscriptionIntent } from "@/lib/admin-subscription.functions";
@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Crown, Save, Users, Wallet, CalendarPlus, Ban, Gift } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { RestaurantPlanAdmin } from "@/components/RestaurantSubscriptionPlans";
 import { subscriptionState, usePlans, type Plan, type PlanId } from "@/lib/subscriptions";
 
 export const Route = createFileRoute("/admin/subscriptions")({
@@ -74,7 +73,7 @@ function AdminSubscriptions() {
         <p className="text-xs text-muted-foreground mt-2">Commission changes apply to orders delivered after saving. Price changes apply to the next payment.</p>
       </section>
 
-      <RestaurantPlanAdmin />
+      <Link to="/admin/restaurants" className="block rounded-xl border border-border bg-card p-4 font-semibold text-primary">Manage restaurant subscriptions separately →</Link>
 
       <PaymentReconciliation onDone={() => refetch()} />
 

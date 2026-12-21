@@ -57,6 +57,7 @@ import { Route as AdminReferralsRouteImport } from './routes/admin.referrals'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
 import { Route as AdminSubscriptionsRouteImport } from './routes/admin.subscriptions'
+import { Route as AdminRestaurantsRouteImport } from './routes/admin.restaurants'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWithdrawalsRouteImport } from './routes/admin.withdrawals'
 import { Route as OrdersIndexRouteImport } from './routes/orders.index'
@@ -73,6 +74,7 @@ import { Route as SellerProfileRouteImport } from './routes/seller.profile'
 import { Route as SellerReviewsRouteImport } from './routes/seller.reviews'
 import { Route as SellerStaffRouteImport } from './routes/seller.staff'
 import { Route as SellerSubscriptionRouteImport } from './routes/seller.subscription'
+import { Route as SellerRestaurantRouteImport } from './routes/seller.restaurant'
 import { Route as SellerWalletRouteImport } from './routes/seller.wallet'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
 import { Route as SubscriptionCallbackRouteImport } from './routes/subscription.callback'
@@ -332,6 +334,11 @@ const AdminSubscriptionsRoute = AdminSubscriptionsRouteImport.update({
   path: '/subscriptions',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminRestaurantsRoute = AdminRestaurantsRouteImport.update({
+  id: '/restaurants',
+  path: '/restaurants',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -410,6 +417,11 @@ const SellerStaffRoute = SellerStaffRouteImport.update({
 const SellerSubscriptionRoute = SellerSubscriptionRouteImport.update({
   id: '/subscription',
   path: '/subscription',
+  getParentRoute: () => SellerRoute,
+} as any)
+const SellerRestaurantRoute = SellerRestaurantRouteImport.update({
+  id: '/restaurant',
+  path: '/restaurant',
   getParentRoute: () => SellerRoute,
 } as any)
 const SellerWalletRoute = SellerWalletRouteImport.update({
@@ -552,6 +564,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/restaurants': typeof AdminRestaurantsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/orders/$id': typeof OrdersIdRoute
@@ -566,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
+  '/seller/restaurant': typeof SellerRestaurantRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -633,6 +647,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/restaurants': typeof AdminRestaurantsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/orders/$id': typeof OrdersIdRoute
@@ -646,6 +661,7 @@ export interface FileRoutesByTo {
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
+  '/seller/restaurant': typeof SellerRestaurantRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -717,6 +733,7 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/subscriptions': typeof AdminSubscriptionsRoute
+  '/admin/restaurants': typeof AdminRestaurantsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/orders/$id': typeof OrdersIdRoute
@@ -731,6 +748,7 @@ export interface FileRoutesById {
   '/seller/reviews': typeof SellerReviewsRoute
   '/seller/staff': typeof SellerStaffRoute
   '/seller/subscription': typeof SellerSubscriptionRoute
+  '/seller/restaurant': typeof SellerRestaurantRoute
   '/seller/wallet': typeof SellerWalletRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/subscription/callback': typeof SubscriptionCallbackRoute
@@ -803,6 +821,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sellers'
     | '/admin/subscriptions'
+    | '/admin/restaurants'
     | '/admin/users'
     | '/admin/withdrawals'
     | '/orders/$id'
@@ -817,6 +836,7 @@ export interface FileRouteTypes {
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
+    | '/seller/restaurant'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -884,6 +904,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sellers'
     | '/admin/subscriptions'
+    | '/admin/restaurants'
     | '/admin/users'
     | '/admin/withdrawals'
     | '/orders/$id'
@@ -897,6 +918,7 @@ export interface FileRouteTypes {
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
+    | '/seller/restaurant'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -967,6 +989,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/sellers'
     | '/admin/subscriptions'
+    | '/admin/restaurants'
     | '/admin/users'
     | '/admin/withdrawals'
     | '/orders/$id'
@@ -981,6 +1004,7 @@ export interface FileRouteTypes {
     | '/seller/reviews'
     | '/seller/staff'
     | '/seller/subscription'
+    | '/seller/restaurant'
     | '/seller/wallet'
     | '/shop/$slug'
     | '/subscription/callback'
@@ -1387,6 +1411,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSubscriptionsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/restaurants': {
+      id: '/admin/restaurants'
+      path: '/restaurants'
+      fullPath: '/admin/restaurants'
+      preLoaderRoute: typeof AdminRestaurantsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/users': {
       id: '/admin/users'
       path: '/users'
@@ -1497,6 +1528,13 @@ declare module '@tanstack/react-router' {
       path: '/subscription'
       fullPath: '/seller/subscription'
       preLoaderRoute: typeof SellerSubscriptionRouteImport
+      parentRoute: typeof SellerRoute
+    }
+    '/seller/restaurant': {
+      id: '/seller/restaurant'
+      path: '/restaurant'
+      fullPath: '/seller/restaurant'
+      preLoaderRoute: typeof SellerRestaurantRouteImport
       parentRoute: typeof SellerRoute
     }
     '/seller/wallet': {
@@ -1645,6 +1683,7 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSellersRoute: typeof AdminSellersRoute
   AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
+  AdminRestaurantsRoute: typeof AdminRestaurantsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminWithdrawalsRoute: typeof AdminWithdrawalsRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -1667,6 +1706,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminSellersRoute: AdminSellersRoute,
   AdminSubscriptionsRoute: AdminSubscriptionsRoute,
+  AdminRestaurantsRoute: AdminRestaurantsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminWithdrawalsRoute: AdminWithdrawalsRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -1711,6 +1751,7 @@ interface SellerRouteChildren {
   SellerReviewsRoute: typeof SellerReviewsRoute
   SellerStaffRoute: typeof SellerStaffRoute
   SellerSubscriptionRoute: typeof SellerSubscriptionRoute
+  SellerRestaurantRoute: typeof SellerRestaurantRoute
   SellerWalletRoute: typeof SellerWalletRoute
   SellerIndexRoute: typeof SellerIndexRoute
   SellerOrdersIdRoute: typeof SellerOrdersIdRoute
@@ -1731,6 +1772,7 @@ const SellerRouteChildren: SellerRouteChildren = {
   SellerReviewsRoute: SellerReviewsRoute,
   SellerStaffRoute: SellerStaffRoute,
   SellerSubscriptionRoute: SellerSubscriptionRoute,
+  SellerRestaurantRoute: SellerRestaurantRoute,
   SellerWalletRoute: SellerWalletRoute,
   SellerIndexRoute: SellerIndexRoute,
   SellerOrdersIdRoute: SellerOrdersIdRoute,
