@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate, Outlet, Link } from "@tanstack/react-router";
-import { Package, ShoppingBag, Mail, Store, ArrowDownToLine, LayoutGrid, Image as ImageIcon, Gauge, Wallet, TicketPercent, Zap , Crown, LifeBuoy, Truck, MessageSquareDot, Flag, Users, FileText, Gift } from "lucide-react";
+import { Package, ShoppingBag, Mail, Store, ArrowDownToLine, LayoutGrid, Image as ImageIcon, Gauge, Wallet, TicketPercent, Zap , Crown, LifeBuoy, Truck, MessageSquareDot, Flag, Users, FileText, Gift, ChefHat } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useIsAdmin } from "@/hooks/use-auth";
 import { WorkspaceShell, type WorkspaceItem } from "@/components/WorkspaceShell";
@@ -55,6 +55,7 @@ function AdminLayout() {
     { to: "/admin/banners" as const, label: "Banners", icon: ImageIcon, group: "Catalogue" },
     { to: "/admin/sellers" as const, label: "Sellers", icon: Store, group: "Sellers", badge: c?.sellers, quick: true },
     { to: "/admin/subscriptions" as const, label: "Subscriptions", icon: Crown, group: "Sellers" },
+    { to: "/admin/restaurants" as const, label: "Restaurant plans", icon: ChefHat, group: "Sellers" },
     { to: "/admin/messages" as const, label: "Messages", icon: Mail, group: "Sellers" },
     { to: "/admin/finance" as const, label: "Finance", icon: Wallet, group: "Money" },
     { to: "/admin/withdrawals" as const, label: "Payouts", icon: ArrowDownToLine, group: "Money", badge: c?.payouts, quick: true },

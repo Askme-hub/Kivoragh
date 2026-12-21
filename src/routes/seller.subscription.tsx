@@ -1,9 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Check, Loader2, Send, Sparkles, CalendarClock, Package, Percent, Receipt, RefreshCw, X } from "lucide-react";
-import { RestaurantPlanSellerPreview } from "@/components/RestaurantSubscriptionPlans";
 import { useAuth } from "@/hooks/use-auth";
 import {
   getPlan, subscriptionState, usePlans, useSellerProductCount, useSellerSubscription, useSubscriptionPayments, type PlanId,
@@ -51,7 +50,7 @@ function SubscriptionPage() {
         <p className="text-sm text-muted-foreground mt-1">Lower commission, more products and better visibility for your shop.</p>
       </header>
 
-      <RestaurantPlanSellerPreview sellerId={user?.id}/>
+      <Link to="/seller/restaurant" search={{ tab: "plan" }} className="block rounded-xl border border-border bg-card p-4 font-semibold text-primary">View restaurant subscriptions →</Link>
 
       {st.expired && sub && sub.plan !== "free" && (
         <div className="rounded-xl border border-danger/30 bg-danger-soft text-danger-ink px-4 py-3 text-sm font-medium">

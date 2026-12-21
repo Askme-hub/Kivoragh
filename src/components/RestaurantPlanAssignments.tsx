@@ -28,7 +28,10 @@ export function RestaurantAssignmentSeller({sellerId}:{sellerId:string|undefined
   if(error)throw Error("Restaurant access unavailable");
   return data as Usage|null;
  }});
- if(!sellerId||q.isLoading||!q.data)return null;
+ if(!sellerId)return null;
+ if(q.isLoading)return <p role="status" className="p-3 text-sm">Checking restaurant access…</p>;
+ if(q.isError)return <section role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Unable to check restaurant access. <button type="button" className="font-semibold text-primary" onClick={()=>void q.refetch()}>Retry</button></section>;
+ if(!q.data)return <section className="rounded-xl border border-border bg-card p-4"><h3 className="font-bold">No restaurant plan assigned</h3><p className="mt-1 text-sm text-muted-foreground">Contact Kivora to request pilot access.</p></section>;
  return <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h3 className="font-bold">Your restaurant pilot access</h3><UsageSummary usage={q.data}/><p className="text-xs text-muted-foreground">Ask Kivora support for plan changes or renewal. No automatic renewal or payment is available.</p></section>;
 }
 export function RestaurantAssignmentAdmin({plans}:{plans:Plan[]}){

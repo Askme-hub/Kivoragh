@@ -290,7 +290,7 @@ function SellerProfilePage() {
       </div>}
 
       {tab==="dining"&&(foodReady&&foodSeller&&profile.status==="approved"&&(profile as any).slug?
-        <DineInSettings key={user.id} sellerId={user.id} shopName={profile.shop_name||"Restaurant"} slug={(profile as any).slug} logo={(profile as any).logo_url}/>:
+        <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h2 className="font-bold">Restaurant workspace</h2><Link to="/seller/restaurant" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-bold text-primary-foreground">Open restaurant</Link><details><summary className="cursor-pointer text-sm font-semibold text-muted-foreground">Previous check-in and test controls</summary><div className="mt-3"><DineInSettings key={user.id} sellerId={user.id} shopName={profile.shop_name||"Restaurant"} slug={(profile as any).slug} logo={(profile as any).logo_url}/></div></details></section>:
         <section className="rounded-xl border border-border bg-card p-4"><h2 className="font-bold">Kivora Dine-In</h2><p className="mt-2 text-sm text-muted-foreground">Approved food sellers can create dining tables and QR menus. Enable and save Food & groceries first, then return here.</p><button type="button" className="mt-2 min-h-11 text-sm font-semibold text-primary" onClick={()=>setTab("food")}>Food & groceries settings</button></section>)}
       {tab==="delivery"&&<RegionalDeliverySettings key={user.id} sellerId={user.id}/>}
       {tab==="delivery"&&<div className="space-y-3 rounded-xl border border-border bg-card p-4">

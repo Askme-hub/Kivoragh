@@ -19,10 +19,11 @@ export function RestaurantPlanAdmin(){
   return data as Plan[];
  },retry:false});
  return <section className="space-y-3">
-  <div className="flex items-center gap-2"><ChefHat className="text-primary" size={22}/><h2 className="font-display text-lg font-bold">Restaurant subscriptions</h2></div>
   <div className="rounded-xl border border-border bg-card p-4 text-sm"><p className="font-semibold">Draft plans · Self-enrollment and billing disabled</p><p className="mt-1 text-muted-foreground">Configure proposed Dine-In subscriptions separately from marketplace plans. Preview visibility is not enrollment, payment, or an entitlement. Complimentary pilot access is managed separately. Existing seller subscriptions, commissions and limits are unchanged.</p></div>
+  <RestaurantAssignmentAdmin plans={q.data??[]}/>
+  <details className="rounded-xl border border-border bg-card p-4"><summary className="cursor-pointer font-bold">Manage plan prices and features</summary><div className="mt-4">
   {q.isLoading?<p className="text-sm">Loading restaurant plans…</p>:q.isError?<div className="rounded-xl border border-border bg-card p-4 text-sm"><p>Restaurant plans unavailable. Confirm the SQL migration and admin access.</p><button type="button" className="mt-2 min-h-11 font-bold text-primary" onClick={()=>void q.refetch()}>Retry</button></div>:<div className="grid gap-4 md:grid-cols-2">{q.data?.map(p=><PlanDraft key={p.id+":"+p.updated_at} plan={p} refresh={()=>q.refetch()}/>)}</div>}
-   <RestaurantAssignmentAdmin plans={q.data??[]}/>
+  </div></details>
  </section>;
 }
 function PlanDraft({plan,refresh}:{plan:Plan;refresh:()=>Promise<unknown>}){
@@ -78,10 +79,12 @@ export function RestaurantPlanSellerPreview({sellerId}:{sellerId:string|undefine
   if(error)throw Error("Restaurant plan preview unavailable");
   return data as {eligible:boolean;enrollment_enabled:false;plans:Plan[]};
  }});
- if(!q.data?.eligible)return null;
+ if(q.isLoading)return <p role="status" className="p-4 text-sm">Loading restaurant subscription…</p>;
+ if(q.isError)return <section role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Restaurant plans could not be loaded. <button type="button" className="font-semibold text-primary" onClick={()=>void q.refetch()}>Retry</button></section>;
+ if(!q.data?.eligible)return <section className="rounded-xl border border-border bg-card p-4"><h2 className="font-bold">Restaurant plans</h2><p className="mt-2 text-sm text-muted-foreground">Available to approved food sellers. Enable Food &amp; groceries in Shop profile to get started.</p></section>;
  return <div className="space-y-3"><RestaurantAssignmentSeller sellerId={sellerId}/><section className="space-y-3 rounded-xl border border-border bg-card p-4">
   <div className="flex items-center gap-2"><ChefHat className="text-primary" size={22}/><h2 className="font-bold">Restaurant subscriptions · Coming soon</h2></div>
   <p className="text-sm text-muted-foreground">Plans for table menus, kitchen management and restaurant services. Your current marketplace subscription stays unchanged. These are proposals only; no purchase is available.</p>
-  {q.data.plans.length?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{q.data.plans.map(p=><article key={p.id} className="space-y-2 rounded-xl border border-border p-3"><h3 className="font-bold">{p.name}</h3><p className="text-lg font-bold text-primary">{money(p.monthly_price)}<span className="text-xs font-normal text-muted-foreground"> / month</span></p>{p.yearly_price!=null?<p className="text-xs">{money(p.yearly_price)} / year</p>:null}{p.trial_days>0?<p className="text-xs">Proposed {p.trial_days}-day trial</p>:null}<ul className="space-y-1 text-xs text-muted-foreground"><li>{p.table_limit} tables per location</li><li>{p.staff_limit} additional staff</li><li>{p.branch_limit} location(s)</li><li>{p.sms_allowance} SMS / month</li>{(Object.keys(flags) as Feature[]).filter(f=>p.features[f]).map(f=><li key={f}>{flags[f]}</li>)}</ul></article>)}</div>:<p className="text-xs text-muted-foreground">Restaurant plans are being prepared.</p>}
+  {q.data.plans.length?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{q.data.plans.map(p=><article key={p.id} className="space-y-2 rounded-xl border border-border p-3"><h3 className="font-bold">{p.name}</h3><p className="text-lg font-bold text-primary">{money(p.monthly_price)}<span className="text-xs font-normal text-muted-foreground"> / month</span></p>{p.yearly_price!=null?<p className="text-xs">{money(p.yearly_price)} / year</p>:null}{p.trial_days>0?<p className="text-xs">Proposed {p.trial_days}-day trial</p>:null}<ul className="space-y-1 text-xs text-muted-foreground"><li>{p.table_limit} tables per location</li><li>{p.staff_limit} additional staff</li><li>{p.branch_limit} location(s)</li><li>{p.sms_allowance} SMS / month</li>{(Object.keys(flags) as Feature[]).filter(f=>p.features[f]).map(f=><li key={f}>{flags[f]}</li>)}</ul></article>)}</div>:<p className="text-xs text-muted-foreground">Plan prices have not been published for preview yet. Your restaurant access is shown above.</p>}
  </section></div>;
 }

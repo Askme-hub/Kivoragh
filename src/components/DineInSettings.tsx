@@ -18,7 +18,7 @@ const OFF:DiningServices={indoor_enabled:false,outdoor_enabled:false};
 type Draft={id:string|null;label:string;area:DiningArea;section:string;active:boolean};
 const db=()=>supabase as any; // Regenerated types will include phase 1 after the SQL is applied.
 
-export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;shopName:string;slug:string;logo?:string|null}){
+export function DineInSettings({sellerId,shopName,slug,logo,setupOnly=false}:{sellerId:string;shopName:string;slug:string;logo?:string|null;setupOnly?:boolean}){
  const query=useQuery({
   queryKey:["dine-in-management",sellerId],
   queryFn:async()=>{
@@ -97,14 +97,13 @@ export function DineInSettings({sellerId,shopName,slug,logo}:{sellerId:string;sh
        <button type="button" className={btn} disabled={busy||!active||!priceCategories.isSuccess} onClick={()=>void run(async()=>{const blob=await renderDiningCard({name:shopName,slug,logo},table,diningCategoryLabel(priceCategories.data,table.id));downloadBlob(blob,"kivora-menu-"+table.id+".png");})}><Download size={16}/> Print card</button>
        <button type="button" className={btn} disabled={busy||!!draft} onClick={()=>{if(window.confirm("Replace this QR code? Previously printed cards for this table will stop working."))void run(async()=>{const {data,error}=await db().rpc("dine_in_rotate_table_code",{_id:table.id});if(error||data!==true)throw Error("Code could not be replaced");await refresh();toast.success("New code ready. Reprint this table card.");});}}><RefreshCw size={15}/> Replace QR</button>
       </div>
-      <DiningStaffCheckin tableId={table.id} active={active} row={checkins.data?.find(c=>c.table_id===table.id)} available={checkins.isSuccess} refresh={()=>checkins.refetch()}/>
+      {!setupOnly&&<DiningStaffCheckin tableId={table.id} active={active} row={checkins.data?.find(c=>c.table_id===table.id)} available={checkins.isSuccess} refresh={()=>checkins.refetch()}/>}
      </article>;
     })}
    </div>
    <p className="text-xs text-muted-foreground">Cards download as 1500 × 2100 pixel PNGs for a 5 × 7 inch print. Scan-test before printing. If a table label or shop link changes, reprint its card. Disable a table or dining area to stop its public menu.</p>
   </section>
   {priceCategories.isSuccess?<DiningPriceCategoryEditor sellerId={sellerId} state={priceCategories.data} refresh={()=>priceCategories.refetch()} refreshTables={async()=>{await refresh();await checkins.refetch();}}/>:<section className="rounded-xl border border-border bg-card p-4 text-sm">Dining category pricing unavailable. <button type="button" className="min-h-11 font-semibold text-primary" onClick={()=>void priceCategories.refetch()}>Retry</button></section>}
-  <DiningLiveOwner sellerId={sellerId}/>
-  <DiningOwnerKitchen sellerId={sellerId}/>
+  {!setupOnly&&<><DiningLiveOwner sellerId={sellerId}/><DiningOwnerKitchen sellerId={sellerId}/></>}
  </div>;
 }
